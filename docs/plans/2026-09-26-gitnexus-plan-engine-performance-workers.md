@@ -10,20 +10,19 @@ Preserve gameplay and January Zan 3.3 interoperability while reducing owner-thre
 ## 2. Current Behaviour
 [verified] Actor iteration is serial and supports same-tic fresh thinkers (`src/dthinker.cpp`). Collision iteration preserves first encounter order with ten inline hash entries (`src/p_local.h:334`, `src/p_maputl.cpp:873`). Sight consumes visibility RNG before geometry (`src/p_sight.cpp:681`).
 [verified] Normal planes already use immutable raster snapshots (`src/r_parallel.cpp:51`). Walls and tilted spans retain global scratch state (`src/r_segs.cpp:1054`, `src/r_plane.cpp:363`).
-[verified] Light setup mixes CPU math and GL state (`src/gl/dynlights/gl_dynlight1.cpp:171`); texture scaling owns input/output buffers (`src/gl/textures/gl_hqresize.cpp:168`). Network recipient selection and packet flushes occur on owner (`src/network/netcommand.cpp:300`).
+[verified] Texture scaling owns input/output buffers (`src/gl/textures/gl_hqresize.cpp:168`). Network recipient selection and packet flushes occur on owner (`src/network/netcommand.cpp:300`).
 
 ## 3. Relevant Architecture
-[graph] Clusters include Scene, Textures, Dynlights and gameplay modules; process resource includes sight and server command paths.
+[graph] Clusters include Scene, Textures and gameplay modules; process resource includes sight and server command paths.
 [verified] Existing fork/join renderer and ordered network worker provide the ownership patterns. Preserve their lifetime and ordering contracts.
 
 ## 4. GitNexus Findings
 [graph] impact(FBlockThingsIterator, upstream): CRITICAL, 160 dependencies, 115 direct file importers. Rebuild every direct consumer; test iterator output and whole-engine state.
 [graph] impact(wallscan): LOW, direct call_wallscan, maskwallscan, wallscan_striped; transitive transmaskwallscan. Preserve all callers through unchanged signature and fallback.
 [graph] impact(scaleNxHelper): LOW, direct gl_CreateUpsampledTextureBuffer. Preserve ownership and output dimensions.
-[graph] impact(gl_SetupLight) and impact(sendCommandToClients): UNKNOWN, not unused. Source confirms flat/wall callers and protocol generator dispatch. Compiler and runtime checks must cover these edges.
+[graph] impact(sendCommandToClients): UNKNOWN, not unused. Source confirms protocol generator dispatch. Compiler and runtime checks must cover these edges.
 
 ## 5. Statement-Level PDG Findings
-[graph] gl_dynlight1.cpp controls show radius/distance/side/visibility rejection before light output; subtractive branch changes blend equation and RGB. Bounded query was partial; source verifies complete function.
 [graph] netcommand.cpp flows(flags): incoming flags feed default filtering before recipient iteration (three edges).
 [graph] P_CheckPosition overloaded symbol PDG anchor did not resolve; file-wide result is too broad. No inferred PDG edges are claimed. [verified] Current source establishes callback and validcount ordering; retain it.
 
@@ -31,18 +30,16 @@ Preserve gameplay and January Zan 3.3 interoperability while reducing owner-thre
 1. Instrument optional benchmark scope around serial collision/sight and count hash growth; collect deterministic actor-state evidence without affecting normal play.
 2. Optimize FBlockThingsIterator storage/hash costs from measured evidence, retaining exact returned sequence and nested-iterator isolation. Optimize only verified redundant serial sight calculations; no cross-tic result caching.
 3. Extend wallscan and R_MapTiltedPlane with captured inputs and disjoint raster work. Keep texture acquisition, lighting setup, NetUpdate and shared state on owner. Preserve existing quirks and alias fallback.
-4. Split gl_SetupLight into owner snapshot, pure calculation, owner application; batch multipass flat lighting first, retaining draw order. Extend other lighting paths only after source verification.
-5. Introduce value-only server serialization jobs where generated command fields can be frozen safely. Keep recipients, actor bookkeeping, flushes and connection state on owner; exact packet-byte equivalence required. If per-command dispatch is too small, batch at existing boundaries.
-6. Parallelize owned texture scaling in disjoint ranges, preserve filter halo/border semantics and owner initialization. Cover scale and HQ paths as eligible; no GL or texture cache access on workers.
+4. Introduce value-only server serialization jobs where generated command fields can be frozen safely. Keep recipients, actor bookkeeping, flushes and connection state on owner; exact packet-byte equivalence required. If per-command dispatch is too small, batch at existing boundaries.
+5. Parallelize owned texture scaling in disjoint ranges, preserve filter halo/border semantics and owner initialization. Cover scale and HQ paths as eligible; no GL or texture cache access on workers.
 
 ## 7. Implementation Sequence
 1. Save baseline and add optional actor profiling/state verification; build and run all-monster workload.
 2. Implement measured serial actor/collision/sight improvements; exact behavior regression and paired timing.
 3. Implement software wall and slope batches; original-kernel pixel comparisons and representative map tests.
-4. Implement CPU light batches; original numeric output and ordered GL submission validation.
-5. Implement eligible serialization batching; byte/order/flush and January interoperability tests.
-6. Implement texture transform batches; exact output including borders/alpha and load-time benchmarks.
-7. Full build, combined regressions, isolated paired performance runs, documentation and x64 package; commit and push each coherent step.
+4. Implement eligible serialization batching; byte/order/flush and January interoperability tests.
+5. Implement texture transform batches; exact output including borders/alpha and load-time benchmarks.
+6. Full build, combined regressions, isolated paired performance runs, documentation and x64 package; commit and push each coherent step.
 
 ## 8. Test Strategy
 [verified] Existing tools/benchmark-monsters.py activates every living monster and checks missing=0. Extend for baseline/new serial actor comparisons rather than toggling network worker alone.
@@ -51,12 +48,11 @@ Run existing network packet equality and official January client/server interope
 
 ## 9. Risk and Impact Analysis
 Critical collision header importers span all gameplay, prediction, map setup and rendering modules (115 files); full rebuild accounts for these dependencies, exact iterator and actor tests cover semantics. No public signatures or order changes.
-Network and light graph gaps remain unresolved by graph alone; verify source, compile database and instrumentation. Batch overhead, floating point contraction, scratch lifetime and texture self-aliasing require measured thresholds and fallbacks.
+Network graph gaps remain unresolved by graph alone; verify source, compile database and instrumentation. Batch overhead, floating point contraction, scratch lifetime and texture self-aliasing require measured thresholds and fallbacks.
 
 ## 10. Files Expected to Change
 Collision: src/p_local.h, src/p_maputl.cpp; sight: src/p_sight.cpp; profiling: src/dthinker.cpp and new helper.
 Software: src/r_segs.cpp, src/r_plane.cpp, src/r_parallel.cpp and pure kernel headers.
-Lighting: src/gl/dynlights/gl_dynlight1.cpp, src/gl/scene/gl_flats.cpp and declarations.
 Network: src/network/netcommand.cpp and protocolspec/generator/codegenerator.py, with generated outputs built normally.
 Texture: src/gl/textures/gl_hqresize.cpp and pure helpers. Tests/tools/docs as required.
 
@@ -111,38 +107,6 @@ Texture: src/gl/textures/gl_hqresize.cpp and pure helpers. Tests/tools/docs as r
           "head_digest": "sha256:d888fca0e45071f0cc933d2c8535560c01dce4257ee7813d4d0879b29bf8c476",
           "index_digest": "sha256:d888fca0e45071f0cc933d2c8535560c01dce4257ee7813d4d0879b29bf8c476",
           "worktree_digest": "sha256:1fd49bbf093a7f7cc02eac1ec7fdd73a94b6d47bc15c2ea7eecea2a8787c0649",
-          "untracked_digest": "absent"
-        },
-        {
-          "path": "src/gl/dynlights/gl_dynlight1.cpp",
-          "object_kind": {
-            "head": "regular",
-            "index": "regular",
-            "worktree": "regular",
-            "untracked": "absent"
-          },
-          "state": "unstaged",
-          "rename_from": null,
-          "rename_to": null,
-          "head_digest": "sha256:68e46c3b75d73f8bc158a36950da10b9219f5094e3da67ec6296ddea821ea5ac",
-          "index_digest": "sha256:68e46c3b75d73f8bc158a36950da10b9219f5094e3da67ec6296ddea821ea5ac",
-          "worktree_digest": "sha256:8c5ce49932c43c57749cb1bef5324c6518464168558cd76ad4d207385eded421",
-          "untracked_digest": "absent"
-        },
-        {
-          "path": "src/gl/scene/gl_flats.cpp",
-          "object_kind": {
-            "head": "regular",
-            "index": "regular",
-            "worktree": "regular",
-            "untracked": "absent"
-          },
-          "state": "unstaged",
-          "rename_from": null,
-          "rename_to": null,
-          "head_digest": "sha256:a5096d1ba6fb746a60fd9bf51cac3283bce14e3f5a59e444acf76da326e53e6f",
-          "index_digest": "sha256:a5096d1ba6fb746a60fd9bf51cac3283bce14e3f5a59e444acf76da326e53e6f",
-          "worktree_digest": "sha256:832e6447837103e7d52d6cc9614897bfa188dbd3a9bcc0ba471d483f4667514a",
           "untracked_digest": "absent"
         },
         {
@@ -324,11 +288,6 @@ Texture: src/gl/textures/gl_hqresize.cpp and pure helpers. Tests/tools/docs as r
         "role": "wall rasterization"
       },
       {
-        "symbol": "gl_SetupLight",
-        "file": "src/gl/dynlights/gl_dynlight1.cpp",
-        "role": "pure light preparation"
-      },
-      {
         "symbol": "sendCommandToClients",
         "file": "src/network/netcommand.cpp",
         "role": "serialization ordering"
@@ -354,14 +313,6 @@ Texture: src/gl/textures/gl_hqresize.cpp and pure helpers. Tests/tools/docs as r
     ],
     "pdg_constraints": [
       {
-        "description": "Light rejection precedes GL state changes; subtractive and desaturated branches preserved",
-        "affected_statements": [
-          "src/gl/dynlights/gl_dynlight1.cpp:186",
-          "src/gl/dynlights/gl_dynlight1.cpp:215"
-        ],
-        "implementation_consequence": "Split calculation from GL submission"
-      },
-      {
         "description": "Recipient flags adjusted before iteration",
         "affected_statements": [
           "src/network/netcommand.cpp:307"
@@ -384,16 +335,6 @@ Texture: src/gl/textures/gl_hqresize.cpp and pure helpers. Tests/tools/docs as r
       },
       {
         "file": "src/dthinker.cpp",
-        "symbols": [],
-        "intended_change": "Relevant profiled optimization or validation seam"
-      },
-      {
-        "file": "src/gl/dynlights/gl_dynlight1.cpp",
-        "symbols": [],
-        "intended_change": "Relevant profiled optimization or validation seam"
-      },
-      {
-        "file": "src/gl/scene/gl_flats.cpp",
         "symbols": [],
         "intended_change": "Relevant profiled optimization or validation seam"
       },
@@ -484,7 +425,7 @@ Texture: src/gl/textures/gl_hqresize.cpp and pure helpers. Tests/tools/docs as r
     ],
     "risks": [
       "CRITICAL collision header: 115 direct file dependencies, all rebuilt",
-      "UNKNOWN generated network/light edges: source and compiler authoritative",
+      "UNKNOWN generated network edges: source and compiler authoritative",
       "Task overhead can exceed saved work; threshold or serial default when measurements require",
       "Texture aliasing, lazy initialization, reentrancy and GL owner affinity"
     ],

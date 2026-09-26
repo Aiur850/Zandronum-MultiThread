@@ -1,4 +1,3 @@
-#include "gl/dynlights/gl_light_snapshot.h"
 /*
 ** gl_dynlight1.cpp
 ** dynamic light application
@@ -265,82 +264,4 @@ bool gl_SetupLightTexture()
 inline fixed_t P_AproxDistance3(fixed_t dx, fixed_t dy, fixed_t dz)
 {
 	return P_AproxDistance(P_AproxDistance(dx,dy),dz);
-}
-
-
-GLLightSnapshot gl_SnapshotLight(Plane plane, ADynamicLight *light, int desaturation, bool checkside, bool forceadditive)
-{
-    OVERRIDE_LIGHTS_SIZE_IF_NECESSARY
-    return {plane, FIXED2FLOAT(light->x), FIXED2FLOAT(light->y), FIXED2FLOAT(light->z),
-        light->GetRadius()*gl_lights_size, float(gl_lights_intensity),
-        light->GetRed(), light->GetGreen(), light->GetBlue(), desaturation,
-        !(light->owned && light->target != NULL && !light->target->IsVisibleToPlayer()),
-        checkside && gl_lights_checkside,
-        bool(gl_lights_additive || (light->flags4&MF4_ADDITIVE) || forceadditive), light->IsSubtractive()};
-}
-
-GLPreparedLight gl_PrepareLight(GLLightSnapshot input)
-{
-    GLPreparedLight out;
-    Plane &p = input.plane;
-    const float x=input.x, y=input.y, z=input.z, radius=input.radius;
-    const float dist=fabsf(p.DistToPoint(x,z,y));
-    if (radius<=0.f || dist>radius || (input.checkside && p.PointOnSide(x,z,y)) || !input.visible) return out;
-    out.scale=1.0f/((2.f*radius)-dist);
-    Vector pos(x,z,y),fn=p.Normal();
-    fn.GetRightUp(out.right,out.up);
-    Vector offset=fn*dist;
-    out.nearPt=pos+offset;
-    float cs=1.0f-(dist/radius);
-    if(input.additive) cs*=0.2f;
-    float r=input.red/255.0f*cs*input.intensity;
-    float g=input.green/255.0f*cs*input.intensity;
-    float b=input.blue/255.0f*cs*input.intensity;
-    if(input.subtractive)
-    {
-        Vector v(r,g,b);
-        r=v.Length()-r; g=v.Length()-g; b=v.Length()-b;
-    }
-    const int desaturation=input.desaturation;
-    if(desaturation>0)
-    {
-        float gray=(r*77+g*143+b*37)/257;
-        r=(r*(32-desaturation)+gray*desaturation)/32;
-        g=(g*(32-desaturation)+gray*desaturation)/32;
-        b=(b*(32-desaturation)+gray*desaturation)/32;
-    }
-    out.r=r;out.g=g;out.b=b;out.subtractive=input.subtractive;out.valid=true;
-    return out;
-}
-
-void gl_LightCoordinates(const GLPreparedLight &light, const float *vertices, unsigned count, float *uv)
-{
-    Vector nearPt=light.nearPt,right=light.right,up=light.up;
-    for(unsigned i=0;i<count;++i)
-    {
-        Vector point(vertices[i*3],vertices[i*3+1],vertices[i*3+2]);
-        Vector delta=point-nearPt;
-        uv[i*2]=(delta.Dot(right)*light.scale)+0.5f;
-        uv[i*2+1]=(delta.Dot(up)*light.scale)+0.5f;
-    }
-}
-GLPreparedWallLight gl_PrepareWallLight(GLLightSnapshot input, const float *vertices)
-{
-    GLPreparedWallLight out;
-    out.light=gl_PrepareLight(input);
-    if(!out.light.valid) return out;
-    gl_LightCoordinates(out.light,vertices,4,out.uv);
-    int outside[4]{};
-    for(int i=0;i<4;++i)
-    {
-        outside[0]+=out.uv[i*2]<0;outside[1]+=out.uv[i*2]>1;
-        outside[2]+=out.uv[i*2+1]<0;outside[3]+=out.uv[i*2+1]>1;
-    }
-    out.touches=outside[0]!=4 && outside[1]!=4 && outside[2]!=4 && outside[3]!=4;
-    return out;
-}
-void gl_ApplyPreparedLight(const GLPreparedLight &light)
-{
-    gl_RenderState.BlendEquation(light.subtractive ? GL_FUNC_REVERSE_SUBTRACT : GL_FUNC_ADD);
-    glColor3f(light.r,light.g,light.b);
 }
