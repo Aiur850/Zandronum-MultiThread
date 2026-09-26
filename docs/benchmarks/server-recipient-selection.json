@@ -1,0 +1,423 @@
+{
+  "baseline_commit": "209cda6d236e47f0aba39a9ec9a7a42292a3be38",
+  "workload": "Oku 2 v3.1c MAP01, 175 ticks, seed 12345, official January client, all 23241 monsters activated",
+  "run_order": "baseline x3, candidate x3, candidate x1, baseline x1; each run tests worker off then on",
+  "runtime": {
+    "baseline": [
+      {
+        "run": 0,
+        "threaded": false,
+        "evidence": [
+          "[19:27:33] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+          "[19:27:36] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+          "[19:27:36] MTBENCH sample remaining=175 think_ms=6.587 monsters_ticked=23241 targeted=23241",
+          "[19:27:38] MTBENCH sample remaining=140 think_ms=107.346 monsters_ticked=23241 targeted=23241",
+          "[19:27:40] MTBENCH sample remaining=105 think_ms=6.424 monsters_ticked=23241 targeted=23241",
+          "[19:27:41] MTBENCH sample remaining=70 think_ms=41.904 monsters_ticked=23241 targeted=23241",
+          "[19:27:43] MTBENCH sample remaining=35 think_ms=47.433 monsters_ticked=23241 targeted=23241",
+          "[19:27:44] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+          "[19:27:44] MTBENCH commands calls=0 encode_ms=0.000",
+          "[19:27:44] MTBENCH done samples=175 mean_ms=40.004 p95_ms=88.147 max_ms=113.062"
+        ]
+      },
+      {
+        "run": 0,
+        "threaded": true,
+        "evidence": [
+          "[19:27:45] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+          "[19:27:48] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+          "[19:27:48] MTBENCH sample remaining=175 think_ms=6.318 monsters_ticked=23241 targeted=23241",
+          "[19:27:50] MTBENCH sample remaining=140 think_ms=78.700 monsters_ticked=23241 targeted=23241",
+          "[19:27:51] MTBENCH sample remaining=105 think_ms=6.441 monsters_ticked=23241 targeted=23241",
+          "[19:27:52] MTBENCH sample remaining=70 think_ms=42.679 monsters_ticked=23241 targeted=23241",
+          "[19:27:55] MTBENCH sample remaining=35 think_ms=58.833 monsters_ticked=23241 targeted=23241",
+          "[19:27:56] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+          "[19:27:56] MTBENCH commands calls=0 encode_ms=0.000",
+          "[19:27:56] MTBENCH done samples=175 mean_ms=39.863 p95_ms=87.897 max_ms=124.263"
+        ]
+      },
+      {
+        "run": 1,
+        "threaded": false,
+        "evidence": [
+          "[19:27:56] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+          "[19:27:59] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+          "[19:27:59] MTBENCH sample remaining=175 think_ms=5.430 monsters_ticked=23241 targeted=23241",
+          "[19:28:01] MTBENCH sample remaining=140 think_ms=78.427 monsters_ticked=23241 targeted=23241",
+          "[19:28:03] MTBENCH sample remaining=105 think_ms=6.075 monsters_ticked=23241 targeted=23241",
+          "[19:28:04] MTBENCH sample remaining=70 think_ms=43.310 monsters_ticked=23241 targeted=23241",
+          "[19:28:06] MTBENCH sample remaining=35 think_ms=50.090 monsters_ticked=23241 targeted=23241",
+          "[19:28:07] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+          "[19:28:07] MTBENCH commands calls=0 encode_ms=0.000",
+          "[19:28:07] MTBENCH done samples=175 mean_ms=40.183 p95_ms=91.244 max_ms=112.835"
+        ]
+      },
+      {
+        "run": 1,
+        "threaded": true,
+        "evidence": [
+          "[19:28:08] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+          "[19:28:11] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+          "[19:28:11] MTBENCH sample remaining=175 think_ms=5.488 monsters_ticked=23241 targeted=23241",
+          "[19:28:13] MTBENCH sample remaining=140 think_ms=79.799 monsters_ticked=23241 targeted=23241",
+          "[19:28:14] MTBENCH sample remaining=105 think_ms=5.922 monsters_ticked=23241 targeted=23241",
+          "[19:28:16] MTBENCH sample remaining=70 think_ms=40.621 monsters_ticked=23241 targeted=23241",
+          "[19:28:17] MTBENCH sample remaining=35 think_ms=47.281 monsters_ticked=23241 targeted=23241",
+          "[19:28:18] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+          "[19:28:18] MTBENCH commands calls=0 encode_ms=0.000",
+          "[19:28:18] MTBENCH done samples=175 mean_ms=37.735 p95_ms=85.630 max_ms=107.789"
+        ]
+      },
+      {
+        "run": 2,
+        "threaded": false,
+        "evidence": [
+          "[19:28:19] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+          "[19:28:22] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+          "[19:28:22] MTBENCH sample remaining=175 think_ms=5.643 monsters_ticked=23241 targeted=23241",
+          "[19:28:23] MTBENCH sample remaining=140 think_ms=79.093 monsters_ticked=23241 targeted=23241",
+          "[19:28:25] MTBENCH sample remaining=105 think_ms=6.317 monsters_ticked=23241 targeted=23241",
+          "[19:28:26] MTBENCH sample remaining=70 think_ms=45.815 monsters_ticked=23241 targeted=23241",
+          "[19:28:28] MTBENCH sample remaining=35 think_ms=69.054 monsters_ticked=23241 targeted=23241",
+          "[19:28:30] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+          "[19:28:30] MTBENCH commands calls=0 encode_ms=0.000",
+          "[19:28:30] MTBENCH done samples=175 mean_ms=43.815 p95_ms=91.737 max_ms=504.589"
+        ]
+      },
+      {
+        "run": 2,
+        "threaded": true,
+        "evidence": [
+          "[19:28:30] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+          "[19:28:33] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+          "[19:28:33] MTBENCH sample remaining=175 think_ms=6.031 monsters_ticked=23241 targeted=23241",
+          "[19:28:35] MTBENCH sample remaining=140 think_ms=79.213 monsters_ticked=23241 targeted=23241",
+          "[19:28:36] MTBENCH sample remaining=105 think_ms=6.378 monsters_ticked=23241 targeted=23241",
+          "[19:28:38] MTBENCH sample remaining=70 think_ms=42.736 monsters_ticked=23241 targeted=23241",
+          "[19:28:39] MTBENCH sample remaining=35 think_ms=49.388 monsters_ticked=23241 targeted=23241",
+          "[19:28:40] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+          "[19:28:40] MTBENCH commands calls=0 encode_ms=0.000",
+          "[19:28:40] MTBENCH done samples=175 mean_ms=38.690 p95_ms=88.400 max_ms=91.563"
+        ]
+      },
+      {
+        "run": 0,
+        "threaded": false,
+        "evidence": [
+          "[19:31:02] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+          "[19:31:06] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+          "[19:31:06] MTBENCH sample remaining=175 think_ms=5.882 monsters_ticked=23241 targeted=23241",
+          "[19:31:07] MTBENCH sample remaining=140 think_ms=77.335 monsters_ticked=23241 targeted=23241",
+          "[19:31:08] MTBENCH sample remaining=105 think_ms=6.066 monsters_ticked=23241 targeted=23241",
+          "[19:31:10] MTBENCH sample remaining=70 think_ms=41.129 monsters_ticked=23241 targeted=23241",
+          "[19:31:11] MTBENCH sample remaining=35 think_ms=46.897 monsters_ticked=23241 targeted=23241",
+          "[19:31:13] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+          "[19:31:13] MTBENCH commands calls=0 encode_ms=0.000",
+          "[19:31:13] MTBENCH done samples=175 mean_ms=37.327 p95_ms=84.504 max_ms=87.004"
+        ]
+      },
+      {
+        "run": 0,
+        "threaded": true,
+        "evidence": [
+          "[19:31:13] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+          "[19:31:16] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+          "[19:31:16] MTBENCH sample remaining=175 think_ms=5.763 monsters_ticked=23241 targeted=23241",
+          "[19:31:18] MTBENCH sample remaining=140 think_ms=79.101 monsters_ticked=23241 targeted=23241",
+          "[19:31:19] MTBENCH sample remaining=105 think_ms=6.879 monsters_ticked=23241 targeted=23241",
+          "[19:31:21] MTBENCH sample remaining=70 think_ms=41.931 monsters_ticked=23241 targeted=23241",
+          "[19:31:22] MTBENCH sample remaining=35 think_ms=48.185 monsters_ticked=23241 targeted=23241",
+          "[19:31:23] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+          "[19:31:23] MTBENCH commands calls=0 encode_ms=0.000",
+          "[19:31:23] MTBENCH done samples=175 mean_ms=38.339 p95_ms=86.572 max_ms=110.292"
+        ]
+      }
+    ],
+    "candidate": [
+      {
+        "run": 0,
+        "threaded": false,
+        "evidence": [
+          "[19:29:18] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+          "[19:29:21] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+          "[19:29:21] MTBENCH sample remaining=175 think_ms=6.025 monsters_ticked=23241 targeted=23241",
+          "[19:29:23] MTBENCH sample remaining=140 think_ms=78.721 monsters_ticked=23241 targeted=23241",
+          "[19:29:24] MTBENCH sample remaining=105 think_ms=6.300 monsters_ticked=23241 targeted=23241",
+          "[19:29:26] MTBENCH sample remaining=70 think_ms=45.541 monsters_ticked=23241 targeted=23241",
+          "[19:29:27] MTBENCH sample remaining=35 think_ms=51.711 monsters_ticked=23241 targeted=23241",
+          "[19:29:29] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+          "[19:29:29] MTBENCH commands calls=0 encode_ms=0.000",
+          "[19:29:29] MTBENCH done samples=175 mean_ms=39.257 p95_ms=89.405 max_ms=94.136"
+        ]
+      },
+      {
+        "run": 0,
+        "threaded": true,
+        "evidence": [
+          "[19:29:30] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+          "[19:29:32] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+          "[19:29:32] MTBENCH sample remaining=175 think_ms=5.434 monsters_ticked=23241 targeted=23241",
+          "[19:29:34] MTBENCH sample remaining=140 think_ms=78.872 monsters_ticked=23241 targeted=23241",
+          "[19:29:35] MTBENCH sample remaining=105 think_ms=6.230 monsters_ticked=23241 targeted=23241",
+          "[19:29:36] MTBENCH sample remaining=70 think_ms=43.641 monsters_ticked=23241 targeted=23241",
+          "[19:29:38] MTBENCH sample remaining=35 think_ms=50.145 monsters_ticked=23241 targeted=23241",
+          "[19:29:40] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+          "[19:29:40] MTBENCH commands calls=0 encode_ms=0.000",
+          "[19:29:40] MTBENCH done samples=175 mean_ms=39.649 p95_ms=88.472 max_ms=109.132"
+        ]
+      },
+      {
+        "run": 1,
+        "threaded": false,
+        "evidence": [
+          "[19:29:41] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+          "[19:29:44] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+          "[19:29:44] MTBENCH sample remaining=175 think_ms=5.911 monsters_ticked=23241 targeted=23241",
+          "[19:29:45] MTBENCH sample remaining=140 think_ms=78.391 monsters_ticked=23241 targeted=23241",
+          "[19:29:46] MTBENCH sample remaining=105 think_ms=6.305 monsters_ticked=23241 targeted=23241",
+          "[19:29:48] MTBENCH sample remaining=70 think_ms=41.297 monsters_ticked=23241 targeted=23241",
+          "[19:29:49] MTBENCH sample remaining=35 think_ms=47.148 monsters_ticked=23241 targeted=23241",
+          "[19:29:51] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+          "[19:29:51] MTBENCH commands calls=0 encode_ms=0.000",
+          "[19:29:51] MTBENCH done samples=175 mean_ms=37.869 p95_ms=85.969 max_ms=93.577"
+        ]
+      },
+      {
+        "run": 1,
+        "threaded": true,
+        "evidence": [
+          "[19:29:52] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+          "[19:29:55] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+          "[19:29:55] MTBENCH sample remaining=175 think_ms=5.283 monsters_ticked=23241 targeted=23241",
+          "[19:29:56] MTBENCH sample remaining=140 think_ms=78.862 monsters_ticked=23241 targeted=23241",
+          "[19:29:57] MTBENCH sample remaining=105 think_ms=7.095 monsters_ticked=23241 targeted=23241",
+          "[19:29:59] MTBENCH sample remaining=70 think_ms=41.357 monsters_ticked=23241 targeted=23241",
+          "[19:30:01] MTBENCH sample remaining=35 think_ms=48.309 monsters_ticked=23241 targeted=23241",
+          "[19:30:02] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+          "[19:30:02] MTBENCH commands calls=0 encode_ms=0.000",
+          "[19:30:02] MTBENCH done samples=175 mean_ms=38.874 p95_ms=84.942 max_ms=117.229"
+        ]
+      },
+      {
+        "run": 2,
+        "threaded": false,
+        "evidence": [
+          "[19:30:03] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+          "[19:30:06] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+          "[19:30:06] MTBENCH sample remaining=175 think_ms=6.127 monsters_ticked=23241 targeted=23241",
+          "[19:30:08] MTBENCH sample remaining=140 think_ms=77.698 monsters_ticked=23241 targeted=23241",
+          "[19:30:09] MTBENCH sample remaining=105 think_ms=6.529 monsters_ticked=23241 targeted=23241",
+          "[19:30:10] MTBENCH sample remaining=70 think_ms=44.541 monsters_ticked=23241 targeted=23241",
+          "[19:30:12] MTBENCH sample remaining=35 think_ms=51.074 monsters_ticked=23241 targeted=23241",
+          "[19:30:13] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+          "[19:30:13] MTBENCH commands calls=0 encode_ms=0.000",
+          "[19:30:13] MTBENCH done samples=175 mean_ms=39.373 p95_ms=90.460 max_ms=107.768"
+        ]
+      },
+      {
+        "run": 2,
+        "threaded": true,
+        "evidence": [
+          "[19:30:14] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+          "[19:30:17] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+          "[19:30:17] MTBENCH sample remaining=175 think_ms=6.159 monsters_ticked=23241 targeted=23241",
+          "[19:30:18] MTBENCH sample remaining=140 think_ms=78.203 monsters_ticked=23241 targeted=23241",
+          "[19:30:20] MTBENCH sample remaining=105 think_ms=6.144 monsters_ticked=23241 targeted=23241",
+          "[19:30:21] MTBENCH sample remaining=70 think_ms=41.683 monsters_ticked=23241 targeted=23241",
+          "[19:30:22] MTBENCH sample remaining=35 think_ms=47.602 monsters_ticked=23241 targeted=23241",
+          "[19:30:24] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+          "[19:30:24] MTBENCH commands calls=0 encode_ms=0.000",
+          "[19:30:24] MTBENCH done samples=175 mean_ms=37.611 p95_ms=85.096 max_ms=88.234"
+        ]
+      },
+      {
+        "run": 0,
+        "threaded": false,
+        "evidence": [
+          "[19:30:40] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+          "[19:30:43] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+          "[19:30:43] MTBENCH sample remaining=175 think_ms=5.431 monsters_ticked=23241 targeted=23241",
+          "[19:30:45] MTBENCH sample remaining=140 think_ms=76.843 monsters_ticked=23241 targeted=23241",
+          "[19:30:46] MTBENCH sample remaining=105 think_ms=6.362 monsters_ticked=23241 targeted=23241",
+          "[19:30:47] MTBENCH sample remaining=70 think_ms=45.764 monsters_ticked=23241 targeted=23241",
+          "[19:30:49] MTBENCH sample remaining=35 think_ms=51.346 monsters_ticked=23241 targeted=23241",
+          "[19:30:50] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+          "[19:30:50] MTBENCH commands calls=0 encode_ms=0.000",
+          "[19:30:50] MTBENCH done samples=175 mean_ms=39.083 p95_ms=90.103 max_ms=93.016"
+        ]
+      },
+      {
+        "run": 0,
+        "threaded": true,
+        "evidence": [
+          "[19:30:52] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+          "[19:30:54] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+          "[19:30:54] MTBENCH sample remaining=175 think_ms=6.371 monsters_ticked=23241 targeted=23241",
+          "[19:30:56] MTBENCH sample remaining=140 think_ms=78.415 monsters_ticked=23241 targeted=23241",
+          "[19:30:57] MTBENCH sample remaining=105 think_ms=7.371 monsters_ticked=23241 targeted=23241",
+          "[19:30:58] MTBENCH sample remaining=70 think_ms=43.212 monsters_ticked=23241 targeted=23241",
+          "[19:31:00] MTBENCH sample remaining=35 think_ms=48.884 monsters_ticked=23241 targeted=23241",
+          "[19:31:01] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+          "[19:31:01] MTBENCH commands calls=0 encode_ms=0.000",
+          "[19:31:01] MTBENCH done samples=175 mean_ms=38.335 p95_ms=87.305 max_ms=100.917"
+        ]
+      }
+    ]
+  },
+  "summary": {
+    "baseline_serial": {
+      "per_run_mean_ms": [
+        40.004,
+        40.183,
+        43.815,
+        37.327
+      ],
+      "median_ms": 40.0935
+    },
+    "baseline_worker": {
+      "per_run_mean_ms": [
+        39.863,
+        37.735,
+        38.69,
+        38.339
+      ],
+      "median_ms": 38.5145
+    },
+    "candidate_serial": {
+      "per_run_mean_ms": [
+        39.257,
+        37.869,
+        39.373,
+        39.083
+      ],
+      "median_ms": 39.17
+    },
+    "candidate_worker": {
+      "per_run_mean_ms": [
+        39.649,
+        38.874,
+        37.611,
+        38.335
+      ],
+      "median_ms": 38.6045
+    }
+  },
+  "fixture": [
+    "PASS 142848 recipient-order scenarios plus maximum target",
+    "baseline clients=0 targeted=0 ns_per_command=72.45 validity_checks=32500000 checksum=0",
+    "candidate clients=0 targeted=0 ns_per_command=2.36 validity_checks=0 checksum=0",
+    "baseline clients=0 targeted=1 ns_per_command=72.40 validity_checks=32500000 checksum=0",
+    "candidate clients=0 targeted=1 ns_per_command=1.09 validity_checks=500000 checksum=0",
+    "baseline clients=1 targeted=0 ns_per_command=84.66 validity_checks=32500000 checksum=500000",
+    "candidate clients=1 targeted=0 ns_per_command=3.29 validity_checks=500000 checksum=500000",
+    "baseline clients=1 targeted=1 ns_per_command=73.93 validity_checks=32500000 checksum=500000",
+    "candidate clients=1 targeted=1 ns_per_command=1.10 validity_checks=500000 checksum=500000",
+    "baseline clients=8 targeted=0 ns_per_command=89.08 validity_checks=32500000 checksum=116000000",
+    "candidate clients=8 targeted=0 ns_per_command=26.03 validity_checks=4000000 checksum=116000000",
+    "baseline clients=8 targeted=1 ns_per_command=77.02 validity_checks=32500000 checksum=500000",
+    "candidate clients=8 targeted=1 ns_per_command=1.10 validity_checks=500000 checksum=500000",
+    "baseline clients=32 targeted=0 ns_per_command=80.99 validity_checks=32500000 checksum=512000000",
+    "candidate clients=32 targeted=0 ns_per_command=94.80 validity_checks=16000000 checksum=512000000",
+    "baseline clients=32 targeted=1 ns_per_command=73.62 validity_checks=32500000 checksum=500000",
+    "candidate clients=32 targeted=1 ns_per_command=1.09 validity_checks=500000 checksum=500000",
+    "baseline clients=64 targeted=0 ns_per_command=81.06 validity_checks=32500000 checksum=1040000000",
+    "candidate clients=64 targeted=0 ns_per_command=72.64 validity_checks=32000000 checksum=1040000000",
+    "baseline clients=64 targeted=1 ns_per_command=61.43 validity_checks=32500000 checksum=500000",
+    "candidate clients=64 targeted=1 ns_per_command=0.92 validity_checks=500000 checksum=500000",
+    "baseline clients=0 targeted=0 ns_per_command=73.19 validity_checks=32500000 checksum=0",
+    "candidate clients=0 targeted=0 ns_per_command=2.19 validity_checks=0 checksum=0",
+    "baseline clients=0 targeted=1 ns_per_command=73.17 validity_checks=32500000 checksum=0",
+    "candidate clients=0 targeted=1 ns_per_command=1.09 validity_checks=500000 checksum=0",
+    "baseline clients=1 targeted=0 ns_per_command=84.21 validity_checks=32500000 checksum=500000",
+    "candidate clients=1 targeted=0 ns_per_command=3.09 validity_checks=500000 checksum=500000",
+    "baseline clients=1 targeted=1 ns_per_command=73.16 validity_checks=32500000 checksum=500000",
+    "candidate clients=1 targeted=1 ns_per_command=1.38 validity_checks=500000 checksum=500000",
+    "baseline clients=8 targeted=0 ns_per_command=86.21 validity_checks=32500000 checksum=116000000",
+    "candidate clients=8 targeted=0 ns_per_command=26.17 validity_checks=4000000 checksum=116000000",
+    "baseline clients=8 targeted=1 ns_per_command=76.29 validity_checks=32500000 checksum=500000",
+    "candidate clients=8 targeted=1 ns_per_command=1.09 validity_checks=500000 checksum=500000",
+    "baseline clients=32 targeted=0 ns_per_command=84.38 validity_checks=32500000 checksum=512000000",
+    "candidate clients=32 targeted=0 ns_per_command=95.65 validity_checks=16000000 checksum=512000000",
+    "baseline clients=32 targeted=1 ns_per_command=73.07 validity_checks=32500000 checksum=500000",
+    "candidate clients=32 targeted=1 ns_per_command=1.10 validity_checks=500000 checksum=500000",
+    "baseline clients=64 targeted=0 ns_per_command=74.72 validity_checks=32500000 checksum=1040000000",
+    "candidate clients=64 targeted=0 ns_per_command=76.06 validity_checks=32000000 checksum=1040000000",
+    "baseline clients=64 targeted=1 ns_per_command=61.33 validity_checks=32500000 checksum=500000",
+    "candidate clients=64 targeted=1 ns_per_command=1.37 validity_checks=500000 checksum=500000",
+    "baseline clients=0 targeted=0 ns_per_command=73.19 validity_checks=32500000 checksum=0",
+    "candidate clients=0 targeted=0 ns_per_command=2.19 validity_checks=0 checksum=0",
+    "baseline clients=0 targeted=1 ns_per_command=73.23 validity_checks=32500000 checksum=0",
+    "candidate clients=0 targeted=1 ns_per_command=1.08 validity_checks=500000 checksum=0",
+    "baseline clients=1 targeted=0 ns_per_command=83.89 validity_checks=32500000 checksum=500000",
+    "candidate clients=1 targeted=0 ns_per_command=3.06 validity_checks=500000 checksum=500000",
+    "baseline clients=1 targeted=1 ns_per_command=73.79 validity_checks=32500000 checksum=500000",
+    "candidate clients=1 targeted=1 ns_per_command=1.09 validity_checks=500000 checksum=500000",
+    "baseline clients=8 targeted=0 ns_per_command=87.83 validity_checks=32500000 checksum=116000000",
+    "candidate clients=8 targeted=0 ns_per_command=25.79 validity_checks=4000000 checksum=116000000",
+    "baseline clients=8 targeted=1 ns_per_command=76.36 validity_checks=32500000 checksum=500000",
+    "candidate clients=8 targeted=1 ns_per_command=1.10 validity_checks=500000 checksum=500000",
+    "baseline clients=32 targeted=0 ns_per_command=79.95 validity_checks=32500000 checksum=512000000",
+    "candidate clients=32 targeted=0 ns_per_command=94.95 validity_checks=16000000 checksum=512000000",
+    "baseline clients=32 targeted=1 ns_per_command=72.97 validity_checks=32500000 checksum=500000",
+    "candidate clients=32 targeted=1 ns_per_command=1.09 validity_checks=500000 checksum=500000",
+    "baseline clients=64 targeted=0 ns_per_command=74.57 validity_checks=32500000 checksum=1040000000",
+    "candidate clients=64 targeted=0 ns_per_command=72.07 validity_checks=32000000 checksum=1040000000",
+    "baseline clients=64 targeted=1 ns_per_command=62.67 validity_checks=32500000 checksum=500000",
+    "candidate clients=64 targeted=1 ns_per_command=0.96 validity_checks=500000 checksum=500000"
+  ],
+  "exe_sha256": "db1a3cfdd9a78574b7f2f5380dd668ce82e459f50b1b2e1b68796ed0fc351dc9",
+  "pe_machine": "0x8664",
+  "compile_command": "C:\\Codex\\CPP26-Toolchain\\llvm23\\LLVM\\bin\\clang-cl.exe  /nologo -TP -DDISABLE_SSE -DDYN_FLUIDSYNTH -DHAVE_FILELENGTH=1 -DHAVE_FLUIDSYNTH -DNOASM -D_WIN32 -I\"C:\\Program Files (x86)\\Windows Kits\\10\\Include\\10.0.26100.0\\shared\" -I\"C:\\Program Files (x86)\\Windows Kits\\10\\Include\\10.0.26100.0\\um\" -IC:\\Codex\\Zandronum-MultiThread\\zlib -I\"C:\\Program Files (x86)\\FMOD SoundSystem\\FMOD Programmers API Windows\\api\\inc\" -IC:\\Codex\\Zandronum-MultiThread\\bzip2 -IC:\\Codex\\Zandronum-MultiThread\\lzma\\C -IC:\\Codex\\Zandronum-MultiThread\\jpeg-6b -IC:\\Codex\\Zandronum-MultiThread\\game-music-emu -IC:\\vcpkg\\installed\\x64-windows-static\\include -IC:\\Users\\Aiur850\\Desktop\\opus-1.5.2\\include -IC:\\Codex\\Zandronum-MultiThread\\build\\cpp26\\src -IC:\\Codex\\Zandronum-MultiThread\\src\\. -IC:\\Codex\\Zandronum-MultiThread\\src\\g_doom -IC:\\Codex\\Zandronum-MultiThread\\src\\g_heretic -IC:\\Codex\\Zandronum-MultiThread\\src\\g_hexen -IC:\\Codex\\Zandronum-MultiThread\\src\\g_raven -IC:\\Codex\\Zandronum-MultiThread\\src\\g_strife -IC:\\Codex\\Zandronum-MultiThread\\src\\g_shared -IC:\\Codex\\Zandronum-MultiThread\\src\\huffman -IC:\\Codex\\Zandronum-MultiThread\\src\\Linux -IC:\\Codex\\Zandronum-MultiThread\\src\\oplsynth -IC:\\Codex\\Zandronum-MultiThread\\src\\sound -IC:\\Codex\\Zandronum-MultiThread\\src\\textures -IC:\\Codex\\Zandronum-MultiThread\\src\\thingdef -IC:\\Codex\\Zandronum-MultiThread\\src\\timidity -IC:\\Codex\\Zandronum-MultiThread\\src\\xlat -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\gdtoa -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\dumb\\include -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\rnnoise -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\sqlite -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\upnpnat -IC:\\Codex\\Zandronum-MultiThread\\build\\cpp26\\gdtoa -IC:\\Codex\\Zandronum-MultiThread\\src\\win32 -IC:\\Codex\\Zandronum-MultiThread\\build\\cpp26 /DWIN32 /D_WINDOWS /EHsc /GF /Gy /GR- /fp:precise /wd4996 /O2 /Ob2 /DNDEBUG /MT /Oy /Oi /Zi -std:c++latest -MT /Fosrc\\CMakeFiles\\zdoom.dir\\network\\netcommand.cpp.obj /Fdzandronum.pdb -c -- C:\\Codex\\Zandronum-MultiThread\\src\\network\\netcommand.cpp",
+  "compatibility": [
+    {
+      "new_server": true,
+      "renderer": 0,
+      "authenticated": true,
+      "snapshot_received": true,
+      "evidence": [
+        "Resolution: 1920 x 1080",
+        "Level authenticated!",
+        "Snapshot received."
+      ]
+    },
+    {
+      "new_server": false,
+      "renderer": 0,
+      "authenticated": true,
+      "snapshot_received": true,
+      "evidence": [
+        "Resolution: 1920 x 1080",
+        "Level authenticated!",
+        "Snapshot received.",
+        "RENDERBENCH done renderer=0 threaded=1 width=1920 height=1080 frozen=0 frames=100 mean_ms=2.8280 p95_ms=3.1227 plane_jobs=200 plane_pixels=48193300 checked_pixels=48193300 sort_jobs=0 sort_items=0 checked_items=0 wall_jobs=400 wall_pixels=93000900 slope_jobs=0 slope_pixels=0 raster_checked=93000900"
+      ]
+    },
+    {
+      "new_server": false,
+      "renderer": 1,
+      "authenticated": true,
+      "snapshot_received": true,
+      "evidence": [
+        "Resolution: 1920 x 1080",
+        "Level authenticated!",
+        "Snapshot received.",
+        "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=0 frames=100 mean_ms=0.3570 p95_ms=0.5911 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=7200 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      ]
+    }
+  ],
+  "network_regression": {
+    "packets": 1000,
+    "byte_identical_in_order": true,
+    "reconfigure": true,
+    "orderly_shutdown": true,
+    "sha256": "49d2b88d56ffaf2387952783cd1500844ce64ad388e0cbda5f053a652ffa0a7c",
+    "serial": "[19:31:52] MTNETBENCH packets=1000 wall_ms=33.772 encode_send_ms=15.468 launch_owner_ms=32.585 threaded=0",
+    "threaded": "[19:31:52] MTNETBENCH packets=1000 wall_ms=55.557 encode_send_ms=12.449 launch_owner_ms=35.616 threaded=1"
+  },
+  "sanitizers": {
+    "platform": "WSL AlmaLinux 10, g++ 14, ASan/UBSan",
+    "result": "PASS 142848 recipient-order scenarios plus maximum target",
+    "exit_code": 0
+  },
+  "ini_sha256_before_and_after": "912ab01e6976010760d351161a4252b52741bfc9fc60133ca284432daf787ef6"
+}

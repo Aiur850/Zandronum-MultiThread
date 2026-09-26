@@ -31,3 +31,5 @@ See [final validation evidence](benchmarks/final-performance-validation.json), [
 GitNexus query/context/impact and PDG evidence guided navigation. Source, compile commands, Clang diagnostics, exact-output fixtures and runtime instrumentation determined C++ safety. Graph UNKNOWNs were checked against source; incomplete execution-flow coverage was not treated as absence of callers. New jobs use immutable snapshots or input pixels and disjoint outputs, with synchronous owner joins. OpenGL calls, actor state, protocol decisions and client bookkeeping stay on their owners.
 
 Further serialized collision work is documented in [the follow-up report](serial-collision-followup.md), with an additional observed 0.4-0.6% reduction in thinker time against the already optimized build.
+
+[Server recipient selection](server-recipient-selection.md) now avoids full-slot scans for directed commands and skips empty broadcast slots more cheaply. Focused selection costs decreased substantially for sparse servers, but Oku tests with the packet worker enabled showed no reliable whole-tick improvement. The report includes the dense-slot tradeoff and compatibility evidence.

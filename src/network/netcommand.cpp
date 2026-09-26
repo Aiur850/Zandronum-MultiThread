@@ -47,6 +47,7 @@
 //-----------------------------------------------------------------------------
 
 #include "netcommand.h"
+#include <algorithm>
 
 //*****************************************************************************
 //
@@ -85,8 +86,30 @@ bool ClientIterator::isCurrentValid ( ) const {
 //*****************************************************************************
 //
 void ClientIterator::incremntCurrentTillValid ( ) {
-	while ( ( isCurrentValid() == false ) && notAtEnd() )
+	// A targeted command can only yield this slot, including in nested sends.
+	if ( _flags & SVCF_ONLYTHISCLIENT )
+	{
+		if ( _ulPlayerExtra < MAXPLAYERS && _current <= _ulPlayerExtra )
+		{
+			_current = _ulPlayerExtra;
+			if ( isCurrentValid() )
+				return;
+		}
+		_current = MAXPLAYERS;
+		return;
+	}
+
+	while ( notAtEnd() )
+	{
+		// Search the live, contiguous occupancy array. Do not cache recipients:
+		// a caller may change eligibility between increments or send recursively.
+		if ( !playeringame[_current] )
+			_current = static_cast<ULONG>( std::find( playeringame + _current + 1,
+				playeringame + MAXPLAYERS, true ) - playeringame );
+		if ( !notAtEnd() || isCurrentValid() )
+			return;
 		++_current;
+	}
 }
 
 //*****************************************************************************
