@@ -901,7 +901,10 @@ AActor *FBlockThingsIterator::Next(bool centeronly)
 			}
 			else
 			{
-				size_t hash = ((size_t)me >> 3) % countof(Buckets);
+				// Fold higher address bits into the bucket index so aligned actor
+				// allocations do not concentrate in a subset of the buckets.
+				const size_t address = reinterpret_cast<size_t>(me);
+				size_t hash = ((address >> 3) ^ (address >> 8)) % countof(Buckets);
 				for (i = Buckets[hash]; i >= 0; )
 				{
 					if (ActorProfile::enabled) ++ActorProfile::hashProbes;
