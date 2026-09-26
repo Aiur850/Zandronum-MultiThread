@@ -1,0 +1,1302 @@
+{
+  "platform": "Windows x64 clang-cl 23.1.2 /O2 /std:c++latest /fp:precise, Ryzen 9 7950X",
+  "repetitions_per_sample": 30,
+  "runs": [
+    {
+      "mode": 1,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.036637
+    },
+    {
+      "mode": 1,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.067697
+    },
+    {
+      "mode": 1,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.067573
+    },
+    {
+      "mode": 1,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.0385
+    },
+    {
+      "mode": 1,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.03782
+    },
+    {
+      "mode": 1,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.0729
+    },
+    {
+      "mode": 1,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.06703
+    },
+    {
+      "mode": 1,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.038267
+    },
+    {
+      "mode": 1,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 0.232527
+    },
+    {
+      "mode": 1,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.20651
+    },
+    {
+      "mode": 1,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.182573
+    },
+    {
+      "mode": 1,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 0.22907
+    },
+    {
+      "mode": 1,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 0.232843
+    },
+    {
+      "mode": 1,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.2043
+    },
+    {
+      "mode": 1,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.19076
+    },
+    {
+      "mode": 1,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 0.237567
+    },
+    {
+      "mode": 1,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 1.5757
+    },
+    {
+      "mode": 1,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 0.57041
+    },
+    {
+      "mode": 1,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 0.644933
+    },
+    {
+      "mode": 1,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 1.62983
+    },
+    {
+      "mode": 1,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 1.609873
+    },
+    {
+      "mode": 1,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 0.640963
+    },
+    {
+      "mode": 1,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 0.64289
+    },
+    {
+      "mode": 1,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 1.647487
+    },
+    {
+      "mode": 2,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.09836
+    },
+    {
+      "mode": 2,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.125333
+    },
+    {
+      "mode": 2,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.124377
+    },
+    {
+      "mode": 2,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.099447
+    },
+    {
+      "mode": 2,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.104547
+    },
+    {
+      "mode": 2,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.118327
+    },
+    {
+      "mode": 2,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.123257
+    },
+    {
+      "mode": 2,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.099687
+    },
+    {
+      "mode": 2,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 0.426923
+    },
+    {
+      "mode": 2,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.251033
+    },
+    {
+      "mode": 2,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.255397
+    },
+    {
+      "mode": 2,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 0.42221
+    },
+    {
+      "mode": 2,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 0.414077
+    },
+    {
+      "mode": 2,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.262547
+    },
+    {
+      "mode": 2,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.24578
+    },
+    {
+      "mode": 2,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 0.412033
+    },
+    {
+      "mode": 2,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 2.034553
+    },
+    {
+      "mode": 2,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 0.824537
+    },
+    {
+      "mode": 2,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 0.773413
+    },
+    {
+      "mode": 2,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 2.053703
+    },
+    {
+      "mode": 2,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 2.023483
+    },
+    {
+      "mode": 2,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 0.76121
+    },
+    {
+      "mode": 2,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 0.741013
+    },
+    {
+      "mode": 2,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 2.028153
+    },
+    {
+      "mode": 3,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.26794
+    },
+    {
+      "mode": 3,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.22337
+    },
+    {
+      "mode": 3,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.21982
+    },
+    {
+      "mode": 3,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.272243
+    },
+    {
+      "mode": 3,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.267183
+    },
+    {
+      "mode": 3,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.20802
+    },
+    {
+      "mode": 3,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.204403
+    },
+    {
+      "mode": 3,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.268267
+    },
+    {
+      "mode": 3,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 1.840283
+    },
+    {
+      "mode": 3,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.73565
+    },
+    {
+      "mode": 3,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.735003
+    },
+    {
+      "mode": 3,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 1.874987
+    },
+    {
+      "mode": 3,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 1.826907
+    },
+    {
+      "mode": 3,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.730253
+    },
+    {
+      "mode": 3,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.664733
+    },
+    {
+      "mode": 3,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 1.855043
+    },
+    {
+      "mode": 3,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 9.2716
+    },
+    {
+      "mode": 3,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 3.458727
+    },
+    {
+      "mode": 3,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 3.454137
+    },
+    {
+      "mode": 3,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 9.039937
+    },
+    {
+      "mode": 3,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 9.073853
+    },
+    {
+      "mode": 3,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 3.401667
+    },
+    {
+      "mode": 3,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 3.432877
+    },
+    {
+      "mode": 3,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 9.198
+    },
+    {
+      "mode": 4,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.589723
+    },
+    {
+      "mode": 4,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.15134
+    },
+    {
+      "mode": 4,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.16975
+    },
+    {
+      "mode": 4,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.564703
+    },
+    {
+      "mode": 4,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.567973
+    },
+    {
+      "mode": 4,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.155853
+    },
+    {
+      "mode": 4,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.170853
+    },
+    {
+      "mode": 4,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.579717
+    },
+    {
+      "mode": 4,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 2.573887
+    },
+    {
+      "mode": 4,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.76705
+    },
+    {
+      "mode": 4,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.753093
+    },
+    {
+      "mode": 4,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 2.49327
+    },
+    {
+      "mode": 4,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 2.517653
+    },
+    {
+      "mode": 4,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.755817
+    },
+    {
+      "mode": 4,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.72774
+    },
+    {
+      "mode": 4,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 2.554767
+    },
+    {
+      "mode": 4,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 15.436693
+    },
+    {
+      "mode": 4,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 3.632323
+    },
+    {
+      "mode": 4,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 3.548093
+    },
+    {
+      "mode": 4,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 15.00945
+    },
+    {
+      "mode": 4,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 15.632557
+    },
+    {
+      "mode": 4,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 3.5404
+    },
+    {
+      "mode": 4,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 3.538623
+    },
+    {
+      "mode": 4,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 14.961593
+    },
+    {
+      "mode": 5,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.63395
+    },
+    {
+      "mode": 5,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.155223
+    },
+    {
+      "mode": 5,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.14175
+    },
+    {
+      "mode": 5,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.59396
+    },
+    {
+      "mode": 5,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.596543
+    },
+    {
+      "mode": 5,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.185387
+    },
+    {
+      "mode": 5,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.177677
+    },
+    {
+      "mode": 5,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.5987
+    },
+    {
+      "mode": 5,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 2.673513
+    },
+    {
+      "mode": 5,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.768837
+    },
+    {
+      "mode": 5,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.780343
+    },
+    {
+      "mode": 5,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 2.560953
+    },
+    {
+      "mode": 5,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 2.528193
+    },
+    {
+      "mode": 5,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.780777
+    },
+    {
+      "mode": 5,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.763653
+    },
+    {
+      "mode": 5,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 2.543517
+    },
+    {
+      "mode": 5,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 15.988847
+    },
+    {
+      "mode": 5,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 4.206767
+    },
+    {
+      "mode": 5,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 4.090317
+    },
+    {
+      "mode": 5,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 15.71293
+    },
+    {
+      "mode": 5,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 15.920253
+    },
+    {
+      "mode": 5,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 4.20036
+    },
+    {
+      "mode": 5,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 4.09408
+    },
+    {
+      "mode": 5,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 15.90515
+    },
+    {
+      "mode": 6,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.65192
+    },
+    {
+      "mode": 6,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.20619
+    },
+    {
+      "mode": 6,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.16561
+    },
+    {
+      "mode": 6,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.613313
+    },
+    {
+      "mode": 6,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.62923
+    },
+    {
+      "mode": 6,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.138967
+    },
+    {
+      "mode": 6,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.198887
+    },
+    {
+      "mode": 6,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.635377
+    },
+    {
+      "mode": 6,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 2.978687
+    },
+    {
+      "mode": 6,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.925557
+    },
+    {
+      "mode": 6,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.880217
+    },
+    {
+      "mode": 6,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 2.73161
+    },
+    {
+      "mode": 6,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 2.840503
+    },
+    {
+      "mode": 6,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.940433
+    },
+    {
+      "mode": 6,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.893917
+    },
+    {
+      "mode": 6,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 2.79922
+    },
+    {
+      "mode": 6,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 16.4363
+    },
+    {
+      "mode": 6,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 5.668793
+    },
+    {
+      "mode": 6,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 5.695667
+    },
+    {
+      "mode": 6,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 16.83052
+    },
+    {
+      "mode": 6,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 16.745623
+    },
+    {
+      "mode": 6,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 5.672033
+    },
+    {
+      "mode": 6,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 5.68596
+    },
+    {
+      "mode": 6,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 16.44161
+    },
+    {
+      "mode": 7,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.45882
+    },
+    {
+      "mode": 7,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.161273
+    },
+    {
+      "mode": 7,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.133137
+    },
+    {
+      "mode": 7,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.45366
+    },
+    {
+      "mode": 7,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.456063
+    },
+    {
+      "mode": 7,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.153417
+    },
+    {
+      "mode": 7,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.15802
+    },
+    {
+      "mode": 7,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.444927
+    },
+    {
+      "mode": 7,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 1.89883
+    },
+    {
+      "mode": 7,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.560147
+    },
+    {
+      "mode": 7,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.554423
+    },
+    {
+      "mode": 7,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 1.87119
+    },
+    {
+      "mode": 7,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 1.84121
+    },
+    {
+      "mode": 7,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.551527
+    },
+    {
+      "mode": 7,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.56897
+    },
+    {
+      "mode": 7,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 1.849557
+    },
+    {
+      "mode": 7,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 7.42971
+    },
+    {
+      "mode": 7,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 2.26017
+    },
+    {
+      "mode": 7,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 2.23164
+    },
+    {
+      "mode": 7,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 7.462807
+    },
+    {
+      "mode": 7,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 7.429713
+    },
+    {
+      "mode": 7,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 2.235787
+    },
+    {
+      "mode": 7,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 2.249123
+    },
+    {
+      "mode": 7,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 7.471873
+    },
+    {
+      "mode": 8,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.470057
+    },
+    {
+      "mode": 8,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.171047
+    },
+    {
+      "mode": 8,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.150013
+    },
+    {
+      "mode": 8,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.469507
+    },
+    {
+      "mode": 8,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.47649
+    },
+    {
+      "mode": 8,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.157557
+    },
+    {
+      "mode": 8,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.155807
+    },
+    {
+      "mode": 8,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.463977
+    },
+    {
+      "mode": 8,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 1.93621
+    },
+    {
+      "mode": 8,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.645287
+    },
+    {
+      "mode": 8,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.609787
+    },
+    {
+      "mode": 8,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 1.94291
+    },
+    {
+      "mode": 8,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 1.922567
+    },
+    {
+      "mode": 8,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.617843
+    },
+    {
+      "mode": 8,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.605983
+    },
+    {
+      "mode": 8,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 1.940257
+    },
+    {
+      "mode": 8,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 7.743483
+    },
+    {
+      "mode": 8,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 2.459523
+    },
+    {
+      "mode": 8,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 2.47383
+    },
+    {
+      "mode": 8,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 7.77063
+    },
+    {
+      "mode": 8,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 7.738883
+    },
+    {
+      "mode": 8,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 2.451327
+    },
+    {
+      "mode": 8,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 2.474933
+    },
+    {
+      "mode": 8,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 7.791987
+    },
+    {
+      "mode": 9,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.376297
+    },
+    {
+      "mode": 9,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.148877
+    },
+    {
+      "mode": 9,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.130313
+    },
+    {
+      "mode": 9,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.3691
+    },
+    {
+      "mode": 9,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.370427
+    },
+    {
+      "mode": 9,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.161783
+    },
+    {
+      "mode": 9,
+      "size": 128,
+      "threaded": 1,
+      "mean_ms": 0.138887
+    },
+    {
+      "mode": 9,
+      "size": 128,
+      "threaded": 0,
+      "mean_ms": 0.37376
+    },
+    {
+      "mode": 9,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 1.57815
+    },
+    {
+      "mode": 9,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.635007
+    },
+    {
+      "mode": 9,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.63902
+    },
+    {
+      "mode": 9,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 1.57876
+    },
+    {
+      "mode": 9,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 1.559303
+    },
+    {
+      "mode": 9,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.64173
+    },
+    {
+      "mode": 9,
+      "size": 256,
+      "threaded": 1,
+      "mean_ms": 0.602003
+    },
+    {
+      "mode": 9,
+      "size": 256,
+      "threaded": 0,
+      "mean_ms": 1.576603
+    },
+    {
+      "mode": 9,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 6.450973
+    },
+    {
+      "mode": 9,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 3.086103
+    },
+    {
+      "mode": 9,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 3.11938
+    },
+    {
+      "mode": 9,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 6.467977
+    },
+    {
+      "mode": 9,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 6.43374
+    },
+    {
+      "mode": 9,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 3.23295
+    },
+    {
+      "mode": 9,
+      "size": 512,
+      "threaded": 1,
+      "mean_ms": 3.084347
+    },
+    {
+      "mode": 9,
+      "size": 512,
+      "threaded": 0,
+      "mean_ms": 6.60313
+    }
+  ]
+}

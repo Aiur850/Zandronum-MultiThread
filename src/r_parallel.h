@@ -20,3 +20,5 @@ public:
     void FourColumns();
     void Finish();
 };
+
+void R_RecordLightBatch(unsigned items, unsigned checked);

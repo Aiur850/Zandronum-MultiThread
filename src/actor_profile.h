@@ -6,7 +6,7 @@
 namespace ActorProfile
 {
 inline bool enabled = false;
-inline uint64_t calls[2]{}, nanos[2]{}, hashEntries = 0, hashOverflow = 0, hashProbes = 0;
+inline uint64_t calls[3]{}, nanos[3]{}, hashEntries = 0, hashOverflow = 0, hashProbes = 0;
 struct Scope
 {
     using Clock = std::chrono::steady_clock;

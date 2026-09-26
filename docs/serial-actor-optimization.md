@@ -26,3 +26,7 @@ The reject-matrix sector-index calculation is now inside the matrix-present bran
 Run `python tools/benchmark-actors.py --help` for the isolated 1920x1080 harness. Supply the build executable, original INI, Doom II IWAD and Oku WAD. `--profile` enables detailed timing/counters; `--extra +mt_bench_verify 1` prints state evidence. Neither is enabled during ordinary play. Keep validation separate from performance measurements.
 
 `python tools/make-collision-reference-test.py` generates the standalone original/current source test under `build/tests`.
+
+## Final comparison against the original build
+
+After the remaining renderer/texture/profiling changes, four alternating non-profiled single-player runs against the original 8dec1bf executable measured medians of 17.0895 ms/tick before and 16.9480 ms/tick after, about 0.8% less thinker time. All 23,216 living monsters were activated. This comparison includes the cost of inactive instrumentation checks; the improvement is small and subject to run-to-run noise. It is not a large actor-AI speedup. Raw runs: [final-actor-comparison.json](benchmarks/final-actor-comparison.json).

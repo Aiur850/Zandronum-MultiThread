@@ -12,6 +12,7 @@ parser = argparse.ArgumentParser()
 for option in ('server', 'client', 'iwad', 'pwad'):
     parser.add_argument('--' + option, type=Path, required=True)
 parser.add_argument('--runs', type=int, default=3)
+parser.add_argument('--profile', action='store_true')
 args = parser.parse_args()
 startup = subprocess.STARTUPINFO()
 startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
@@ -27,7 +28,7 @@ with tempfile.TemporaryDirectory(prefix='zan-mt-monsters-') as folder:
             server = subprocess.Popen([str(args.server.resolve()), '-host', '-mtbench', '-port', '16666', *common,
                 '-config', str(root / (prefix + '-server.ini')), '+logfile', str(log),
                 '+sv_broadcast', 'false', '+sv_updatemaster', 'false', '+rngseed', 'set', '12345',
-                '+mt_bench_aggro', 'true', '+mt_bench_tics', '175',
+                '+mt_bench_aggro', 'true', '+mt_bench_tics', '175', '+mt_bench_profile', str(int(args.profile)),
                 '+net_threaded_output', str(int(threaded)), '+map', 'MAP01'],
                 cwd=args.server.resolve().parent, startupinfo=startup)
             client = None

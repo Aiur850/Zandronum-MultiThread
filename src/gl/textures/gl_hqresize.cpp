@@ -34,6 +34,8 @@
 **
 */
 
+#include "render_texture_strips.h"
+#include "r_parallel.h"
 #include "gl/system/gl_system.h"
 #include "gl/system/gl_interface.h"
 #include "gl/renderer/gl_renderer.h"
@@ -66,6 +68,29 @@ CVAR (Flag, gl_texture_hqresize_textures, gl_texture_hqresize_targets, 1);
 CVAR (Flag, gl_texture_hqresize_sprites, gl_texture_hqresize_targets, 2);
 CVAR (Flag, gl_texture_hqresize_fonts, gl_texture_hqresize_targets, 4);
 
+
+CVAR(Bool, gl_threaded_texture_resize, true, CVAR_ARCHIVE | CVAR_NOSETBYACS);
+EXTERN_CVAR(Bool, r_threaded_render);
+EXTERN_CVAR(Bool, r_render_validate);
+
+template<class Pixel, class Kernel>
+static void ResizeTexturePixels(Pixel *input, unsigned char *output, int width, int height, int scale, size_t minimumPixels, Kernel kernel)
+{
+    if(!r_threaded_render || !gl_threaded_texture_resize || width<1 || height<64 || size_t(width)*height<minimumPixels)
+    {
+        kernel(input,output,width,height);
+        return;
+    }
+    RenderTextureStrips(GetRenderWorkers(),input,output,width,height,scale,kernel);
+    if(r_render_validate)
+    {
+        std::vector<uint32_t> reference(size_t(width)*height*scale*scale);
+        kernel(input,reinterpret_cast<unsigned char*>(reference.data()),width,height);
+        if(std::memcmp(output,reference.data(),reference.size()*4)!=0)
+            I_FatalError("Parallel texture resize differs from original kernel");
+        Printf("TEXTURECHECK width=%d height=%d scale=%d pixels=%zu\n",width,height,scale,reference.size());
+    }
+}
 
 static void scale2x ( uint32* inputBuffer, uint32* outputBuffer, int inWidth, int inHeight )
 {
@@ -177,7 +202,9 @@ static unsigned char *scaleNxHelper( void (*scaleNxFunction) ( uint32* , uint32*
 	outHeight = N *inHeight;
 	unsigned char * newBuffer = new unsigned char[outWidth*outHeight*4];
 
-	scaleNxFunction ( reinterpret_cast<uint32*> ( inputBuffer ), reinterpret_cast<uint32*> ( newBuffer ), inWidth, inHeight );
+	ResizeTexturePixels(reinterpret_cast<uint32*>(inputBuffer),newBuffer,inWidth,inHeight,N,N==2 ? 131072 : (N==3 ? 65536 : 16384),
+        [scaleNxFunction](uint32 *in,unsigned char *out,int width,int height)
+        { scaleNxFunction(in,reinterpret_cast<uint32*>(out),width,height); });
 	delete[] inputBuffer;
 	return newBuffer;
 }
@@ -208,7 +235,9 @@ static unsigned char *hqNxAsmHelper( void (*hqNxFunction) ( int*, unsigned char*
 	cImageIn.Convert32To17();
 
 	unsigned char * newBuffer = new unsigned char[outWidth*outHeight*4];
-	hqNxFunction( reinterpret_cast<int*>(cImageIn.m_pBitmap), newBuffer, cImageIn.m_Xres, cImageIn.m_Yres, outWidth*4 );
+	ResizeTexturePixels(reinterpret_cast<int*>(cImageIn.m_pBitmap),newBuffer,inWidth,inHeight,N,16384,
+        [hqNxFunction,N](int *in,unsigned char *out,int width,int height)
+        { hqNxFunction(in,out,width,height,width*N*4); });
 	delete[] inputBuffer;
 	return newBuffer;
 }
@@ -233,7 +262,9 @@ static unsigned char *hqNxHelper( void (*hqNxFunction) ( unsigned*, unsigned*, i
 	outHeight = N *inHeight;
 
 	unsigned char * newBuffer = new unsigned char[outWidth*outHeight*4];
-	hqNxFunction( reinterpret_cast<unsigned*>(inputBuffer), reinterpret_cast<unsigned*>(newBuffer), inWidth, inHeight );
+	ResizeTexturePixels(reinterpret_cast<unsigned*>(inputBuffer),newBuffer,inWidth,inHeight,N,16384,
+        [hqNxFunction](unsigned *in,unsigned char *out,int width,int height)
+        { hqNxFunction(in,reinterpret_cast<unsigned*>(out),width,height); });
 	delete[] inputBuffer;
 	return newBuffer;
 }

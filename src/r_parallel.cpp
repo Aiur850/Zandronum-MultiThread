@@ -17,6 +17,7 @@
 
 CVAR(Bool, r_threaded_render, true, CVAR_ARCHIVE | CVAR_NOSETBYACS)
 CVAR(Bool, r_render_validate, false, CVAR_NOSETBYACS)
+CVAR(Bool, gl_threaded_lights, false, CVAR_ARCHIVE | CVAR_NOSETBYACS)
 CVAR(Bool, r_threaded_walls, true, CVAR_ARCHIVE | CVAR_NOSETBYACS)
 CVAR(Bool, r_threaded_slopes, true, CVAR_ARCHIVE | CVAR_NOSETBYACS)
 CVAR(Int, mt_render_frames, 0, CVAR_NOSETBYACS)
@@ -34,6 +35,7 @@ uint64_t planeJobs = 0, planePixels = 0, checkedPixels = 0;
 uint64_t sortJobs = 0, sortItems = 0, checkedItems = 0;
 Clock::time_point measureStart;
 bool measuring = false;
+uint64_t lightJobs = 0, lightItems = 0, lightChecked = 0;
 uint64_t wallJobs = 0, wallPixels = 0, slopeJobs = 0, slopePixels = 0, rasterChecked = 0;
 
 void CaptureSpan()
@@ -144,6 +146,7 @@ void R_EndRenderMeasure()
     {
         planeJobs = planePixels = checkedPixels = sortJobs = sortItems = checkedItems = 0;
         wallJobs = wallPixels = slopeJobs = slopePixels = rasterChecked = 0;
+        lightJobs = lightItems = lightChecked = 0;
         return;
     }
     samples.push_back(ms);
@@ -151,14 +154,15 @@ void R_EndRenderMeasure()
     const double sum = std::accumulate(samples.begin(), samples.end(), 0.0);
     std::sort(samples.begin(), samples.end());
     Printf("RENDERBENCH done renderer=%d threaded=%d width=%d height=%d frozen=%d frames=%u mean_ms=%.4f p95_ms=%.4f "
-        "plane_jobs=%llu plane_pixels=%llu checked_pixels=%llu sort_jobs=%llu sort_items=%llu checked_items=%llu wall_jobs=%llu wall_pixels=%llu slope_jobs=%llu slope_pixels=%llu raster_checked=%llu\n",
+        "plane_jobs=%llu plane_pixels=%llu checked_pixels=%llu sort_jobs=%llu sort_items=%llu checked_items=%llu wall_jobs=%llu wall_pixels=%llu slope_jobs=%llu slope_pixels=%llu raster_checked=%llu light_jobs=%llu light_items=%llu light_checked=%llu\n",
         int(vid_renderer), int(r_threaded_render), screen->GetWidth(), screen->GetHeight(),
         (level.flags2 & LEVEL2_FROZEN) != 0, unsigned(samples.size()), sum / samples.size(),
         samples[samples.size() * 95 / 100], (unsigned long long)planeJobs,
         (unsigned long long)planePixels, (unsigned long long)checkedPixels,
         (unsigned long long)sortJobs, (unsigned long long)sortItems, (unsigned long long)checkedItems,
         (unsigned long long)wallJobs, (unsigned long long)wallPixels, (unsigned long long)slopeJobs,
-        (unsigned long long)slopePixels, (unsigned long long)rasterChecked);
+        (unsigned long long)slopePixels, (unsigned long long)rasterChecked,
+        (unsigned long long)lightJobs, (unsigned long long)lightItems, (unsigned long long)lightChecked);
     samples.clear();
     warmup = 0;
     mt_render_frames = 0;
@@ -261,4 +265,9 @@ void R_ParallelWall::Finish()
     }
     R_RecordRasterBatch(false, pixels, wallValidate ? pixels : 0);
     active = wallActive = false;
+}
+
+void R_RecordLightBatch(unsigned items, unsigned checked)
+{
+    ++lightJobs; lightItems += items; lightChecked += checked;
 }

@@ -1,0 +1,138 @@
+[
+  {
+    "run": 0,
+    "exe": "build\\performance-baseline\\zandronum.exe",
+    "profile": false,
+    "evidence": [
+      "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+      "MTBENCH start tics=175 living=23216 activated=23216 missing=0",
+      "MTBENCH sample remaining=175 think_ms=9.468 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=140 think_ms=29.071 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=105 think_ms=5.335 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=70 think_ms=19.482 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=35 think_ms=21.122 monsters_ticked=23216 targeted=23216",
+      "MTBENCH done samples=175 mean_ms=17.103 p95_ms=36.350 max_ms=39.138"
+    ],
+    "pair": 0
+  },
+  {
+    "run": 0,
+    "exe": "build\\cpp26\\zandronum.exe",
+    "profile": false,
+    "evidence": [
+      "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+      "MTBENCH start tics=175 living=23216 activated=23216 missing=0",
+      "MTBENCH sample remaining=175 think_ms=10.127 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=140 think_ms=29.613 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=105 think_ms=5.237 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=70 think_ms=19.403 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=35 think_ms=20.707 monsters_ticked=23216 targeted=23216",
+      "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+      "MTBENCH commands calls=0 encode_ms=0.000",
+      "MTBENCH done samples=175 mean_ms=16.972 p95_ms=36.315 max_ms=38.764"
+    ],
+    "pair": 0
+  },
+  {
+    "run": 0,
+    "exe": "build\\cpp26\\zandronum.exe",
+    "profile": false,
+    "evidence": [
+      "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+      "MTBENCH start tics=175 living=23216 activated=23216 missing=0",
+      "MTBENCH sample remaining=175 think_ms=12.738 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=140 think_ms=28.683 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=105 think_ms=5.324 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=70 think_ms=22.299 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=35 think_ms=20.964 monsters_ticked=23216 targeted=23216",
+      "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+      "MTBENCH commands calls=0 encode_ms=0.000",
+      "MTBENCH done samples=175 mean_ms=16.924 p95_ms=36.147 max_ms=38.156"
+    ],
+    "pair": 1
+  },
+  {
+    "run": 0,
+    "exe": "build\\performance-baseline\\zandronum.exe",
+    "profile": false,
+    "evidence": [
+      "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+      "MTBENCH start tics=175 living=23216 activated=23216 missing=0",
+      "MTBENCH sample remaining=175 think_ms=9.255 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=140 think_ms=29.207 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=105 think_ms=5.272 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=70 think_ms=19.962 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=35 think_ms=21.492 monsters_ticked=23216 targeted=23216",
+      "MTBENCH done samples=175 mean_ms=17.076 p95_ms=36.532 max_ms=38.880"
+    ],
+    "pair": 1
+  },
+  {
+    "run": 0,
+    "exe": "build\\performance-baseline\\zandronum.exe",
+    "profile": false,
+    "evidence": [
+      "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+      "MTBENCH start tics=175 living=23216 activated=23216 missing=0",
+      "MTBENCH sample remaining=175 think_ms=9.640 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=140 think_ms=29.279 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=105 think_ms=5.333 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=70 think_ms=19.869 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=35 think_ms=21.375 monsters_ticked=23216 targeted=23216",
+      "MTBENCH done samples=175 mean_ms=17.131 p95_ms=36.771 max_ms=38.995"
+    ],
+    "pair": 2
+  },
+  {
+    "run": 0,
+    "exe": "build\\cpp26\\zandronum.exe",
+    "profile": false,
+    "evidence": [
+      "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+      "MTBENCH start tics=175 living=23216 activated=23216 missing=0",
+      "MTBENCH sample remaining=175 think_ms=10.328 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=140 think_ms=34.297 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=105 think_ms=5.495 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=70 think_ms=19.715 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=35 think_ms=21.279 monsters_ticked=23216 targeted=23216",
+      "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+      "MTBENCH commands calls=0 encode_ms=0.000",
+      "MTBENCH done samples=175 mean_ms=17.226 p95_ms=36.187 max_ms=38.104"
+    ],
+    "pair": 2
+  },
+  {
+    "run": 0,
+    "exe": "build\\cpp26\\zandronum.exe",
+    "profile": false,
+    "evidence": [
+      "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+      "MTBENCH start tics=175 living=23216 activated=23216 missing=0",
+      "MTBENCH sample remaining=175 think_ms=9.407 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=140 think_ms=29.047 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=105 think_ms=6.057 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=70 think_ms=19.299 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=35 think_ms=20.956 monsters_ticked=23216 targeted=23216",
+      "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+      "MTBENCH commands calls=0 encode_ms=0.000",
+      "MTBENCH done samples=175 mean_ms=16.917 p95_ms=36.022 max_ms=38.450"
+    ],
+    "pair": 3
+  },
+  {
+    "run": 0,
+    "exe": "build\\performance-baseline\\zandronum.exe",
+    "profile": false,
+    "evidence": [
+      "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+      "MTBENCH start tics=175 living=23216 activated=23216 missing=0",
+      "MTBENCH sample remaining=175 think_ms=10.603 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=140 think_ms=29.602 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=105 think_ms=5.384 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=70 think_ms=19.465 monsters_ticked=23216 targeted=23216",
+      "MTBENCH sample remaining=35 think_ms=21.264 monsters_ticked=23216 targeted=23216",
+      "MTBENCH done samples=175 mean_ms=17.009 p95_ms=36.565 max_ms=38.842"
+    ],
+    "pair": 3
+  }
+]

@@ -328,6 +328,7 @@ class HeaderWriter(SourceCodeWriter):
 
 		# Include a few important header files we know we'll need
 		self.writeline('#include "actor.h"')
+		self.writeline('#include "actor_profile.h"')
 		self.writeline('#include "zstring.h"')
 		self.writeline('#include "network_enums.h"')
 		self.writeline('#include "networkshared.h"')
@@ -375,7 +376,10 @@ class HeaderWriter(SourceCodeWriter):
 
 				inline void sendCommandToClients( int playerExtra = MAXPLAYERS, ServerCommandFlags flags = 0 )
 				{
-					BuildNetCommand().sendCommandToClients( playerExtra, flags );
+					[this]() {
+						ActorProfile::Scope profile(2);
+						return BuildNetCommand();
+					}().sendCommandToClients( playerExtra, flags );
 				}
 			};''')
 

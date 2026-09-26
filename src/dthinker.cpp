@@ -108,8 +108,8 @@ static bool BeginThinkBenchmark()
 		}
 		BenchRemaining = std::min<int>(mt_bench_tics, 21000);
 		mt_bench_tics = 0;
-		ActorProfile::calls[0] = ActorProfile::calls[1] = 0;
-		ActorProfile::nanos[0] = ActorProfile::nanos[1] = 0;
+		for (auto &value : ActorProfile::calls) value = 0;
+		for (auto &value : ActorProfile::nanos) value = 0;
 		ActorProfile::hashEntries = ActorProfile::hashOverflow = ActorProfile::hashProbes = 0;
 		BenchSamples.clear();
 		BenchSamples.reserve(BenchRemaining);
@@ -148,6 +148,7 @@ static void EndThinkBenchmark(double milliseconds)
 			(unsigned long long)ActorProfile::calls[0], ActorProfile::nanos[0]/1e6,
 			(unsigned long long)ActorProfile::calls[1], ActorProfile::nanos[1]/1e6,
 			(unsigned long long)ActorProfile::hashEntries, (unsigned long long)ActorProfile::hashOverflow, (unsigned long long)ActorProfile::hashProbes);
+		Printf("MTBENCH commands calls=%llu encode_ms=%.3f\n", (unsigned long long)ActorProfile::calls[2], ActorProfile::nanos[2]/1e6);
 		double total = 0;
 		for (double sample : BenchSamples) total += sample;
 		std::sort(BenchSamples.begin(), BenchSamples.end());

@@ -87,6 +87,7 @@ struct GLSectorPlane
 
 
 
+struct GLPreparedWallLight;
 class GLWall
 {
 public:
@@ -156,7 +157,8 @@ private:
 
 	void SetupLights();
 	bool PrepareLight(texcoord * tcs, ADynamicLight * light);
-	void RenderWall(int textured, float * color2, ADynamicLight * light=NULL);
+	void RenderWall(int textured, float * color2, ADynamicLight * light=NULL, const GLPreparedWallLight *prepared=NULL);
+	bool DrawLightBatch(FLightNode *head);
 	void RenderGlowingPoly(int textured, ADynamicLight * light=NULL);
 	int Intersection(FloatRect * rc,GLWall * result);
 

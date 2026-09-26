@@ -1,3 +1,7 @@
+#include "render_workers.h"
+#include "r_parallel.h"
+#include "i_system.h"
+#include "gl/dynlights/gl_light_snapshot.h"
 /*
 ** gl_walls_draw.cpp
 ** Wall rendering
@@ -223,13 +227,22 @@ void GLWall::SetupLights()
 //
 //==========================================================================
 
-void GLWall::RenderWall(int textured, float * color2, ADynamicLight * light)
+void GLWall::RenderWall(int textured, float * color2, ADynamicLight * light, const GLPreparedWallLight *prepared)
 {
 	texcoord tcs[4];
 	bool glowing;
 	bool split = (gl_seamless && !(textured&4) && seg->sidedef != NULL && !(seg->sidedef->Flags & WALLF_POLYOBJ));
 
-	if (!light)
+	if (prepared)
+	{
+		if (!prepared->light.valid) return;
+		gl_ApplyPreparedLight(prepared->light);
+		if (!prepared->touches) return;
+		for (int i=0;i<4;++i) { tcs[i].u=prepared->uv[i*2]; tcs[i].v=prepared->uv[i*2+1]; }
+		++draw_dlight;
+		glowing=false;
+	}
+	else if (!light)
 	{
 		tcs[0]=lolft;
 		tcs[1]=uplft;
@@ -460,6 +473,66 @@ void GLWall::RenderTranslucentWall()
 // 
 //
 //==========================================================================
+EXTERN_CVAR(Bool, r_threaded_render)
+EXTERN_CVAR(Bool, gl_threaded_lights)
+EXTERN_CVAR(Bool, r_render_validate)
+
+bool GLWall::DrawLightBatch(FLightNode *head)
+{
+    if(!r_threaded_render || !gl_threaded_lights) return false;
+    unsigned count=0;
+    for(auto node=head;node;node=node->nextLight) ++count;
+    if(count<128) return false;
+    float vertices[]={glseg.x1,zbottom[0],glseg.y1,glseg.x1,ztop[0],glseg.y1,
+        glseg.x2,ztop[1],glseg.y2,glseg.x2,zbottom[1],glseg.y2};
+    Plane p;p.Init(vertices,4);
+    if(!p.ValidNormal()) return false;
+    // These owner-thread buffers are reused only after the worker join.
+    struct Scratch
+    {
+        std::vector<GLLightSnapshot> inputs;
+        std::vector<ADynamicLight*> originals;
+        std::vector<GLPreparedWallLight> output;
+    };
+    static thread_local Scratch scratch;
+    auto &inputs=scratch.inputs;
+    auto &originals=scratch.originals;
+    inputs.clear(); originals.clear();
+    inputs.reserve(count);
+    if(r_render_validate) originals.reserve(count);
+    for(auto node=head;node;node=node->nextLight)
+    {
+        auto light=node->lightsource;
+        if(light->flags2&MF2_DORMANT) continue;
+        ++iter_dlight;
+        inputs.push_back(gl_SnapshotLight(p,light,Colormap.colormap,true,!!(flags&GLWF_FOGGY)));
+        if(r_render_validate) originals.push_back(light);
+    }
+    auto &output=scratch.output;
+    output.resize(inputs.size());
+    GetRenderWorkers().Run((inputs.size()+63)/64,[&](size_t group)
+    {
+        for(size_t i=group*64;i<std::min<size_t>(inputs.size(),group*64+64);++i)
+            output[i]=gl_PrepareWallLight(inputs[i],vertices);
+    });
+    for(size_t i=0;i<output.size();++i)
+    {
+        if(r_render_validate)
+        {
+            texcoord reference[4];
+            const auto saved=draw_dlight;
+            const bool valid=PrepareLight(reference,originals[i]);
+            draw_dlight=saved;
+            if(valid!=(output[i].light.valid && output[i].touches)) I_FatalError("Parallel wall light rejection differs");
+            if(valid) for(int k=0;k<4;++k)
+                if(reference[k].u!=output[i].uv[k*2] || reference[k].v!=output[i].uv[k*2+1]) I_FatalError("Parallel wall light coordinates differ");
+        }
+        RenderWall(1,NULL,NULL,&output[i]);
+    }
+    R_RecordLightBatch(unsigned(inputs.size()),r_render_validate ? unsigned(inputs.size()) : 0);
+    return true;
+}
+
 void GLWall::Draw(int pass)
 {
 	FLightNode * node;
@@ -548,6 +621,7 @@ void GLWall::Draw(int pass)
 			node = sub->lighthead[pass==GLPASS_LIGHT_ADDITIVE];
 		}
 		else node = NULL;
+		if (DrawLightBatch(node)) break;
 		while (node)
 		{
 			if (!(node->lightsource->flags2&MF2_DORMANT))

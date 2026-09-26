@@ -1,0 +1,54 @@
+[
+  {
+    "mode": 1,
+    "checks": [
+      "TEXTURECHECK width=512 height=512 scale=2 pixels=1048576",
+      "TEXTURECHECK width=512 height=512 scale=2 pixels=1048576",
+      "TEXTURECHECK width=512 height=512 scale=2 pixels=1048576"
+    ]
+  },
+  {
+    "mode": 2,
+    "checks": [
+      "TEXTURECHECK width=512 height=512 scale=3 pixels=2359296",
+      "TEXTURECHECK width=512 height=512 scale=3 pixels=2359296",
+      "TEXTURECHECK width=512 height=512 scale=3 pixels=2359296"
+    ]
+  },
+  {
+    "mode": 3,
+    "checks": [
+      "TEXTURECHECK width=512 height=512 scale=4 pixels=4194304",
+      "TEXTURECHECK width=512 height=512 scale=4 pixels=4194304",
+      "TEXTURECHECK width=512 height=512 scale=4 pixels=4194304",
+      "TEXTURECHECK width=256 height=128 scale=4 pixels=524288"
+    ]
+  },
+  {
+    "mode": 4,
+    "checks": [
+      "TEXTURECHECK width=512 height=512 scale=2 pixels=1048576",
+      "TEXTURECHECK width=512 height=512 scale=2 pixels=1048576",
+      "TEXTURECHECK width=512 height=512 scale=2 pixels=1048576",
+      "TEXTURECHECK width=256 height=128 scale=2 pixels=131072"
+    ]
+  },
+  {
+    "mode": 5,
+    "checks": [
+      "TEXTURECHECK width=512 height=512 scale=3 pixels=2359296",
+      "TEXTURECHECK width=512 height=512 scale=3 pixels=2359296",
+      "TEXTURECHECK width=512 height=512 scale=3 pixels=2359296",
+      "TEXTURECHECK width=256 height=128 scale=3 pixels=294912"
+    ]
+  },
+  {
+    "mode": 6,
+    "checks": [
+      "TEXTURECHECK width=512 height=512 scale=4 pixels=4194304",
+      "TEXTURECHECK width=512 height=512 scale=4 pixels=4194304",
+      "TEXTURECHECK width=512 height=512 scale=4 pixels=4194304",
+      "TEXTURECHECK width=256 height=128 scale=4 pixels=524288"
+    ]
+  }
+]

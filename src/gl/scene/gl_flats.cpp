@@ -1,3 +1,7 @@
+#include "render_workers.h"
+#include "r_parallel.h"
+#include "i_system.h"
+#include "gl/dynlights/gl_light_snapshot.h"
 /*
 ** gl_flat.cpp
 ** Flat rendering
@@ -112,8 +116,94 @@ bool gl_SetPlaneTextureRotation(const GLSectorPlane * secplane, FMaterial * glte
 //
 //==========================================================================
 
+EXTERN_CVAR(Bool, r_threaded_render)
+EXTERN_CVAR(Bool, gl_threaded_lights)
+EXTERN_CVAR(Bool, r_render_validate)
+
+static bool DrawFlatLightBatch(GLFlat &flat, subsector_t *sub, int pass)
+{
+    if(!r_threaded_render || !gl_threaded_lights) return false;
+    FLightNode *head=sub->lighthead[pass==GLPASS_LIGHT_ADDITIVE];
+    unsigned count=0;
+    for(auto node=head;node;node=node->nextLight) ++count;
+    if(count<64 || size_t(count)*sub->numlines<512) return false;
+    // These owner-thread buffers are reused only after the worker join.
+    struct Scratch
+    {
+        std::vector<GLLightSnapshot> inputs;
+        std::vector<ADynamicLight*> originals;
+        std::vector<GLPreparedLight> output;
+        std::vector<float> vertices, coordinates;
+    };
+    static thread_local Scratch scratch;
+    auto &inputs=scratch.inputs;
+    auto &originals=scratch.originals;
+    inputs.clear(); originals.clear();
+    inputs.reserve(count);
+    if(r_render_validate) originals.reserve(count);
+    Plane p;p.Set(flat.plane.plane);
+    gl_RenderState.Apply();
+    for(auto node=head;node;node=node->nextLight)
+    {
+        auto light=node->lightsource;
+        if(light->flags2&MF2_DORMANT) continue;
+        ++iter_dlightf;
+        fixed_t planeh=flat.plane.plane.ZatPoint(light->x,light->y);
+        if(gl_lights_checkside && ((planeh<light->z && flat.ceiling) || (planeh>light->z && !flat.ceiling))) continue;
+        inputs.push_back(gl_SnapshotLight(p,light,flat.Colormap.colormap,false,flat.foggy));
+        if(r_render_validate) originals.push_back(light);
+    }
+    auto &vertices=scratch.vertices;
+    vertices.resize(size_t(sub->numlines)*3);
+    for(unsigned k=0;k<sub->numlines;++k)
+    {
+        auto vt=sub->firstline[k].v1;
+        vertices[k*3]=vt->fx;
+        vertices[k*3+1]=flat.plane.plane.ZatPoint(vt->fx,vt->fy)+flat.dz;
+        vertices[k*3+2]=vt->fy;
+    }
+    auto &output=scratch.output;
+    output.resize(inputs.size());
+    const unsigned vertexCount=sub->numlines;
+    const size_t stride=size_t(vertexCount)*2;
+    auto &coordinates=scratch.coordinates;
+    coordinates.resize(inputs.size()*stride);
+    GetRenderWorkers().Run((inputs.size()+63)/64,[&](size_t group)
+    {
+        for(size_t i=group*64;i<std::min<size_t>(inputs.size(),group*64+64);++i)
+        {
+            output[i]=gl_PrepareLight(inputs[i]);
+            if(output[i].valid) gl_LightCoordinates(output[i],vertices.data(),vertexCount,coordinates.data()+i*stride);
+        }
+    });
+    for(size_t i=0;i<output.size();++i)
+    {
+        auto &result=output[i];
+        if(r_render_validate)
+        {
+            Vector nearPt,up,right;float scale;
+            const bool valid=gl_SetupLight(p,originals[i],nearPt,up,right,scale,flat.Colormap.colormap,false,flat.foggy);
+            if(valid!=result.valid || (valid && (!(nearPt==result.nearPt) || !(up==result.up) || !(right==result.right) || scale!=result.scale)))
+                I_FatalError("Parallel flat lighting differs from original setup");
+        }
+        if(!result.valid) continue;
+        gl_ApplyPreparedLight(result);
+        ++draw_dlightf;
+        glBegin(GL_TRIANGLE_FAN);
+        for(unsigned k=0;k<sub->numlines;++k)
+        {
+            glTexCoord2f(coordinates[i*stride+k*2],coordinates[i*stride+k*2+1]);
+            glVertex3f(vertices[k*3],vertices[k*3+1],vertices[k*3+2]);
+        }
+        glEnd();
+    }
+    R_RecordLightBatch(unsigned(inputs.size()),r_render_validate ? unsigned(inputs.size()) : 0);
+    return true;
+}
+
 void GLFlat::DrawSubsectorLights(subsector_t * sub, int pass)
 {
+	if (DrawFlatLightBatch(*this, sub, pass)) return;
 	Plane p;
 	Vector nearPt, up, right, t1;
 	float scale;

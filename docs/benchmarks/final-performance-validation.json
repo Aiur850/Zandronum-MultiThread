@@ -1,0 +1,122 @@
+{
+  "compatibility": [
+    {
+      "new_server": true,
+      "renderer": 0,
+      "authenticated": true,
+      "snapshot_received": true,
+      "evidence": [
+        "Resolution: 1920 x 1080",
+        "Level authenticated!",
+        "Snapshot received."
+      ]
+    },
+    {
+      "new_server": false,
+      "renderer": 0,
+      "authenticated": true,
+      "snapshot_received": true,
+      "evidence": [
+        "Resolution: 1920 x 1080",
+        "Level authenticated!",
+        "Snapshot received.",
+        "RENDERBENCH done renderer=0 threaded=1 width=1920 height=1080 frozen=0 frames=100 mean_ms=2.8550 p95_ms=3.4068 plane_jobs=200 plane_pixels=48193300 checked_pixels=48193300 sort_jobs=0 sort_items=0 checked_items=0 wall_jobs=400 wall_pixels=93000900 slope_jobs=0 slope_pixels=0 raster_checked=93000900 light_jobs=0 light_items=0 light_checked=0"
+      ]
+    },
+    {
+      "new_server": false,
+      "renderer": 1,
+      "authenticated": true,
+      "snapshot_received": true,
+      "evidence": [
+        "Resolution: 1920 x 1080",
+        "Level authenticated!",
+        "Snapshot received.",
+        "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=0 frames=100 mean_ms=0.2978 p95_ms=0.3853 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=7200 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0 light_jobs=0 light_items=0 light_checked=0"
+      ]
+    }
+  ],
+  "network": {
+    "packets": 1000,
+    "byte_identical_in_order": true,
+    "reconfigure": true,
+    "orderly_shutdown": true,
+    "sha256": "49d2b88d56ffaf2387952783cd1500844ce64ad388e0cbda5f053a652ffa0a7c",
+    "serial": "[16:32:59] MTNETBENCH packets=1000 wall_ms=26.437 encode_send_ms=10.272 launch_owner_ms=25.405 threaded=0",
+    "threaded": "[16:33:00] MTNETBENCH packets=1000 wall_ms=16.418 encode_send_ms=9.038 launch_owner_ms=9.726 threaded=1"
+  },
+  "lighting": [
+    {
+      "run": 0,
+      "renderer": 1,
+      "threaded": 1,
+      "map": "MAP01",
+      "pwad": "build\\tests\\lights.wad",
+      "monsters": false,
+      "start": null,
+      "validate": true,
+      "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=0 frames=100 mean_ms=1.3930 p95_ms=1.5543 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=400 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0 light_jobs=800 light_items=307200 light_checked=307200"
+    }
+  ],
+  "textures": [
+    {
+      "mode": 1,
+      "checks": [
+        "TEXTURECHECK width=512 height=512 scale=2 pixels=1048576",
+        "TEXTURECHECK width=512 height=512 scale=2 pixels=1048576",
+        "TEXTURECHECK width=512 height=512 scale=2 pixels=1048576"
+      ]
+    },
+    {
+      "mode": 2,
+      "checks": [
+        "TEXTURECHECK width=512 height=512 scale=3 pixels=2359296",
+        "TEXTURECHECK width=512 height=512 scale=3 pixels=2359296",
+        "TEXTURECHECK width=512 height=512 scale=3 pixels=2359296"
+      ]
+    },
+    {
+      "mode": 3,
+      "checks": [
+        "TEXTURECHECK width=512 height=512 scale=4 pixels=4194304",
+        "TEXTURECHECK width=512 height=512 scale=4 pixels=4194304",
+        "TEXTURECHECK width=512 height=512 scale=4 pixels=4194304",
+        "TEXTURECHECK width=256 height=128 scale=4 pixels=524288"
+      ]
+    },
+    {
+      "mode": 4,
+      "checks": [
+        "TEXTURECHECK width=512 height=512 scale=2 pixels=1048576",
+        "TEXTURECHECK width=512 height=512 scale=2 pixels=1048576",
+        "TEXTURECHECK width=512 height=512 scale=2 pixels=1048576",
+        "TEXTURECHECK width=256 height=128 scale=2 pixels=131072"
+      ]
+    },
+    {
+      "mode": 5,
+      "checks": [
+        "TEXTURECHECK width=512 height=512 scale=3 pixels=2359296",
+        "TEXTURECHECK width=512 height=512 scale=3 pixels=2359296",
+        "TEXTURECHECK width=512 height=512 scale=3 pixels=2359296",
+        "TEXTURECHECK width=256 height=128 scale=3 pixels=294912"
+      ]
+    },
+    {
+      "mode": 6,
+      "checks": [
+        "TEXTURECHECK width=512 height=512 scale=4 pixels=4194304",
+        "TEXTURECHECK width=512 height=512 scale=4 pixels=4194304",
+        "TEXTURECHECK width=512 height=512 scale=4 pixels=4194304",
+        "TEXTURECHECK width=256 height=128 scale=4 pixels=524288"
+      ]
+    }
+  ],
+  "pk3_entries_equal_to_baseline": {
+    "zandronum.pk3": 693,
+    "brightmaps.pk3": 499,
+    "skulltag_actors.pk3": 70
+  },
+  "machine": "AMD64 (0x8664)",
+  "ini_sha256": "6fc76aa99702c048d542164b1a5737c074b89a136d2d736526df098308bc6f70"
+}
