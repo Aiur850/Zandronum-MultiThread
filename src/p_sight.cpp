@@ -1,3 +1,4 @@
+#include "actor_profile.h"
 //**************************************************************************
 //**
 //** p_sight.cpp : Heretic 2 : Raven Software, Corp.
@@ -652,6 +653,7 @@ sightcounts[2]++;
 
 bool P_CheckSight (const AActor *t1, const AActor *t2, int flags)
 {
+	ActorProfile::Scope profile(1);
 	SightCycles.Clock();
 
 	bool res;
@@ -665,13 +667,15 @@ bool P_CheckSight (const AActor *t1, const AActor *t2, int flags)
 
 	const sector_t *s1 = t1->Sector;
 	const sector_t *s2 = t2->Sector;
-	int pnum = int(s1 - sectors) * numsectors + int(s2 - sectors);
+
 
 //
 // check for trivial rejection
 //
-	if (rejectmatrix != NULL &&
-		(rejectmatrix[pnum>>3] & (1 << (pnum & 7))))
+	if (rejectmatrix != NULL && [&] {
+		const int pnum = int(s1 - sectors) * numsectors + int(s2 - sectors);
+		return (rejectmatrix[pnum>>3] & (1 << (pnum & 7))) != 0;
+	}())
 	{
 sightcounts[0]++;
 		res = false;			// can't possibly be connected

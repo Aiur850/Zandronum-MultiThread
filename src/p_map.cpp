@@ -1,3 +1,4 @@
+#include "actor_profile.h"
 // Emacs style mode select	 -*- C++ -*- 
 //-----------------------------------------------------------------------------
 //
@@ -1432,6 +1433,7 @@ MOVEMENT CLIPPING
 
 bool P_CheckPosition(AActor *thing, fixed_t x, fixed_t y, FCheckPosition &tm, bool actorsonly)
 {
+	ActorProfile::Scope profile(0);
 	sector_t *newsec;
 	AActor *thingblocker;
 	fixed_t realheight = thing->height;

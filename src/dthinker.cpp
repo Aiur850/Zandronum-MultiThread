@@ -1,3 +1,5 @@
+#include "actor_profile.h"
+#include "m_random.h"
 /*
 ** dthinker.cpp
 ** Implements the base class for almost anything in a level that might think
@@ -55,6 +57,8 @@
 // Explicit opt-in benchmark only. Never changes an ordinary game session.
 CVAR(Int, mt_bench_tics, 0, CVAR_NOSETBYACS)
 CVAR(Bool, mt_bench_aggro, false, CVAR_NOSETBYACS)
+CVAR(Bool, mt_bench_profile, false, CVAR_NOSETBYACS)
+CVAR(Bool, mt_bench_verify, false, CVAR_NOSETBYACS)
 static std::vector<double> BenchSamples;
 static unsigned BenchMonsters, BenchTargeted;
 static int BenchRemaining = 0;
@@ -104,6 +108,9 @@ static bool BeginThinkBenchmark()
 		}
 		BenchRemaining = std::min<int>(mt_bench_tics, 21000);
 		mt_bench_tics = 0;
+		ActorProfile::calls[0] = ActorProfile::calls[1] = 0;
+		ActorProfile::nanos[0] = ActorProfile::nanos[1] = 0;
+		ActorProfile::hashEntries = ActorProfile::hashOverflow = ActorProfile::hashProbes = 0;
 		BenchSamples.clear();
 		BenchSamples.reserve(BenchRemaining);
 		Printf("MTBENCH start tics=%d living=%u activated=%u missing=%u\n", BenchRemaining, living, activated, living-activated);
@@ -114,11 +121,33 @@ static bool BeginThinkBenchmark()
 
 static void EndThinkBenchmark(double milliseconds)
 {
+	if (mt_bench_verify)
+	{
+		uint64_t hash = 14695981039346656037ull;
+		auto add = [&](uint32_t value) { hash = (hash ^ value) * 1099511628211ull; };
+		TThinkerIterator<AActor> it;
+		unsigned actors = 0;
+		while (AActor *a = it.Next())
+		{
+			if (!(a->flags3 & MF3_ISMONSTER)) continue;
+			++actors;
+			add(a->x); add(a->y); add(a->z); add(a->velx); add(a->vely); add(a->velz);
+			add(a->angle); add(a->health); add(a->tics); add(a->sprite); add(a->frame);
+			add(a->flags); add(a->flags2); add(a->flags3); add(a->movedir); add(a->movecount);
+			add(a->target ? a->target->x : 0); add(a->target ? a->target->y : 0);
+		}
+		Printf("MTBENCH state remaining=%d actors=%u hash=%016llx rng=%08x\n", BenchRemaining, actors,
+			(unsigned long long)hash, FRandom::StaticSumSeeds());
+	}
 	BenchSamples.push_back(milliseconds);
 	if (BenchRemaining % 35 == 0)
 		Printf("MTBENCH sample remaining=%d think_ms=%.3f monsters_ticked=%u targeted=%u\n", BenchRemaining, milliseconds, BenchMonsters, BenchTargeted);
 	if (--BenchRemaining == 0)
 	{
+		Printf("MTBENCH profile collision_calls=%llu collision_ms=%.3f sight_calls=%llu sight_ms=%.3f hash_entries=%llu hash_overflow=%llu hash_probes=%llu\n",
+			(unsigned long long)ActorProfile::calls[0], ActorProfile::nanos[0]/1e6,
+			(unsigned long long)ActorProfile::calls[1], ActorProfile::nanos[1]/1e6,
+			(unsigned long long)ActorProfile::hashEntries, (unsigned long long)ActorProfile::hashOverflow, (unsigned long long)ActorProfile::hashProbes);
 		double total = 0;
 		for (double sample : BenchSamples) total += sample;
 		std::sort(BenchSamples.begin(), BenchSamples.end());
@@ -488,6 +517,7 @@ void DThinker::RunThinkers ()
 {
 	int i, count;
 	const bool benchmark = BeginThinkBenchmark();
+	ActorProfile::enabled = benchmark && mt_bench_profile;
 	const auto started = benchmark ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
 
 	ThinkCycles.Reset();
@@ -511,6 +541,7 @@ void DThinker::RunThinkers ()
 	} while (count != 0);
 
 	ThinkCycles.Unclock();
+	ActorProfile::enabled = false;
 	if (benchmark) EndThinkBenchmark(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now()-started).count());
 }
 

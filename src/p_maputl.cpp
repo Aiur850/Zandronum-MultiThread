@@ -1,3 +1,4 @@
+#include "actor_profile.h"
 // Emacs style mode select	 -*- C++ -*- 
 //-----------------------------------------------------------------------------
 //
@@ -903,6 +904,7 @@ AActor *FBlockThingsIterator::Next(bool centeronly)
 				size_t hash = ((size_t)me >> 3) % countof(Buckets);
 				for (i = Buckets[hash]; i >= 0; )
 				{
+					if (ActorProfile::enabled) ++ActorProfile::hashProbes;
 					entry = GetHashEntry(i);
 					if (entry->Actor == me)
 					{ // I've already been checked. Skip to the next actor.
@@ -912,6 +914,7 @@ AActor *FBlockThingsIterator::Next(bool centeronly)
 				}
 				if (i < 0)
 				{ // Add me to the hash table and return me.
+					if (ActorProfile::enabled) ++ActorProfile::hashEntries;
 					if (NumFixedHash < (int)countof(FixedHash))
 					{
 						entry = &FixedHash[NumFixedHash];
@@ -922,6 +925,7 @@ AActor *FBlockThingsIterator::Next(bool centeronly)
 					{
 						if (DynHash.Size() == 0)
 						{
+							if (ActorProfile::enabled) ++ActorProfile::hashOverflow;
 							DynHash.Grow(50);
 						}
 						i = DynHash.Reserve(1);

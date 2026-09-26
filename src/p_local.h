@@ -331,7 +331,9 @@ class FBlockThingsIterator
 		AActor *Actor;
 		int Next;
 	};
-	HashEntry FixedHash[10];
+	// Keep crowded block queries on the stack; entries and callbacks retain
+	// their original first-encounter order. Each nested iterator owns its set.
+	HashEntry FixedHash[64];
 	int NumFixedHash;
 	TArray<HashEntry> DynHash;
 
