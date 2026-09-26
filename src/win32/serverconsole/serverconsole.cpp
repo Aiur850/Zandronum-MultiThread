@@ -50,6 +50,7 @@
 
 #include <iomanip>
 #include <sstream>
+#include <atomic>
 #include <windows.h>
 #include <commctrl.h>
 #define USE_WINDOWS_DWORD
@@ -97,6 +98,12 @@ static	HWND				g_hStatisticDlg = NULL;
 
 // Thread handle for D_DoomMain.
 HANDLE						g_hThread;
+static std::atomic<bool> g_QuitRequested{false};
+
+bool SERVERCONSOLE_IsQuitRequested()
+{
+	return g_QuitRequested.load(std::memory_order_acquire);
+}
 
 // Number of lines present in the console box.
 static	ULONG				g_ulNumLines = 0;
@@ -1950,10 +1957,9 @@ void SERVERCONSOLE_Quit( void )
 			return;
 	}
 
-	EndDialog( g_hDlg, -1 );
-	SuspendThread( g_hThread );
-	CloseHandle( g_hThread );
-	exit( 0 );
+	// Let the game thread drain output and run its own shutdown handlers.
+	// Suspending it here can strand a queue lock and destroy codecs in use.
+	g_QuitRequested.store(true, std::memory_order_release);
 }
 
 //*****************************************************************************

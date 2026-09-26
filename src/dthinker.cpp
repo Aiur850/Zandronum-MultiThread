@@ -46,6 +46,85 @@
 // [BB] New #includes.
 #include "cl_demo.h"
 #include "doomstat.h"
+#include "m_argv.h"
+#include "sv_commands.h"
+#include <chrono>
+#include <algorithm>
+#include <vector>
+
+// Explicit opt-in benchmark only. Never changes an ordinary game session.
+CVAR(Int, mt_bench_tics, 0, CVAR_NOSETBYACS)
+CVAR(Bool, mt_bench_aggro, false, CVAR_NOSETBYACS)
+static std::vector<double> BenchSamples;
+static unsigned BenchMonsters, BenchTargeted;
+static int BenchRemaining = 0;
+
+static bool BeginThinkBenchmark()
+{
+	if (mt_bench_tics <= 0 && BenchRemaining == 0) return false;
+	static bool reported = false;
+	if (mt_bench_tics > 0 && !reported)
+	{
+		reported = true;
+		Printf("MTBENCH pending enabled=%d netstate=%ld gamestate=%d\n", Args->CheckParm("-mtbench") != 0, long(NETWORK_GetState()), int(gamestate));
+	}
+	if (!Args->CheckParm("-mtbench") || NETWORK_InClientMode() || gamestate != GS_LEVEL)
+		return false;
+	if (BenchRemaining == 0 && mt_bench_tics > 0)
+	{
+		AActor *target = nullptr;
+		for (int i = 0; i < MAXPLAYERS; ++i)
+			if (playeringame[i] && !players[i].bSpectating && players[i].mo && players[i].mo->health > 0)
+			{
+				target = players[i].mo;
+				break;
+			}
+		if (mt_bench_aggro && !target) return false; // Wait for a live benchmark player.
+		unsigned living = 0, activated = 0;
+		if (mt_bench_aggro)
+		{
+			target->player->cheats |= CF_GODMODE;
+			TThinkerIterator<AActor> it;
+			while (AActor *actor = it.Next())
+			{
+				if (!(actor->flags3 & MF3_ISMONSTER) || actor->health <= 0) continue;
+				++living;
+				if (!actor->SeeState) continue;
+				actor->flags2 &= ~MF2_DORMANT;
+				actor->flags &= ~MF_AMBUSH;
+				actor->target = target;
+				actor->LastHeard = target;
+				actor->reactiontime = 0;
+				// No actions here: activation must not mutate the iterator's list.
+				actor->SetState(actor->SeeState, true);
+				if (NETWORK_GetState() == NETSTATE_SERVER)
+					SERVERCOMMANDS_SetThingState(actor, STATE_SEE);
+				++activated;
+			}
+		}
+		BenchRemaining = std::min<int>(mt_bench_tics, 21000);
+		mt_bench_tics = 0;
+		BenchSamples.clear();
+		BenchSamples.reserve(BenchRemaining);
+		Printf("MTBENCH start tics=%d living=%u activated=%u missing=%u\n", BenchRemaining, living, activated, living-activated);
+	}
+	BenchMonsters = BenchTargeted = 0;
+	return BenchRemaining > 0;
+}
+
+static void EndThinkBenchmark(double milliseconds)
+{
+	BenchSamples.push_back(milliseconds);
+	if (BenchRemaining % 35 == 0)
+		Printf("MTBENCH sample remaining=%d think_ms=%.3f monsters_ticked=%u targeted=%u\n", BenchRemaining, milliseconds, BenchMonsters, BenchTargeted);
+	if (--BenchRemaining == 0)
+	{
+		double total = 0;
+		for (double sample : BenchSamples) total += sample;
+		std::sort(BenchSamples.begin(), BenchSamples.end());
+		Printf("MTBENCH done samples=%u mean_ms=%.3f p95_ms=%.3f max_ms=%.3f\n", unsigned(BenchSamples.size()), total/BenchSamples.size(), BenchSamples[BenchSamples.size()*95/100], BenchSamples.back());
+	}
+}
 
 
 static cycle_t ThinkCycles;
@@ -408,6 +487,8 @@ void DThinker::DestroyMostThinkersInList (FThinkerList &list, int stat)
 void DThinker::RunThinkers ()
 {
 	int i, count;
+	const bool benchmark = BeginThinkBenchmark();
+	const auto started = benchmark ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
 
 	ThinkCycles.Reset();
 
@@ -430,6 +511,7 @@ void DThinker::RunThinkers ()
 	} while (count != 0);
 
 	ThinkCycles.Unclock();
+	if (benchmark) EndThinkBenchmark(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now()-started).count());
 }
 
 int DThinker::TickThinkers (FThinkerList *list, FThinkerList *dest)
@@ -469,6 +551,15 @@ int DThinker::TickThinkers (FThinkerList *list, FThinkerList *dest)
 				( node->IsKindOf( RUNTIME_CLASS( AActor )) == false ) ||
 				( static_cast<AActor *>( node ) != players[consoleplayer].mo ))
 			{
+				if (BenchRemaining > 0 && node->IsKindOf(RUNTIME_CLASS(AActor)))
+				{
+					AActor *actor = static_cast<AActor *>(node);
+					if ((actor->flags3 & MF3_ISMONSTER) && actor->health > 0)
+					{
+						++BenchMonsters;
+						if (actor->target && actor->target->health > 0) ++BenchTargeted;
+					}
+				}
 				node->Tick();
 			}
 			node->ObjectFlags &= ~OF_JustSpawned;

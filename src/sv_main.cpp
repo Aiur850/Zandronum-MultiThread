@@ -55,6 +55,9 @@
 #include <time.h>
 
 #include "networkheaders.h"
+#if defined(_WIN32) && !defined(NO_SERVER_GUI)
+#include "win32/serverconsole/serverconsole.h"
+#endif
 
 #include "../upnpnat/upnpnat.h"
 
@@ -702,6 +705,9 @@ unsigned int server_GetDeltaTicks( unsigned int &nowTime, const unsigned int pre
 //
 void SERVER_Tick( void )
 {
+#ifdef GUI_SERVER_CONSOLE
+	if (SERVERCONSOLE_IsQuitRequested()) exit(0);
+#endif
 	unsigned int nowTime = 0;
 
 	I_DoSelect();

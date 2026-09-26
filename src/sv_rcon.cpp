@@ -51,6 +51,8 @@
 #include "sv_rcon.h"
 // [BB] Do not include these system headers earlier to prevent header inclusion conflicts.
 #include <list>
+#include <mutex>
+#include <string>
 #include <time.h>
 #include "sv_ban.h"
 #include "c_console.h"
@@ -77,6 +79,20 @@ static	TArray<RCONCLIENT_s>			g_AuthedClients;
 
 // The last 32 lines that were printed in the console; sent to clients when they connect. (The server doesn't use the c_console buffer.)
 static	std::list<FString>				g_RecentConsoleLines;
+// GUI logging can originate outside the game thread. Only transfer owned text;
+// client lists, FString history, packet construction and sends stay on the game thread.
+static std::mutex g_PrintMutex;
+static std::list<std::string> g_PendingPrints;
+static void server_rcon_DeliverPrint(const char *text);
+static void server_rcon_DrainPrints()
+{
+	std::list<std::string> ready;
+	{
+		std::lock_guard<std::mutex> lock(g_PrintMutex);
+		ready.splice(ready.end(), g_PendingPrints);
+	}
+	for (const auto &text : ready) server_rcon_DeliverPrint(text.c_str());
+}
 
 // IPs that we're ignoring (bad passwords, old protocol versions) to prevent flooding.
 static	QueryIPQueue					g_BadRequestFloodQueue( BAD_QUERY_IGNORE_TIME );
@@ -110,6 +126,7 @@ void SERVER_RCON_Construct( )
 //
 void SERVER_RCON_Destruct( )
 {
+	server_rcon_DrainPrints();
 	// Free our local buffer.
 	g_MessageBuffer.Free();
 }
@@ -118,6 +135,7 @@ void SERVER_RCON_Destruct( )
 //
 void SERVER_RCON_Tick( )
 {
+	server_rcon_DrainPrints();
 	// Remove timed-out candidates.
 	for ( unsigned int i = 0; i < g_Candidates.Size( ); )
 	{
@@ -235,6 +253,12 @@ void SERVER_RCON_ParseMessage( NETADDRESS_s Address, LONG lMessage, BYTESTREAM_s
 //==========================================================================
 
 void SERVER_RCON_Print( const char *pszString )
+{
+	std::lock_guard<std::mutex> lock(g_PrintMutex);
+	g_PendingPrints.emplace_back(pszString);
+}
+
+static void server_rcon_DeliverPrint(const char *pszString)
 {
 	for ( unsigned int i = 0; i < g_AuthedClients.Size( ); i++ )
 	{

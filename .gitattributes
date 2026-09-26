@@ -1,0 +1,42 @@
+# PK3 authentication hashes raw asset bytes. Preserve the known-compatible checkout.
+wadsrc/static/** text=auto eol=crlf
+wadsrc_bm/static/** text=auto eol=crlf
+wadsrc_st/static/** text=auto eol=crlf
+wadsrc/static/actors/chex/chexkeys.txt -text
+wadsrc/static/maparrows/ravenkey.txt -text
+wadsrc/static/mapinfo/doom1.txt -text
+wadsrc/static/mapinfo/doom2bfg.txt -text
+wadsrc/static/shaders/glsl/fogboundary.fp -text
+wadsrc/static/shaders/glsl/func_brightmap.fp -text
+wadsrc/static/shaders/glsl/func_normal.fp -text
+wadsrc/static/shaders/glsl/func_notexture.fp -text
+wadsrc/static/shaders/glsl/func_warp1.fp -text
+wadsrc/static/shaders/glsl/func_warp2.fp -text
+wadsrc/static/shaders/glsl/func_wavex.fp -text
+wadsrc/static/shaders/glsl/fuzz_jagged.fp -text
+wadsrc/static/shaders/glsl/fuzz_noise.fp -text
+wadsrc/static/shaders/glsl/fuzz_smooth.fp -text
+wadsrc/static/shaders/glsl/fuzz_smoothnoise.fp -text
+wadsrc/static/shaders/glsl/fuzz_smoothtranslucent.fp -text
+wadsrc/static/shaders/glsl/fuzz_standard.fp -text
+wadsrc/static/shaders/glsl/fuzz_swirly.fp -text
+wadsrc/static/shaders/glsl/main.fp -text
+wadsrc/static/shaders/glsl/main.vp -text
+wadsrc/static/shaders/glsl/main_colormap.fp -text
+wadsrc/static/shaders/glsl/main_foglayer.fp -text
+wadsrc/static/botinfo.txt -text
+wadsrc/static/doomdefs.txt -text
+wadsrc/static/hexndefs.txt -text
+wadsrc/static/hticdefs.txt -text
+wadsrc/static/strfdefs.txt -text
+wadsrc_bm/static/doomdefs.bm -text
+wadsrc_bm/static/hexndefs.bm -text
+wadsrc_bm/static/hticdefs.bm -text
+wadsrc_bm/static/strfdefs.bm -text
+wadsrc_st/static/actors/skulltagspawners.txt -text
+wadsrc_st/static/actors/skulltagweapons.txt -text
+wadsrc_st/static/decorate.txt -text
+wadsrc_st/static/doomdefs.txt -text
+wadsrc_st/static/language.txt -text
+wadsrc_st/static/sndseq.txt -text
+wadsrc_st/static/textures.txt -text

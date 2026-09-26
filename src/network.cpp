@@ -70,6 +70,9 @@
 #include <vector>
 #include <string>
 #include <zstd.h>
+#include <chrono>
+#include <memory>
+#include "ordered_worker.h"
 #include "../GeoIP/GeoIP.h"
 
 #include "c_console.h"
@@ -252,6 +255,9 @@ static const std::vector<std::string> g_FreedoomDehackedHashes = {
 //*****************************************************************************
 //	PROTOTYPES
 
+static void network_FlushOutput(bool stop = false);
+static void network_PollOutput();
+static void network_BenchmarkOutput(int count);
 static	void			network_InitZstd( void );
 static	void			network_DestructZstd( void );
 static	void			network_InitPWADList( void );
@@ -292,6 +298,11 @@ CUSTOM_CVAR( Int, net_zstd_level, 12, CVAR_ARCHIVE|CVAR_NOSETBYACS )
 
 CVAR( Int, net_zstd_threshold, 100, CVAR_ARCHIVE|CVAR_NOSETBYACS )
 CVAR( Bool, net_zstd_smart, false, CVAR_ARCHIVE|CVAR_NOSETBYACS )
+// Experimental opt-in: the original wire format and codec settings are retained.
+CVAR( Bool, net_threaded_output, false, CVAR_ARCHIVE|CVAR_NOSETBYACS )
+CVAR( Int, mt_netbench_packets, 0, CVAR_NOSETBYACS )
+CVAR( Bool, mt_netbench_reconfigure, false, CVAR_NOSETBYACS )
+CVAR( Bool, mt_netbench_quit, false, CVAR_NOSETBYACS )
 
 //*****************************************************************************
 //	FUNCTIONS
@@ -776,6 +787,7 @@ void NETWORK_Construct( USHORT usPort, bool bAllocateLANSocket )
 //
 void NETWORK_Destruct( void )
 {
+	network_FlushOutput(true);
 	// Free the network message buffer.
 	g_NetworkMessage.Free();
 
@@ -823,6 +835,7 @@ void network_InitZstd( void )
 // [SB]
 void network_DestructZstd( void )
 {
+	network_FlushOutput();
 	ZSTD_freeDDict( g_zstdDdict );
 	g_zstdDdict = nullptr;
 	ZSTD_freeCDict( g_zstdCdict );
@@ -837,6 +850,14 @@ void network_DestructZstd( void )
 //
 int NETWORK_GetPackets( void )
 {
+	if (mt_netbench_packets > 0 && g_zstdCctx && Args->CheckParm("-mtbench"))
+	{
+		const int count = mt_netbench_packets;
+		mt_netbench_packets = 0;
+		network_BenchmarkOutput(count);
+		if (mt_netbench_quit) AddCommandString("quit");
+	}
+	network_PollOutput();
 	// [BB] If the socket is invalid, there is no point in trying to use it.
 	if ( g_NetworkSocket == INVALID_SOCKET )
 		return 0;
@@ -864,68 +885,87 @@ NETADDRESS_s NETWORK_GetFromAddress( void )
 
 //*****************************************************************************
 //
-void NETWORK_LaunchPacket( NETBUFFER_s *buffer, NETADDRESS_s address, bool useZStd )
+// All engine state is sampled by the owner. No borrowed packet storage enters
+// the queue. Codec pointers remain valid until the explicit lifetime barriers.
+struct OutgoingJob
 {
-	int numBytesOut = sizeof( g_ucHuffmanBuffer );
-	int numBytes = 0;
-
-	buffer->ulCurrentSize = buffer->CalcSize( );
-
-	// Nothing to do.
-	if ( buffer->ulCurrentSize == 0 )
-		return;
-
-	// Convert the IP address to a socket address.
-	struct sockaddr_in socketAddress;
-	address.ToSocketAddress( reinterpret_cast<sockaddr &>( socketAddress ));
-
-	bool didUseZstd = false; // [SB]
-
-	// [BB] Communication with the auth server is not Huffman-encoded.
-	if ( address.Compare( NETWORK_AUTH_GetCachedServerAddress( )) == false )
+	std::vector<unsigned char> payload;
+	NETADDRESS_s address;
+	SOCKET socket;
+	ZSTD_CCtx *context;
+	const ZSTD_CDict *dictionary;
+	bool raw, zstd, smart;
+	int level, accounting; // 0: none, 1: server, 2: connected client
+};
+struct OutgoingResult
+{
+	int sent = -1, error = 0;
+	size_t compressionError = 0;
+	bool usedZstd = false;
+	double workMs = 0;
+};
+static OutgoingResult network_ExecuteOutput(const OutgoingJob &job)
+{
+	const auto started = std::chrono::steady_clock::now();
+	OutgoingResult result;
+	unsigned char output[131072]; // Private scratch: receive path has its own buffer.
+	int size = sizeof(output);
+	if (job.raw)
 	{
-		// [AK] Choose between compressing the packet using ZStd or Huffman.
-		if ( useZStd && static_cast<int>( buffer->ulCurrentSize ) >= net_zstd_threshold )
-		{
-			size_t zstdResult;
-			if ( g_zstdCdict != nullptr )
-				zstdResult = ZSTD_compress_usingCDict( g_zstdCctx, g_ucHuffmanBuffer, sizeof( g_ucHuffmanBuffer ), buffer->pbData, buffer->ulCurrentSize, g_zstdCdict );
-			else
-				zstdResult = ZSTD_compressCCtx( g_zstdCctx, g_ucHuffmanBuffer, sizeof( g_ucHuffmanBuffer ), buffer->pbData, buffer->ulCurrentSize, net_zstd_level );
-
-			if ( ZSTD_isError( zstdResult ))
-			{
-				Printf( "NETWORK_LaunchPacket: Zstandard compression error! '%s'\n", ZSTD_getErrorName( zstdResult ) );
-				return;
-			}
-
-			numBytesOut = static_cast<int>( zstdResult );
-			didUseZstd = true;
-		}
-		// [SB] net_zstd_smart will cause Huffman to be used if a packet's Zstandard-compressed size
-		// is greater than its original uncompressed size.
-		if ( !didUseZstd || ( net_zstd_smart && numBytesOut >= static_cast<int>( buffer->ulCurrentSize )))
-		{
-			numBytesOut = sizeof( g_ucHuffmanBuffer );
-			HUFFMAN_Encode( static_cast<unsigned char *>( buffer->pbData ), g_ucHuffmanBuffer, buffer->ulCurrentSize, &numBytesOut );
-			didUseZstd = false;
-		}
+		memcpy(output, job.payload.data(), job.payload.size());
+		size = int(job.payload.size());
 	}
 	else
 	{
-		// [BB] We don't need to encode, so we just copy the data.
-		// Not very efficient, but this keeps the changes at a minimum for now.
-		memcpy( g_ucHuffmanBuffer, buffer->pbData, buffer->ulCurrentSize );
-		numBytesOut = buffer->ulCurrentSize;
+		if (job.zstd)
+		{
+			const size_t n = job.dictionary
+				? ZSTD_compress_usingCDict(job.context, output, sizeof(output), job.payload.data(), job.payload.size(), job.dictionary)
+				: ZSTD_compressCCtx(job.context, output, sizeof(output), job.payload.data(), job.payload.size(), job.level);
+			if (ZSTD_isError(n)) { result.compressionError = n; return result; }
+			size = int(n);
+			result.usedZstd = true;
+		}
+		if (!result.usedZstd || (job.smart && size >= int(job.payload.size())))
+		{
+			size = sizeof(output);
+			HUFFMAN_Encode(job.payload.data(), output, int(job.payload.size()), &size);
+			result.usedZstd = false;
+		}
 	}
-
-	numBytes = sendto( g_NetworkSocket, reinterpret_cast<const char *>( g_ucHuffmanBuffer ), numBytesOut, 0, reinterpret_cast<sockaddr *>( &socketAddress ), sizeof( socketAddress ));
-
+	sockaddr_in destination;
+	job.address.ToSocketAddress(reinterpret_cast<sockaddr &>(destination));
+	result.sent = sendto(job.socket, reinterpret_cast<const char *>(output), size, 0,
+		reinterpret_cast<sockaddr *>(&destination), sizeof(destination));
+	if (result.sent == -1)
+	{
+#ifdef __WIN32__
+		result.error = WSAGetLastError();
+#else
+		result.error = errno;
+#endif
+	}
+	result.workMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now()-started).count();
+	return result;
+}
+static unsigned long long OutputPackets = 0;
+static double OutputWorkMs = 0, OutputOwnerMs = 0;
+static void network_CompleteOutput(const OutgoingJob &job, const OutgoingResult &result)
+{
+	++OutputPackets;
+	OutputWorkMs += result.workMs;
+	if (result.compressionError)
+	{
+		Printf("NETWORK_LaunchPacket: Zstandard compression error! '%s'\n", ZSTD_getErrorName(result.compressionError));
+		return;
+	}
+	const int numBytes = result.sent;
+	NETADDRESS_s address = job.address;
 	// If sendto returns -1, there was an error.
 	if ( numBytes == -1 )
 	{
 #ifdef __WIN32__
-		int error = WSAGetLastError( );
+		int error = result.error;
 
 		// Wouldblock is silent.
 		if ( error != WSAEWOULDBLOCK )
@@ -955,21 +995,135 @@ void NETWORK_LaunchPacket( NETBUFFER_s *buffer, NETADDRESS_s address, bool useZS
 		}
 #else
 		// [AK] Don't print an error message when the connection is blocked or refused.
-		if (( errno != EWOULDBLOCK ) && ( errno != ECONNREFUSED ))
+		if (( result.error != EWOULDBLOCK ) && ( result.error != ECONNREFUSED ))
 		{
-			Printf( "NETWORK_LaunchPacket: %s\n", strerror( errno ));
+			Printf( "NETWORK_LaunchPacket: %s\n", strerror( result.error ));
 			Printf( "NETWORK_LaunchPacket: Address %s\n", address.ToString( ));
 		}
 #endif
 		return;
 	}
 
-	// Record this for our statistics window.
-	if ( NETWORK_GetState( ) == NETSTATE_SERVER )
-		SERVER_STATISTIC_AddToOutboundDataTransfer( numBytes );
-	// [AK] Clients add the size of this packet to the number of bytes sent.
-	else if (( NETWORK_GetState( ) == NETSTATE_CLIENT ) && ( address.Compare( CLIENT_GetServerAddress( ))))
-		CLIENTSTATISTICS_AddToBytesSent( buffer->ulCurrentSize, numBytes, didUseZstd );
+	if (job.accounting == 1) SERVER_STATISTIC_AddToOutboundDataTransfer(numBytes);
+	else if (job.accounting == 2) CLIENTSTATISTICS_AddToBytesSent(job.payload.size(), numBytes, result.usedZstd);
+}
+using OutputWorker = OrderedWorker<OutgoingJob, OutgoingResult>;
+static std::unique_ptr<OutputWorker> OutputThread;
+static bool OutputStopping = false;
+static void network_PollOutput()
+{
+	if (OutputThread)
+		for (unsigned i = 0; i < 256 && OutputThread->Collect(network_CompleteOutput); ++i) {}
+}
+static void network_FlushOutput(bool stop)
+{
+	if (!OutputThread) return;
+	if (stop)
+	{
+		// Detach before completions: console/RCON error reporting may send again.
+		auto thread = std::move(OutputThread);
+		OutputStopping = true;
+		thread->Stop(network_CompleteOutput);
+		OutputStopping = false;
+	}
+	else OutputThread->Flush(network_CompleteOutput);
+}
+
+void NETWORK_LaunchPacket(NETBUFFER_s *buffer, NETADDRESS_s address, bool useZStd)
+{
+	const auto started = std::chrono::steady_clock::now();
+	buffer->ulCurrentSize = buffer->CalcSize();
+	if (!buffer->ulCurrentSize) return;
+	if (buffer->ulCurrentSize >= 131072)
+	{
+		Printf("NETWORK_LaunchPacket: oversized packet rejected\n");
+		return;
+	}
+	OutgoingJob job;
+	job.payload.assign(buffer->pbData, buffer->pbData + buffer->ulCurrentSize);
+	job.address = address;
+	job.socket = g_NetworkSocket;
+	job.context = g_zstdCctx;
+	job.dictionary = g_zstdCdict;
+	job.raw = address.Compare(NETWORK_AUTH_GetCachedServerAddress());
+	job.zstd = useZStd && int(buffer->ulCurrentSize) >= net_zstd_threshold;
+	job.smart = net_zstd_smart;
+	job.level = net_zstd_level;
+	job.accounting = NETWORK_GetState() == NETSTATE_SERVER ? 1 :
+		(NETWORK_GetState() == NETSTATE_CLIENT && address.Compare(CLIENT_GetServerAddress()) ? 2 : 0);
+	if (net_threaded_output && !OutputStopping)
+	{
+		if (!OutputThread)
+		{
+			try { OutputThread.reset(new OutputWorker(256, network_ExecuteOutput)); }
+			catch (const std::system_error &)
+			{
+				net_threaded_output = false;
+				Printf("Network worker unavailable; using synchronous output.\n");
+			}
+		}
+		if (OutputThread) OutputThread->Submit(std::move(job), network_CompleteOutput);
+		else network_CompleteOutput(job, network_ExecuteOutput(job));
+	}
+	else
+	{
+		network_FlushOutput(); // No overtaking or simultaneous use of the encoder.
+		network_CompleteOutput(job, network_ExecuteOutput(job));
+	}
+	OutputOwnerMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now()-started).count();
+}
+
+CCMD(mt_netstats)
+{
+	network_FlushOutput();
+	Printf("MTNET packets=%llu encode_send_ms=%.3f launch_owner_ms=%.3f threaded=%d\n", OutputPackets, OutputWorkMs, OutputOwnerMs, int(net_threaded_output));
+}
+
+// Deterministic local-only packet workload for byte equality and timing tests.
+// Requires -mtbench and always targets loopback, never a public server.
+static void network_BenchmarkOutput(int count)
+{
+	if (!Args->CheckParm("-mtbench")) return;
+	if (count < 1 || count > 10000) return;
+	NETADDRESS_s address("127.0.0.1:16670");
+	unsigned char data[8192];
+	NETBUFFER_s buffer;
+	buffer.pbData = data;
+	buffer.ulMaxSize = sizeof(data);
+	buffer.BufferType = BUFFERTYPE_WRITE;
+	buffer.ByteStream.pbStreamEnd = data + sizeof(data);
+	network_FlushOutput();
+	OutputPackets = 0; OutputWorkMs = OutputOwnerMs = 0;
+	const auto start = std::chrono::steady_clock::now();
+	const bool initiallyThreaded = net_threaded_output;
+	for (int i = 0; i < count; ++i)
+	{
+		if (mt_netbench_reconfigure && i == count / 3)
+		{
+			net_zstd_level = 3; // Drains outstanding jobs before replacing contexts.
+			net_threaded_output = false;
+		}
+		if (mt_netbench_reconfigure && i == count * 2 / 3)
+		{
+			net_zstd_smart = true;
+			net_threaded_output = initiallyThreaded;
+		}
+		const int sizes[] = {64, 256, 1024, 8192};
+		const int size = sizes[i % 4];
+		for (int j = 0; j < size; ++j) data[j] = (i % 2) ? ((j * 73 + i) & 255) : (j % 9);
+		// Sequence survives compression and allows exact FIFO verification.
+		memcpy(data, &i, sizeof(i));
+		buffer.ByteStream.pbStream = data + size;
+		NETWORK_LaunchPacket(&buffer, address, (i % 3) != 0);
+	}
+	network_FlushOutput();
+	Printf("MTNETBENCH packets=%llu wall_ms=%.3f encode_send_ms=%.3f launch_owner_ms=%.3f threaded=%d\n", OutputPackets,
+		std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now()-start).count(), OutputWorkMs, OutputOwnerMs, int(net_threaded_output));
+}
+
+CCMD(mt_netbench)
+{
+	if (g_zstdCctx) network_BenchmarkOutput(argv.argc() > 1 ? atoi(argv[1]) : 1000);
 }
 
 //*****************************************************************************
@@ -1692,6 +1846,7 @@ void NETWORK_SetState( LONG lState )
 	if ( ( gamestate == GS_FULLCONSOLE ) && ( lState == NETSTATE_CLIENT ) && ( g_lNetworkState != NETSTATE_CLIENT ) )
 		D_SetupUserInfo();
 
+	network_FlushOutput();
 	g_lNetworkState = lState;
 
 	// [BB] Limit certain CVARs like turbo on clients. Needs to be done here in addition

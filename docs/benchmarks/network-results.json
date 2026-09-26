@@ -1,0 +1,9 @@
+{
+  "packets": 1000,
+  "byte_identical_in_order": true,
+  "reconfigure": false,
+  "orderly_shutdown": true,
+  "sha256": "c7b76a42dff76639c1515f4bc181cbbc9119e51e09d88c33a22086b080c5f6e9",
+  "serial": "[12:32:36] MTNETBENCH packets=1000 wall_ms=22.738 encode_send_ms=10.209 launch_owner_ms=22.299 threaded=0",
+  "threaded": "[12:32:36] MTNETBENCH packets=1000 wall_ms=11.828 encode_send_ms=9.055 launch_owner_ms=9.002 threaded=1"
+}
