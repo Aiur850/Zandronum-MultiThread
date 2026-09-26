@@ -24,13 +24,6 @@
 #include "r_state.h"
 
 #include "stats.h"
-#include "actor_sight.h"
-#include "sight_path.h"
-#include "ordered_worker.h"
-#include <memory>
-#include <unordered_map>
-#include <chrono>
-#include <algorithm>
 
 static FRandom pr_botchecksight ("BotCheckSight");
 static FRandom pr_checksight ("CheckSight");
@@ -52,108 +45,6 @@ static cycle_t MaxSightCycles;
 
 static TArray<intercept_t> intercepts (128);
 
-// 0: original; 1: prepare serially; 2: prepare on workers. Experimental, off by default.
-CVAR(Int, actor_sight_mode, 0, CVAR_ARCHIVE|CVAR_NOSETBYACS)
-CVAR(Int, actor_sight_workers, 4, CVAR_ARCHIVE|CVAR_NOSETBYACS)
-CVAR(Bool, actor_sight_verify, false, CVAR_NOSETBYACS)
-namespace {
-using SightJobs = std::vector<ActorSight::Input>;
-using SightPaths = std::vector<ActorSight::Path>;
-using SightWorker = OrderedWorker<SightJobs, SightPaths>;
-struct SightEntry { ActorSight::Input input; ActorSight::Path path; };
-std::vector<std::unique_ptr<SightWorker>> SightWorkers;
-std::unordered_map<const AActor *, SightEntry> PreparedSight;
-unsigned SightHits=0, SightMisses=0, SightVerified=0, SightJobsCount=0;
-double SightPrepMs=0;
-bool SightBatchActive=false;
-ActorSight::Input SightInput(const AActor *a, const AActor *b) {
-    return {a->x,a->y,b->x,b->y,bmaporgx,bmaporgy,bmapwidth,bmapheight};
-}
-SightPaths PrepareSightJobs(const SightJobs &jobs) {
-    SightPaths paths;
-    paths.reserve(jobs.size());
-    for (const auto &job : jobs) paths.push_back(ActorSight::Prepare(job));
-    return paths;
-}
-const ActorSight::Path *FindPreparedSight(const AActor *a, const AActor *b) {
-    if (!SightBatchActive) return nullptr;
-    const auto it=PreparedSight.find(a);
-    if (it!=PreparedSight.end() && it->second.input==SightInput(a,b)) {
-        ++SightHits;
-        return &it->second.path;
-    }
-    ++SightMisses;
-    return nullptr;
-}
-}
-void P_BeginActorSight() {
-    PreparedSight.clear();
-    SightBatchActive=false;
-    SightHits=SightMisses=SightVerified=SightJobsCount=0;
-    SightPrepMs=0;
-    if (actor_sight_mode!=1 && actor_sight_mode!=2) return;
-    const auto start=std::chrono::steady_clock::now();
-    SightJobs inputs;
-    std::vector<const AActor *> actors;
-    TThinkerIterator<AActor> it;
-    while (AActor *a=it.Next()) {
-        if (!(a->flags3 & MF3_ISMONSTER) || a->health<=0 || !a->target || a->tics>1 ||
-            (a->ObjectFlags & (OF_EuthanizeMe|OF_JustSpawned))) continue;
-        auto input=SightInput(a,a->target);
-        if (!input.Safe()) continue;
-        actors.push_back(a);
-        inputs.push_back(input);
-    }
-    SightJobsCount=unsigned(inputs.size());
-    PreparedSight.reserve(inputs.size());
-    const size_t workers=std::min<size_t>(8,std::max<int>(1,actor_sight_workers));
-    bool parallel=actor_sight_mode==2 && inputs.size()>=128;
-    if (parallel) {
-        try {
-            while (SightWorkers.size()<workers)
-                SightWorkers.emplace_back(new SightWorker(1,PrepareSightJobs));
-        } catch (const std::system_error &) {
-            parallel=false; // No jobs submitted yet; same calculations on owner.
-            Printf("Actor sight worker unavailable; preparing serially.\n");
-        }
-    }
-    if (parallel) {
-        auto unused=[](const SightJobs &,const SightPaths &) {};
-        for (size_t w=0;w<workers;++w) {
-            const size_t begin=inputs.size()*w/workers,end=inputs.size()*(w+1)/workers;
-            SightWorkers[w]->Submit(SightJobs(inputs.begin()+begin,inputs.begin()+end),unused);
-        }
-        for (size_t w=0;w<workers;++w) {
-            const size_t begin=inputs.size()*w/workers;
-            SightWorkers[w]->Flush([&](const SightJobs &jobs,const SightPaths &paths) {
-                for (size_t j=0;j<jobs.size();++j)
-                    PreparedSight.emplace(actors[begin+j],SightEntry{jobs[j],paths[j]});
-            });
-        }
-    } else {
-        for (size_t j=0;j<inputs.size();++j)
-            PreparedSight.emplace(actors[j],SightEntry{inputs[j],ActorSight::Prepare(inputs[j])});
-    }
-    SightBatchActive=true;
-    SightPrepMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
-}
-void P_EndActorSight(bool benchmark) {
-    SightBatchActive=false;
-    // No actor/target references survive this tick, including level transitions.
-    PreparedSight.clear();
-    static unsigned jobs=0,hits=0,misses=0,verified=0,ticks=0;
-    static double prep=0;
-    if (!benchmark) { jobs=hits=misses=verified=ticks=0; prep=0; return; }
-    jobs+=SightJobsCount; hits+=SightHits; misses+=SightMisses;
-    verified+=SightVerified; prep+=SightPrepMs;
-    if (++ticks==35) {
-        Printf("MTSIGHT mode=%d jobs=%u hits=%u misses=%u verified=%u prep_ms=%.3f\n",
-            int(actor_sight_mode),jobs,hits,misses,verified,prep/35);
-        jobs=hits=misses=verified=ticks=0; prep=0;
-    }
-}
-
-
 class SightCheck
 {
 	fixed_t sightzstart;				// eye z of looker
@@ -173,7 +64,7 @@ class SightCheck
 	bool P_SightTraverseIntercepts ();
 
 public:
-	bool P_SightPathTraverse (fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2, bool allowPrepared = true);
+	bool P_SightPathTraverse (fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2);
 
 	SightCheck(const AActor * t1, const AActor * t2, int flags)
 	{
@@ -549,7 +440,7 @@ bool SightCheck::P_SightTraverseIntercepts ()
 ==================
 */
 
-bool SightCheck::P_SightPathTraverse (fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2, bool allowPrepared)
+bool SightCheck::P_SightPathTraverse (fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2)
 {
 	fixed_t xt1,yt1,xt2,yt2;
 	long long _x1,_y1,_x2,_y2;
@@ -582,34 +473,6 @@ bool SightCheck::P_SightPathTraverse (fixed_t x1, fixed_t y1, fixed_t x2, fixed_
 		}
 	}
 #endif
-
-    if (allowPrepared) {
-        if (const auto *prepared=FindPreparedSight(sightthing,seeingthing)) {
-            trace.x=prepared->x; trace.y=prepared->y;
-            trace.dx=prepared->dx; trace.dy=prepared->dy;
-            auto evaluate=[&]() {
-                if (!prepared->valid) return false;
-                for (const auto &cell : prepared->cells)
-                    if (!P_SightBlockLinesIterator(cell.x,cell.y)) {
-                        ++sightcounts[1];
-                        return false;
-                    }
-                sightcounts[4]+=prepared->corners;
-                sightcounts[5]+=prepared->anomalies;
-                ++sightcounts[2];
-                return P_SightTraverseIntercepts();
-            };
-            const bool result=evaluate();
-            if (actor_sight_verify) {
-                // Replay only the deterministic geometry phase, never RNG/visibility guards.
-                SightCheck reference(sightthing,seeingthing,Flags);
-                const bool original=reference.P_SightPathTraverse(x1,y1,x2,y2,false);
-                ++SightVerified;
-                if (result!=original) I_FatalError("Prepared actor sight differs from serial traversal");
-            }
-            return result;
-        }
-    }
 
 	if ( ((x1-bmaporgx)&(MAPBLOCKSIZE-1)) == 0)
 		x1 += FRACUNIT;							// don't side exactly on a line
