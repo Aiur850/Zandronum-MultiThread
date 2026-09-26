@@ -1,3 +1,4 @@
+#include "r_parallel.h"
 // Emacs style mode select	 -*- C++ -*- 
 //-----------------------------------------------------------------------------
 //
@@ -1040,7 +1041,7 @@ void R_RenderFakeWallRange (drawseg_t *ds, int x1, int x2)
 }
 
 // prevlineasm1 is like vlineasm1 but skips the loop if only drawing one pixel
-inline fixed_t prevline1 (fixed_t vince, BYTE *colormap, int count, fixed_t vplce, const BYTE *bufplce, BYTE *dest)
+inline fixed_t prevline1 (fixed_t vince, BYTE *colormap, int count, fixed_t vplce, const BYTE *bufplce, BYTE *dest, R_ParallelWall *batch = nullptr)
 {
 	dc_iscale = vince;
 	dc_colormap = colormap;
@@ -1048,7 +1049,7 @@ inline fixed_t prevline1 (fixed_t vince, BYTE *colormap, int count, fixed_t vplc
 	dc_texturefrac = vplce;
 	dc_source = bufplce;
 	dc_dest = dest;
-	return doprevline1 ();
+	return batch ? batch->Column() : doprevline1 ();
 }
 
 void wallscan (int x1, int x2, short *uwal, short *dwal, fixed_t *swal, fixed_t *lwal,
@@ -1077,6 +1078,7 @@ void wallscan (int x1, int x2, short *uwal, short *dwal, fixed_t *swal, fixed_t 
 	rw_pic->GetHeight();	// Make sure texture size is loaded
 	shiftval = rw_pic->HeightBits;
 	setupvline (32-shiftval);
+	R_ParallelWall batch(32-shiftval, x1, x2, uwal, dwal, !rw_pic->bHasCanvas && !rw_pic->bWarped);
 	yrepeat >>= 2 + shiftval;
 	texturemid = dc_texturemid << (16 - shiftval);
 	xoffset = rw_offset;
@@ -1114,7 +1116,7 @@ void wallscan (int x1, int x2, short *uwal, short *dwal, fixed_t *swal, fixed_t 
 		dc_count = y2ve[0] - y1ve[0];
 		dc_texturefrac = texturemid + FixedMul (dc_iscale, (y1ve[0]<<FRACBITS)-centeryfrac+FRACUNIT);
 
-		dovline1();
+		if (batch.Active()) batch.Column(); else dovline1();
 	}
 
 	for(; x <= x2-3; x += 4)
@@ -1156,7 +1158,7 @@ void wallscan (int x1, int x2, short *uwal, short *dwal, fixed_t *swal, fixed_t 
 			{
 				if (!(bad & 1))
 				{
-					prevline1(vince[z],palookupoffse[z],y2ve[z]-y1ve[z],vplce[z],bufplce[z],ylookup[y1ve[z]]+x+z+dc_destorg);
+					prevline1(vince[z],palookupoffse[z],y2ve[z]-y1ve[z],vplce[z],bufplce[z],ylookup[y1ve[z]]+x+z+dc_destorg, batch.Active() ? &batch : nullptr);
 				}
 				bad >>= 1;
 			}
@@ -1167,7 +1169,7 @@ void wallscan (int x1, int x2, short *uwal, short *dwal, fixed_t *swal, fixed_t 
 		{
 			if (u4 > y1ve[z])
 			{
-				vplce[z] = prevline1(vince[z],palookupoffse[z],u4-y1ve[z],vplce[z],bufplce[z],ylookup[y1ve[z]]+x+z+dc_destorg);
+				vplce[z] = prevline1(vince[z],palookupoffse[z],u4-y1ve[z],vplce[z],bufplce[z],ylookup[y1ve[z]]+x+z+dc_destorg, batch.Active() ? &batch : nullptr);
 			}
 		}
 
@@ -1175,7 +1177,7 @@ void wallscan (int x1, int x2, short *uwal, short *dwal, fixed_t *swal, fixed_t 
 		{
 			dc_count = d4-u4;
 			dc_dest = ylookup[u4]+x+dc_destorg;
-			dovline4();
+			if (batch.Active()) batch.FourColumns(); else dovline4();
 		}
 
 		BYTE *i = x+ylookup[d4]+dc_destorg;
@@ -1183,7 +1185,7 @@ void wallscan (int x1, int x2, short *uwal, short *dwal, fixed_t *swal, fixed_t 
 		{
 			if (y2ve[z] > d4)
 			{
-				prevline1(vince[z],palookupoffse[0],y2ve[z]-d4,vplce[z],bufplce[z],i+z);
+				prevline1(vince[z],palookupoffse[0],y2ve[z]-d4,vplce[z],bufplce[z],i+z, batch.Active() ? &batch : nullptr);
 			}
 		}
 	}
@@ -1207,11 +1209,12 @@ void wallscan (int x1, int x2, short *uwal, short *dwal, fixed_t *swal, fixed_t 
 		dc_count = y2ve[0] - y1ve[0];
 		dc_texturefrac = texturemid + FixedMul (dc_iscale, (y1ve[0]<<FRACBITS)-centeryfrac+FRACUNIT);
 
-		dovline1();
+		if (batch.Active()) batch.Column(); else dovline1();
 	}
 
 //unclock (WallScanCycles);
 
+	batch.Finish();
 	NetUpdate ();
 }
 

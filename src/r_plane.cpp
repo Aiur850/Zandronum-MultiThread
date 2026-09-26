@@ -1,3 +1,5 @@
+#include "render_workers.h"
+#include <cstring>
 // Emacs style mode select	 -*- C++ -*- 
 //-----------------------------------------------------------------------------
 //
@@ -482,6 +484,275 @@ void R_MapTiltedPlane (int y, int x1)
 		}
 	}
 #endif
+}
+
+
+EXTERN_CVAR(Bool, r_threaded_render)
+EXTERN_CVAR(Bool, r_threaded_slopes)
+EXTERN_CVAR(Bool, r_render_validate)
+namespace
+{
+struct TiltedSnapshot
+{
+    FVector3 sz, su, sv;
+    float light;
+    int y, x1, x2, cx, cy, xbits, ybits, shade;
+    fixed_t vx, vy;
+    bool shaded;
+    const BYTE *source;
+    BYTE *dest, *base, *colormap;
+};
+static void CalcTiltedLightingSnapshot(fixed_t lval, fixed_t lend, int width, int planeshade, BYTE *basecolormapdata, BYTE **tiltlighting)
+{
+	fixed_t lstep;
+	BYTE *lightfiller;
+	int i = 0;
+
+	if (width == 0 || lval == lend)
+	{ // Constant lighting
+		lightfiller = basecolormapdata + (GETPALOOKUP(lval, planeshade) << COLORMAPSHIFT);
+	}
+	else
+	{
+		lstep = (lend - lval) / width;
+		if (lval >= MAXLIGHTVIS)
+		{ // lval starts "too bright".
+			lightfiller = basecolormapdata + (GETPALOOKUP(lval, planeshade) << COLORMAPSHIFT);
+			for (; i <= width && lval >= MAXLIGHTVIS; ++i)
+			{
+				tiltlighting[i] = lightfiller;
+				lval += lstep;
+			}
+		}
+		if (lend >= MAXLIGHTVIS)
+		{ // lend ends "too bright".
+			lightfiller = basecolormapdata + (GETPALOOKUP(lend, planeshade) << COLORMAPSHIFT);
+			for (; width > i && lend >= MAXLIGHTVIS; --width)
+			{
+				tiltlighting[width] = lightfiller;
+				lend -= lstep;
+			}
+		}
+		if (width > 0)
+		{
+			lval = planeshade - lval;
+			lend = planeshade - lend;
+			lstep = (lend - lval) / width;
+			if (lstep < 0)
+			{ // Going from dark to light
+				if (lval < FRACUNIT)
+				{ // All bright
+					lightfiller = basecolormapdata;
+				}
+				else
+				{
+					if (lval >= NUMCOLORMAPS*FRACUNIT)
+					{ // Starts beyond the dark end
+						BYTE *clight = basecolormapdata + ((NUMCOLORMAPS-1) << COLORMAPSHIFT);
+						while (lval >= NUMCOLORMAPS*FRACUNIT && i <= width)
+						{
+							tiltlighting[i++] = clight;
+							lval += lstep;
+						}
+						if (i > width)
+							return;
+					}
+					while (i <= width && lval >= 0)
+					{
+						tiltlighting[i++] = basecolormapdata + ((lval >> FRACBITS) << COLORMAPSHIFT);
+						lval += lstep;
+					}
+					lightfiller = basecolormapdata;
+				}
+			}
+			else
+			{ // Going from light to dark
+				if (lval >= (NUMCOLORMAPS-1)*FRACUNIT)
+				{ // All dark
+					lightfiller = basecolormapdata + ((NUMCOLORMAPS-1) << COLORMAPSHIFT);
+				}
+				else
+				{
+					while (lval < 0 && i <= width)
+					{
+						tiltlighting[i++] = basecolormapdata;
+						lval += lstep;
+					}
+					if (i > width)
+						return;
+					while (i <= width && lval < (NUMCOLORMAPS-1)*FRACUNIT)
+					{
+						tiltlighting[i++] = basecolormapdata + ((lval >> FRACBITS) << COLORMAPSHIFT);
+						lval += lstep;
+					}
+					lightfiller = basecolormapdata + ((NUMCOLORMAPS-1) << COLORMAPSHIFT);
+				}
+			}
+		}
+	}
+	for (; i <= width; i++)
+	{
+		tiltlighting[i] = lightfiller;
+	}
+}
+static void DrawTiltedSnapshot(const TiltedSnapshot &job)
+{
+    int y = job.y, x1 = job.x1;
+    const auto &plane_sz = job.sz, &plane_su = job.su, &plane_sv = job.sv;
+    const int centery = job.cy, centerx = job.cx, ds_xbits = job.xbits, ds_ybits = job.ybits;
+    const fixed_t pviewx = job.vx, pviewy = job.vy;
+    const bool plane_shade = job.shaded;
+    const float planelightfloat = job.light;
+    const BYTE *ds_source = job.source;
+    // Private scratch per executing thread; no engine globals are accessed.
+    static thread_local BYTE *tiltlighting[MAXWIDTH];
+    if (!plane_shade) std::fill_n(tiltlighting, job.x2-x1+1, job.colormap);
+	int x2 = job.x2;
+	int width = x2 - x1;
+	double iz, uz, vz;
+	BYTE *fb;
+	DWORD u, v;
+	int i;
+
+	iz = plane_sz[2] + plane_sz[1]*(centery-y) + plane_sz[0]*(x1-centerx);
+
+	// Lighting is simple. It's just linear interpolation from start to end
+	if (plane_shade)
+	{
+		uz = (iz + plane_sz[0]*width) * planelightfloat;
+		vz = iz * planelightfloat;
+		CalcTiltedLightingSnapshot(xs_RoundToInt(vz), xs_RoundToInt(uz), width, job.shade, job.base, tiltlighting);
+	}
+
+	uz = plane_su[2] + plane_su[1]*(centery-y) + plane_su[0]*(x1-centerx);
+	vz = plane_sv[2] + plane_sv[1]*(centery-y) + plane_sv[0]*(x1-centerx);
+
+	fb = job.dest;
+
+	BYTE vshift = 32 - ds_ybits;
+	BYTE ushift = vshift - ds_xbits;
+	int umask = ((1 << ds_xbits) - 1) << ds_ybits;
+
+
+//#define SPANSIZE 32
+//#define INVSPAN 0.03125f
+//#define SPANSIZE 8
+//#define INVSPAN 0.125f
+#define SPANSIZE 16
+#define INVSPAN	0.0625f
+
+	double startz = 1.f/iz;
+	double startu = uz*startz;
+	double startv = vz*startz;
+	double izstep, uzstep, vzstep;
+
+	izstep = plane_sz[0] * SPANSIZE;
+	uzstep = plane_su[0] * SPANSIZE;
+	vzstep = plane_sv[0] * SPANSIZE;
+	x1 = 0;
+	width++;
+
+	while (width >= SPANSIZE)
+	{
+		iz += izstep;
+		uz += uzstep;
+		vz += vzstep;
+
+		double endz = 1.f/iz;
+		double endu = uz*endz;
+		double endv = vz*endz;
+		DWORD stepu = SQWORD((endu - startu) * INVSPAN);
+		DWORD stepv = SQWORD((endv - startv) * INVSPAN);
+		u = SQWORD(startu) + pviewx;
+		v = SQWORD(startv) + pviewy;
+
+		for (i = SPANSIZE-1; i >= 0; i--)
+		{
+			fb[x1] = *(tiltlighting[x1] + ds_source[(v >> vshift) | ((u >> ushift) & umask)]);
+			x1++;
+			u += stepu;
+			v += stepv;
+		}
+		startu = endu;
+		startv = endv;
+		startz = endz;
+		width -= SPANSIZE;
+	}
+	if (width > 0)
+	{
+		if (width == 1)
+		{
+			u = SQWORD(startu);
+			v = SQWORD(startv);
+			fb[x1] = *(tiltlighting[x1] + ds_source[(v >> vshift) | ((u >> ushift) & umask)]);
+		}
+		else
+		{
+			double left = width;
+			iz += plane_sz[0] * left;
+			uz += plane_su[0] * left;
+			vz += plane_sv[0] * left;
+
+			double endz = 1.f/iz;
+			double endu = uz*endz;
+			double endv = vz*endz;
+			left = 1.f/left;
+			DWORD stepu = SQWORD((endu - startu) * left);
+			DWORD stepv = SQWORD((endv - startv) * left);
+			u = SQWORD(startu) + pviewx;
+			v = SQWORD(startv) + pviewy;
+
+			for (; width != 0; width--)
+			{
+				fb[x1] = *(tiltlighting[x1] + ds_source[(v >> vshift) | ((u >> ushift) & umask)]);
+				x1++;
+				u += stepu;
+				v += stepv;
+			}
+		}
+	}
+}
+std::vector<TiltedSnapshot> tiltedJobs;
+std::vector<BYTE> tiltedReference;
+void CaptureTiltedSnapshot(int y, int x1)
+{
+    TiltedSnapshot job{plane_sz, plane_su, plane_sv, planelightfloat,
+        y, x1, spanend[y], centerx, centery, ds_xbits, ds_ybits, planeshade,
+        pviewx, pviewy, plane_shade, ds_source, dc_destorg+ylookup[y]+x1, basecolormap->Maps, ds_colormap};
+    tiltedJobs.push_back(job);
+    if (r_render_validate)
+    {
+        R_MapTiltedPlane(y, x1);
+        tiltedReference.insert(tiltedReference.end(), job.dest, job.dest+job.x2-job.x1+1);
+    }
+}
+}
+static bool ParallelTiltedPlane(visplane_t *pl)
+{
+    if (!r_threaded_render || !r_threaded_slopes || ds_xbits < 1 || ds_ybits < 1 ||
+        ds_xbits+ds_ybits > 31 || pl->maxx-pl->minx < 127) return false;
+    const uintptr_t src = reinterpret_cast<uintptr_t>(ds_source);
+    const uintptr_t dst = reinterpret_cast<uintptr_t>(RenderTarget->GetBuffer());
+    if (src < dst+size_t(RenderTarget->GetPitch())*RenderTarget->GetHeight() &&
+        dst < src+(size_t(1)<<(ds_xbits+ds_ybits))) return false;
+    unsigned pixels = 0;
+    for (int x=pl->minx; x<=pl->maxx; ++x) if (pl->bottom[x]>pl->top[x]) pixels+=pl->bottom[x]-pl->top[x];
+    if (pixels<65536) return false;
+    tiltedJobs.clear(); tiltedReference.clear();
+    R_MapVisPlane(pl, CaptureTiltedSnapshot);
+    GetRenderWorkers().Run((tiltedJobs.size()+7)/8, [](size_t group)
+    {
+        for (size_t i=group*8; i<std::min(tiltedJobs.size(),group*8+8); ++i) DrawTiltedSnapshot(tiltedJobs[i]);
+    });
+    unsigned checked=0;
+    if (r_render_validate) for (const auto &job : tiltedJobs)
+    {
+        const unsigned count=job.x2-job.x1+1;
+        if (std::memcmp(job.dest,tiltedReference.data()+checked,count)) I_FatalError("Parallel slope differs from original drawer");
+        checked+=count;
+    }
+    R_RecordRasterBatch(true,pixels,checked);
+    return true;
 }
 
 //==========================================================================
@@ -1736,7 +2007,7 @@ void R_DrawTiltedPlane (visplane_t *pl, fixed_t alpha, bool additive, bool maske
 		R_SetTiltedSpanSource_ASM (ds_source);
 	R_MapVisPlane (pl, R_DrawTiltedPlane_ASM);
 #else
-	R_MapVisPlane (pl, R_MapTiltedPlane);
+	if (!ParallelTiltedPlane(pl)) R_MapVisPlane (pl, R_MapTiltedPlane);
 #endif
 }
 
