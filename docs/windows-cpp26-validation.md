@@ -19,6 +19,17 @@
 
 ## Runtime checks
 
+### Windows server GUI correction
+
+The initial clang-cl build omitted `serverconsole.rc`: CMake selected the
+GNU-style resource branch solely because the compiler identified as Clang.
+That executable could host a server without creating its Windows dialog.
+The resource branch now excludes MSVC-compatible compilers, so clang-cl
+compiles both Windows resource files with the Windows SDK resource compiler.
+After rebuilding, a local MAP01 dedicated server opened a visible, responsive
+window titled `Unnamed Zandronum server`. The executable at `build/cpp26`
+and the distribution archives were replaced with this corrected build.
+
 Tests used a local Doom II IWAD and MAP01, isolated configuration files,
 loopback UDP ports 16666/16667, and disabled server master-list updates and
 LAN broadcasting. The official reference executable was Doomseeker's cached
