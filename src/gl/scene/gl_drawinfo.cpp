@@ -39,6 +39,9 @@
 **---------------------------------------------------------------------------
 **
 */
+#include "render_workers.h"
+#include "render_sprite_sort.h"
+#include "r_parallel.h"
 #include "gl/system/gl_system.h"
 #include "r_sky.h"
 #include "r_utility.h"
@@ -60,6 +63,8 @@
 FDrawInfo * gl_drawinfo;
 
 CVAR(Bool, gl_sort_textures, true, CVAR_ARCHIVE|CVAR_GLOBALCONFIG)
+EXTERN_CVAR(Bool, r_threaded_render)
+EXTERN_CVAR(Bool, r_render_validate)
 
 //==========================================================================
 //
@@ -602,7 +607,35 @@ SortNode * GLDrawList::SortSpriteList(SortNode * head)
 	sortspritelist.Clear();
 	for(count=0,n=head;n;n=n->next) sortspritelist.Push(n);
 	gd=this;
-	qsort(&sortspritelist[0],sortspritelist.Size(),sizeof(SortNode *),CompareSprite);
+	bool parallel = false;
+	unsigned validated = 0;
+	if (r_threaded_render && sortspritelist.Size() >= 1024)
+	{
+		static std::vector<RenderSpriteKey> keys;
+		keys.clear();
+		for (unsigned j = 0; j < sortspritelist.Size(); ++j)
+		{
+			SortNode *node = sortspritelist[j];
+			const GLSprite &sprite = sprites[drawitems[node->itemindex].index];
+			keys.push_back({sprite.depth, sprite.index, node});
+		}
+		parallel = SortRenderSprites(keys, (i_compatflags & COMPATF_SPRITESORT) != 0);
+		if (parallel)
+		{
+			if (r_render_validate)
+			{
+				qsort(&sortspritelist[0], sortspritelist.Size(), sizeof(SortNode *), CompareSprite);
+				for (unsigned j = 0; j < sortspritelist.Size(); ++j)
+					if (sortspritelist[j] != keys[j].node)
+						I_FatalError("Parallel sprite order differs from original qsort");
+				validated = sortspritelist.Size();
+			}
+			for (unsigned j = 0; j < sortspritelist.Size(); ++j)
+				sortspritelist[j] = static_cast<SortNode *>(keys[j].node);
+		}
+	}
+	if (!parallel) qsort(&sortspritelist[0],sortspritelist.Size(),sizeof(SortNode *),CompareSprite);
+	R_RecordRenderSort(sortspritelist.Size(), parallel, validated);
 	for(i=0;i<sortspritelist.Size();i++)
 	{
 		sortspritelist[i]->next=NULL;
@@ -788,7 +821,7 @@ void GLDrawList::Draw(int pass)
 // Sorting the drawitems first by texture and then by light level.
 //
 //==========================================================================
-static GLDrawList * sortinfo;
+static thread_local GLDrawList * sortinfo;
 
 static int __cdecl dicmp (const void *a, const void *b)
 {
@@ -853,6 +886,46 @@ void GLDrawList::Sort()
 //
 //
 //==========================================================================
+// All list sorts join before any GL calls or engine mutations resume.
+void gl_SortDrawLists(GLDrawList *lists, const int *types, unsigned count)
+{
+	if (!gl_sort_textures) return;
+	unsigned items = 0, nonempty = 0;
+	for (unsigned i = 0; i < count; ++i)
+	{
+		const unsigned size = lists[types[i]].drawitems.Size();
+		items += size;
+		nonempty += size > 1;
+	}
+	const bool parallel = r_threaded_render && items >= 2048 && nonempty > 1;
+	std::vector<std::vector<GLDrawItem>> reference;
+	if (parallel && r_render_validate)
+	{
+		reference.resize(count);
+		for (unsigned i = 0; i < count; ++i)
+		{
+			GLDrawList &list = lists[types[i]];
+			if (list.drawitems.Size() == 0) continue;
+			reference[i].assign(&list.drawitems[0], &list.drawitems[0] + list.drawitems.Size());
+			sortinfo = &list;
+			qsort(reference[i].data(), reference[i].size(), sizeof(GLDrawItem), dicmp);
+		}
+	}
+	if (parallel)
+		GetRenderWorkers().Run(count, [lists, types](size_t i) { lists[types[i]].Sort(); });
+	else
+		for (unsigned i = 0; i < count; ++i) lists[types[i]].Sort();
+	if (!reference.empty())
+		for (unsigned i = 0; i < count; ++i)
+			for (unsigned j = 0; j < reference[i].size(); ++j)
+			{
+				const auto &actual = lists[types[i]].drawitems[j];
+				if (reference[i][j].index != actual.index || reference[i][j].rendertype != actual.rendertype)
+					I_FatalError("Parallel GL sort differs from serial qsort");
+			}
+	R_RecordRenderSort(items, parallel, reference.empty() ? 0 : items);
+}
+
 void GLDrawList::AddWall(GLWall * wall)
 {
 	//@sync-drawinfo

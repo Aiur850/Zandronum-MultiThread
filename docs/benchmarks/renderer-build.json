@@ -1,0 +1,12 @@
+{
+  "machine": "0x8664",
+  "engine_cpp_commands": 446,
+  "all_engine_cpp26": true,
+  "ini_sha256": "6fc76aa99702c048d542164b1a5737c074b89a136d2d736526df098308bc6f70",
+  "unchanged_pk3_entries": {
+    "zandronum.pk3": 693,
+    "skulltag_actors.pk3": 70,
+    "brightmaps.pk3": 499
+  },
+  "exe_sha256": "e02b4b06f78e787ac66507591fae446cf63b6ca9690ef1fe020f38af414f4797"
+}

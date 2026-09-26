@@ -1214,6 +1214,7 @@ add_executable( zdoom WIN32
 	r_drawt.cpp
 	r_main.cpp
 	r_plane.cpp
+	r_parallel.cpp
 	r_polymost.cpp
 	r_segs.cpp
 	r_sky.cpp

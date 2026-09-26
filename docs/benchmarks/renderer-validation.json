@@ -1,0 +1,23 @@
+{
+  "windows_clang_cl": [
+    "worker lifecycle/ownership/exceptions and six span modes",
+    "sprite sorting in both compatibility modes with duplicate/overflow fallback",
+    "9600 comparisons against original span bodies",
+    "90000 draw items against actual qsort callback"
+  ],
+  "linux_wsl": [
+    "ASan/UBSan worker test passed",
+    "TSan worker test passed",
+    "ASan/UBSan sprite sort passed",
+    "TSan sprite sort passed",
+    "ASan/UBSan original-span reference passed with legacy bounds instrumentation excluded",
+    "TSan actual opaque-list callback passed"
+  ],
+  "scope": "isolated component sanitizer tests; not whole-engine sanitizer coverage",
+  "source_review": [
+    "all renderer jobs join before owner mutation, graphics calls, map/camera transitions",
+    "software camera-texture source/destination alias selects original serial path",
+    "network and thinker source identical to cd741c5 pre-actor-experiment baseline",
+    "ordinary sprites use translucent leaf sorting; GL context remains owned by original thread"
+  ]
+}

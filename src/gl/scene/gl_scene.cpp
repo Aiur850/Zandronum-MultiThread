@@ -417,12 +417,11 @@ void FGLRenderer::RenderScene(int recursion)
 
 	gl_RenderState.EnableTexture(gl_texture);
 	gl_RenderState.EnableBrightmap(gl_fixedcolormap == CM_DEFAULT);
-	gl_drawinfo->drawlists[GLDL_PLAIN].Sort();
+	const int opaqueLists[] = { GLDL_PLAIN, GLDL_FOG, GLDL_LIGHTFOG, GLDL_MASKED, GLDL_FOGMASKED, GLDL_LIGHTFOGMASKED };
+	gl_SortDrawLists(gl_drawinfo->drawlists, opaqueLists, countof(opaqueLists));
 	gl_drawinfo->drawlists[GLDL_PLAIN].Draw(pass);
 	gl_RenderState.EnableBrightmap(false);
-	gl_drawinfo->drawlists[GLDL_FOG].Sort();
 	gl_drawinfo->drawlists[GLDL_FOG].Draw(pass);
-	gl_drawinfo->drawlists[GLDL_LIGHTFOG].Sort();
 	gl_drawinfo->drawlists[GLDL_LIGHTFOG].Draw(pass);
 
 
@@ -437,12 +436,9 @@ void FGLRenderer::RenderScene(int recursion)
 	if (pass == GLPASS_BASE) pass = GLPASS_BASE_MASKED;
 	gl_RenderState.AlphaFunc(GL_GEQUAL,gl_mask_threshold);
 	gl_RenderState.EnableBrightmap(true);
-	gl_drawinfo->drawlists[GLDL_MASKED].Sort();
 	gl_drawinfo->drawlists[GLDL_MASKED].Draw(pass);
 	gl_RenderState.EnableBrightmap(false);
-	gl_drawinfo->drawlists[GLDL_FOGMASKED].Sort();
 	gl_drawinfo->drawlists[GLDL_FOGMASKED].Draw(pass);
-	gl_drawinfo->drawlists[GLDL_LIGHTFOGMASKED].Sort();
 	gl_drawinfo->drawlists[GLDL_LIGHTFOGMASKED].Draw(pass);
 
 	// And now the multipass stuff
@@ -495,12 +491,11 @@ void FGLRenderer::RenderScene(int recursion)
 		if (gl_texture) 
 		{
 			gl_RenderState.EnableAlphaTest(false);
-			gl_drawinfo->drawlists[GLDL_LIGHT].Sort();
+			const int lightLists[] = { GLDL_LIGHT, GLDL_LIGHTBRIGHT, GLDL_LIGHTMASKED };
+			gl_SortDrawLists(gl_drawinfo->drawlists, lightLists, countof(lightLists));
 			gl_drawinfo->drawlists[GLDL_LIGHT].Draw(GLPASS_TEXTURE);
 			gl_RenderState.EnableAlphaTest(true);
-			gl_drawinfo->drawlists[GLDL_LIGHTBRIGHT].Sort();
 			gl_drawinfo->drawlists[GLDL_LIGHTBRIGHT].Draw(GLPASS_TEXTURE);
-			gl_drawinfo->drawlists[GLDL_LIGHTMASKED].Sort();
 			gl_drawinfo->drawlists[GLDL_LIGHTMASKED].Draw(GLPASS_TEXTURE);
 		}
 

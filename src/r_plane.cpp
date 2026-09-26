@@ -58,6 +58,7 @@
 #include "g_level.h"
 #include "r_bsp.h"
 #include "r_plane.h"
+#include "r_parallel.h"
 #include "r_segs.h"
 #include "r_3dfloors.h"
 #include "v_palette.h"
@@ -1613,7 +1614,7 @@ void R_DrawNormalPlane (visplane_t *pl, fixed_t alpha, bool additive, bool maske
 			}
 		}
 	}
-	R_MapVisPlane (pl, R_MapPlane);
+	if (!R_ParallelNormalPlane(pl)) R_MapVisPlane (pl, R_MapPlane);
 }
 
 //==========================================================================

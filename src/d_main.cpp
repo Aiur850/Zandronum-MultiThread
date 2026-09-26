@@ -46,6 +46,7 @@
 #endif
 
 #include <time.h>
+#include "r_parallel.h"
 #include <math.h>
 #include <assert.h>
 #include <sys/stat.h>
@@ -1022,7 +1023,11 @@ drawfullconsole:
 				// [BB] This check shouldn't be necessary, but should completely prevent
 				// the "tried to render NULL actor" errors.
 				if ( (players[consoleplayer].mo != NULL) && (players[consoleplayer].camera != NULL) )
+				{
+					R_BeginRenderMeasure();
 					Renderer->RenderView(&players[consoleplayer]);
+					R_EndRenderMeasure();
+				}
 				// [BB] Zandronum handles prediction differently.
 				//P_UnPredictPlayer();
 			}

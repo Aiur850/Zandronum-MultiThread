@@ -1,11 +1,15 @@
 # Multithreading build
 
-This branch adds **optional asynchronous packet compression and transmission**
-for both clients and dedicated servers. Actor simulation and rendering still
-execute on their existing threads. This is a foundation for further work, not
-a parallel actor-ticking implementation.
+This branch adds **asynchronous packet compression and transmission** for both
+clients and dedicated servers, plus bounded workers for software plane drawing
+and OpenGL sorting. Both features default to enabled. Actor simulation remains
+serial; the unsuccessful actor sight-preparation experiment was reverted.
 
 ## Use
+
+Renderer workers are controlled independently by `r_threaded_render true`
+(default); `r_threaded_render false` selects the original serial span/sort paths.
+See [Renderer workers](renderer-workers.md) for scope, validation and timings.
 
 The Windows x64 executable is `build/cpp26/zandronum.exe`. Enable the worker
 with the console command `net_threaded_output true`, or launch with
