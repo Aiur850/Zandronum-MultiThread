@@ -39,6 +39,7 @@
 #include "dthinker.h"
 #include "stats.h"
 #include "p_local.h"
+#include "actor_sight.h"
 #include "statnums.h"
 #include "i_system.h"
 #include "doomerrors.h"
@@ -494,6 +495,8 @@ void DThinker::RunThinkers ()
 
 	ThinkCycles.Clock();
 
+	P_BeginActorSight();
+
 	// Tick every thinker left from last time
 	for (i = STAT_FIRST_THINKING; i <= MAX_STATNUM; ++i)
 	{
@@ -510,6 +513,7 @@ void DThinker::RunThinkers ()
 		}
 	} while (count != 0);
 
+	P_EndActorSight(benchmark);
 	ThinkCycles.Unclock();
 	if (benchmark) EndThinkBenchmark(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now()-started).count());
 }
