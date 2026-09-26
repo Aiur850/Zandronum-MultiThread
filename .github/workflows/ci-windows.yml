@@ -51,6 +51,7 @@ jobs:
         & cmake -B "${{ steps.strings.outputs.build-output-dir }}" -S "${{ github.workspace }}" `
             -A "${{ matrix.platform }}" `
             -DCMAKE_BUILD_TYPE="${{ matrix.build_type }}" `
+            -DCMAKE_CXX_STANDARD=14 `
             -DRELEASE_WITH_DEBUG_FILE=ON `
             -DOPUS_INCLUDE_DIR="${{ steps.strings.outputs.deps-dir }}\opus\include" `
             -DOPUS_LIBRARIES="${{ steps.strings.outputs.deps-dir }}\opus\lib${bits}\opus.lib" `

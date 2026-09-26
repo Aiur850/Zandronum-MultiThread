@@ -3,6 +3,10 @@
 
 #include "CpuArch.h"
 
+#ifdef _MSC_VER
+#include <intrin.h>
+#endif
+
 #ifdef _WIN32
 #include <windows.h>
 #endif

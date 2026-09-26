@@ -1,6 +1,13 @@
-# [SB] Set the minimum version to 3.5, since it's the lowest CMake 4.0 will accept.
-cmake_minimum_required( VERSION 3.5 )
+# CMake 3.25 introduced CXX_STANDARD 26.
+cmake_minimum_required( VERSION 3.25 )
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 project(Zandronum)
+
+# Require the requested language mode; never silently fall back to an older one.
+set(CMAKE_CXX_STANDARD 26 CACHE STRING "C++ language standard")
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 if( COMMAND cmake_policy )
 	cmake_policy( SET CMP0011 NEW )
@@ -116,6 +123,11 @@ if( MSVC )
 	# Disable run-time type information
 	# Set floating point model to fast or the GL render will suffer for it.
 	set( ALL_C_FLAGS "/GF /Gy /GR- /fp:fast" )
+	if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+		# Clang's fast mode assumes no NaN/infinity, but the engine uses both
+		# for geometry sentinels and explicitly tests them in network cvars.
+		set(ALL_C_FLAGS "/GF /Gy /GR- /fp:precise")
+	endif()
 	
 	if( CMAKE_SIZEOF_VOID_P MATCHES "4")
 		# SSE2 option (mostly to switch it off in VC2012 and later where it's the default

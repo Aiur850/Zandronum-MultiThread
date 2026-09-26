@@ -854,7 +854,7 @@ void FGLRenderer::SetFixedColormap (player_t *player)
 	{
 		if (cplayer->extralight == INT_MIN)
 		{
-			gl_fixedcolormap=CM_FIRSTSPECIALCOLORMAP + INVERSECOLORMAP;
+			gl_fixedcolormap=int(CM_FIRSTSPECIALCOLORMAP) + int(INVERSECOLORMAP);
 			extralight=0;
 		}
 		else if (cplayer->fixedcolormap != NOFIXEDCOLORMAP)

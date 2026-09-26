@@ -54,6 +54,7 @@ jobs:
         
         cmake -B ${{ steps.strings.outputs.build-output-dir }} -S ${{ github.workspace }}
         -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+        -DCMAKE_CXX_STANDARD=14
         -DSERVERONLY=${SERVERONLY}
         -DRELEASE_WITH_DEBUG_FILE=ON
 

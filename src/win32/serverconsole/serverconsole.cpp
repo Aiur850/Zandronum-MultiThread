@@ -491,7 +491,7 @@ BOOL CALLBACK SERVERCONSOLE_ServerDialogBoxCallback( HWND hDlg, UINT Message, WP
 					const TArray<FString> &dehfiles = D_GetDehFiles( );
 					for ( unsigned int dehidx = 0; dehidx < dehfiles.Size( ); ++dehidx )
 					{
-						arguments.AppendFormat( "-deh \"%s\" ", dehfiles[dehidx] );
+						arguments.AppendFormat( "-deh \"%s\" ", dehfiles[dehidx].GetChars() );
 					}
 					arguments.AppendFormat( "-iwad %s ", NETWORK_GetIWAD( ) );
 					arguments.AppendFormat( "-connect %s ", g_LocalAddress.ToString() );
@@ -1399,7 +1399,10 @@ static void serverconsole_BanList_SaveCurrentList( HWND dlg )
 		g_BanLists[g_CurrentBanList].clear( );
 
 		for ( int i = 0; i < count; i++ )
-			g_BanLists[g_CurrentBanList].push_back( serverconsole_BanList_GetEntry( dlg, i ));
+		{
+			auto entry = serverconsole_BanList_GetEntry( dlg, i );
+			g_BanLists[g_CurrentBanList].push_back( entry );
+		}
 	}
 }
 

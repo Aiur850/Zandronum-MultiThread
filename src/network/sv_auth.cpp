@@ -271,7 +271,7 @@ void SERVER_AUTH_ParsePacket( BYTESTREAM_s *pByteStream )
 
 		switch ( commandNum )
 		{
-		case AUTH_SERVER_NEGOTIATE:
+		case static_cast<unsigned int>(AUTH_SERVER_NEGOTIATE):
 			{
 				const int protovolVersion = pByteStream->ReadByte();
 				const unsigned int clientSessionID = pByteStream->ReadLong();
@@ -302,7 +302,7 @@ void SERVER_AUTH_ParsePacket( BYTESTREAM_s *pByteStream )
 					Printf ( "AUTH_SERVER_NEGOTIATE: Can't find client with client session id %d (username '%s').\n", clientSessionID, username.GetChars() );
 			}
 			break;
-		case AUTH_SERVER_SRP_STEP_TWO:
+		case static_cast<unsigned int>(AUTH_SERVER_SRP_STEP_TWO):
 			{
 				const int sessionID = pByteStream->ReadLong();
 				const int lenB = pByteStream->ReadShort();
@@ -325,7 +325,7 @@ void SERVER_AUTH_ParsePacket( BYTESTREAM_s *pByteStream )
 					Printf ( "AUTH_SERVER_SRP_STEP_TWO: Can't find client with session ID '%d'.\n", sessionID );
 			}
 			break;
-		case AUTH_SERVER_SRP_STEP_FOUR:
+		case static_cast<unsigned int>(AUTH_SERVER_SRP_STEP_FOUR):
 			{
 				const int sessionID = pByteStream->ReadLong();
 				const int lenHAMK = pByteStream->ReadShort();
@@ -358,7 +358,7 @@ void SERVER_AUTH_ParsePacket( BYTESTREAM_s *pByteStream )
 					Printf ( "AUTH_SERVER_SRP_STEP_FOUR: Can't find client with session ID '%d'.\n", sessionID );
 			}
 			break;
-		case AUTH_SERVER_USER_ERROR:
+		case static_cast<unsigned int>(AUTH_SERVER_USER_ERROR):
 			{
 				const int errorCode = pByteStream->ReadByte();
 				const unsigned int clientSessionID = pByteStream->ReadLong();
@@ -395,7 +395,7 @@ void SERVER_AUTH_ParsePacket( BYTESTREAM_s *pByteStream )
 					Printf ( "AUTH_SERVER_NEGOTIATE: Can't find client with client session id %u.\n", clientSessionID );
 			}
 			break;
-		case AUTH_SERVER_SESSION_ERROR:
+		case static_cast<unsigned int>(AUTH_SERVER_SESSION_ERROR):
 			{
 				const int errorCode = pByteStream->ReadByte();
 				const int sessionID = pByteStream->ReadLong();

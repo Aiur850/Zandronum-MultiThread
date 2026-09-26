@@ -51,7 +51,9 @@ int GetRevisionNumber();
 #define VERSIONSTR DOTVERSIONSTR
 
 // [BB] The version string that includes revision / compatibility data.
-#define DOTVERSIONSTR_REV DOTVERSIONSTR "-r" HG_TIME
+// Compatibility target: upstream revision 2d4749b0fa1d (2026-01-12 18:55:30 UTC).
+// Keep this independent of the local checkout timestamp and dirty state.
+#define DOTVERSIONSTR_REV "3.3-alpha-r260112-1855"
 
 // [BC] What version of ZDoom is this based off of?
 #define	ZDOOMVERSIONSTR		"2.8pre-441-g458e1b1"
@@ -77,10 +79,9 @@ int GetRevisionNumber();
 // 005 = 0.97d-beta4
 // 006 = 0.97d-beta4.2
 // 007 = 0.97d-RC9
-// [BB] Use the revision number to automatically make builds from
-// different revisions incompatible. Skulltag only uses one byte
-// to transfer NETGAMEVERSION, so we need to limit its value to [0,255].
-#define NETGAMEVERSION (GetRevisionNumber() % 256)
+// The January compatibility build uses that revision's timestamp modulo 256.
+// Keep the original one-byte protocol field and validation on both ends.
+#define NETGAMEVERSION (1768244130u % 256u)
 
 // Version stored in the ini's [LastRun] section.
 // Bump it if you made some configuration change that you want to

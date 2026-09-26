@@ -13780,7 +13780,7 @@ AActor *ACS_GetScriptDamagePointers( unsigned int pointer )
 			case AAPTR_DAMAGE_INFLICTOR:
 				return g_pCurrentScript->pDamageInflictor;
 
-			case AAPTR_DAMAGE_TARGET:
+			case static_cast<unsigned int>(AAPTR_DAMAGE_TARGET):
 				return g_pCurrentScript->pDamageTarget;
 		}
 	}
