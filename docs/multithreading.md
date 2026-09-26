@@ -10,8 +10,10 @@ a parallel actor-ticking implementation.
 The Windows x64 executable is `build/cpp26/zandronum.exe`. Enable the worker
 with the console command `net_threaded_output true`, or launch with
 `+net_threaded_output true`. Use `net_threaded_output false` to return to
-synchronous output. The setting is archived. The default is **false** because
-the monster stress test did not show an improvement in simulation time.
+synchronous output. The setting is archived and defaults to **true**. An existing
+INI value overrides this default; set `net_threaded_output true` once if your
+configuration previously saved it as false. The monster stress test did not
+show an improvement in simulation time.
 
 `mt_netstats` drains the queue and reports packet count, encode/send time and
 time spent in the submitting API. Submission time excludes completion work

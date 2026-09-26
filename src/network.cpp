@@ -298,8 +298,8 @@ CUSTOM_CVAR( Int, net_zstd_level, 12, CVAR_ARCHIVE|CVAR_NOSETBYACS )
 
 CVAR( Int, net_zstd_threshold, 100, CVAR_ARCHIVE|CVAR_NOSETBYACS )
 CVAR( Bool, net_zstd_smart, false, CVAR_ARCHIVE|CVAR_NOSETBYACS )
-// Experimental opt-in: the original wire format and codec settings are retained.
-CVAR( Bool, net_threaded_output, false, CVAR_ARCHIVE|CVAR_NOSETBYACS )
+// Enabled by default; the original wire format and codec settings are retained.
+CVAR( Bool, net_threaded_output, true, CVAR_ARCHIVE|CVAR_NOSETBYACS )
 CVAR( Int, mt_netbench_packets, 0, CVAR_NOSETBYACS )
 CVAR( Bool, mt_netbench_reconfigure, false, CVAR_NOSETBYACS )
 CVAR( Bool, mt_netbench_quit, false, CVAR_NOSETBYACS )
