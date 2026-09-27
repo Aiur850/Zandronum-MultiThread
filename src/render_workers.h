@@ -1,4 +1,5 @@
 #pragma once
+#include "play_profile.h"
 
 #include <algorithm>
 #include <atomic>
@@ -27,6 +28,7 @@ class RenderWorkers
 
     void Consume() noexcept
     {
+        PlayProfile::Scope profileConsume(PlayProfile::RenderConsume);
         try
         {
             for (size_t i; (i = next.fetch_add(1, std::memory_order_relaxed)) < count;)
@@ -79,6 +81,7 @@ public:
 
     template<class Function> void Run(size_t jobs, Function function)
     {
+        PlayProfile::Scope profileBatch(PlayProfile::RenderBatch);
         if (std::this_thread::get_id() != owner)
             throw std::logic_error("RenderWorkers requires its owner thread");
         if (jobs < 2 || threads.empty())
@@ -99,7 +102,10 @@ public:
         wake.notify_all();
         Consume();
         std::unique_lock<std::mutex> lock(mutex);
-        done.wait(lock, [&] { return remaining == 0; });
+        {
+            PlayProfile::Scope profileWait(PlayProfile::RenderWait);
+            done.wait(lock, [&] { return remaining == 0; });
+        }
         context = nullptr;
         if (error) std::rethrow_exception(error);
     }

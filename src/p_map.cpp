@@ -1,3 +1,4 @@
+#include "play_profile.h"
 #include "actor_profile.h"
 // Emacs style mode select	 -*- C++ -*- 
 //-----------------------------------------------------------------------------
@@ -1433,6 +1434,7 @@ MOVEMENT CLIPPING
 
 bool P_CheckPosition(AActor *thing, fixed_t x, fixed_t y, FCheckPosition &tm, bool actorsonly)
 {
+	PlayProfile::Scope profileCollision(PlayProfile::Collision, true);
 	ActorProfile::Scope profile(0);
 	sector_t *newsec;
 	AActor *thingblocker;

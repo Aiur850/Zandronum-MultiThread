@@ -1,0 +1,53 @@
+{
+  "map": "oku2v31c.wad MAP01",
+  "resolution": [
+    1920,
+    1080
+  ],
+  "renderer": "OpenGL",
+  "activated_monsters": 23216,
+  "tics_per_run": 175,
+  "runs_per_condition": 3,
+  "order": [
+    "baseline",
+    "off",
+    "on",
+    "on",
+    "off",
+    "baseline",
+    "off",
+    "baseline",
+    "on"
+  ],
+  "thinker_time": {
+    "baseline": {
+      "run_mean_ms": [
+        18.345,
+        18.423,
+        18.231
+      ],
+      "median_ms": 18.345
+    },
+    "off": {
+      "run_mean_ms": [
+        18.288,
+        18.441,
+        18.239
+      ],
+      "median_ms": 18.288
+    },
+    "on": {
+      "run_mean_ms": [
+        18.542,
+        18.446,
+        18.749
+      ],
+      "median_ms": 18.542
+    }
+  },
+  "capture_overhead_percent": 1.3888888888889062,
+  "all_state_streams_equal": true,
+  "state_stream_sha256": "655d3da47ac6288b1369959bd1b840df7e56780388463ea32249aa2693382c53",
+  "baseline_exe_sha256": "f94aaf355eadacd9412f650451fb3128e0ccc3f92b158301b0b07d360d9b30b2",
+  "limits": "Short synthetic all-monster test; no general overhead or gameplay equivalence guarantee."
+}

@@ -1,3 +1,4 @@
+#include "play_profile.h"
 // Emacs style mode select	 -*- C++ -*- 
 //-----------------------------------------------------------------------------
 //
@@ -866,6 +867,7 @@ CVAR (Flag, compat_noobituaries, zacompatflags, ZACOMPATF_NO_OBITUARIES);
 
 void D_Display ()
 {
+	PlayProfile::Scope profileDisplay(PlayProfile::Display);
 	bool wipe;
 	bool hw2d;
 
@@ -1025,7 +1027,10 @@ drawfullconsole:
 				if ( (players[consoleplayer].mo != NULL) && (players[consoleplayer].camera != NULL) )
 				{
 					R_BeginRenderMeasure();
-					Renderer->RenderView(&players[consoleplayer]);
+					{
+						PlayProfile::Scope profileView(PlayProfile::RenderView);
+						Renderer->RenderView(&players[consoleplayer]);
+					}
 					R_EndRenderMeasure();
 				}
 				// [BB] Zandronum handles prediction differently.
@@ -1175,7 +1180,10 @@ drawfullconsole:
 		C_DrawConsole (hw2d);	// draw console
 		M_Drawer ();			// menu is drawn even on top of everything
 		FStat::PrintStat ();
-		screen->Update ();		// page flip or blit buffer
+		{
+			PlayProfile::Scope profilePresent(PlayProfile::Present);
+			screen->Update ();		// page flip or blit buffer
+		}
 	}
 	else
 	{
@@ -1279,6 +1287,7 @@ void D_ErrorCleanup ()
 
 void D_DoomLoop ()
 {
+	PlayProfile::Initialize();
 	int lasttic = 0;
 
 	// Clamp the timer to TICRATE until the playloop has been entered.
@@ -1289,6 +1298,8 @@ void D_DoomLoop ()
 
 	for (;;)
 	{
+		PlayProfile::Poll();
+		PlayProfile::Scope profileLoop(PlayProfile::Loop);
 		try
 		{
 			switch ( NETWORK_GetState( ))

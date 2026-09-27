@@ -1,3 +1,4 @@
+#include "play_profile.h"
 #include "actor_profile.h"
 #include "m_random.h"
 /*
@@ -517,6 +518,7 @@ void DThinker::DestroyMostThinkersInList (FThinkerList &list, int stat)
 
 void DThinker::RunThinkers ()
 {
+	PlayProfile::Scope profileThinkers(PlayProfile::Thinkers);
 	int i, count;
 	const bool benchmark = BeginThinkBenchmark();
 	ActorProfile::enabled = benchmark && mt_bench_profile;
@@ -593,6 +595,8 @@ int DThinker::TickThinkers (FThinkerList *list, FThinkerList *dest)
 						if (actor->target && actor->target->health > 0) ++BenchTargeted;
 					}
 				}
+				PlayProfile::Scope profileClass(PlayProfile::ThinkerClass, true);
+				if (profileClass) profileClass.Label(node->GetClass()->TypeName.GetChars());
 				node->Tick();
 			}
 			node->ObjectFlags &= ~OF_JustSpawned;

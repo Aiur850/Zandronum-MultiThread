@@ -1099,6 +1099,7 @@ add_executable( zdoom WIN32
 	d_dehacked.cpp
 	d_iwad.cpp
 	d_main.cpp
+	play_profile.cpp
 	d_net.cpp
 	d_netinfo.cpp
 	d_protocol.cpp
@@ -1635,3 +1636,13 @@ source_group("Network\\Misc" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/ne
 source_group("Network\\Server" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/sv_.+")
 source_group("Network\\Protocol\\Specs" REGULAR_EXPRESSION "^${CMAKE_SOURCE_DIR}/protocolspec/.+\\.txt$")
 source_group("Network\\Protocol\\Generator" REGULAR_EXPRESSION "^${CMAKE_SOURCE_DIR}/protocolspec/generator/.+")
+
+# Identify the profiling binary without changing the network compatibility version.
+execute_process(COMMAND git describe --always --dirty
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    OUTPUT_VARIABLE PLAYPROFILE_SOURCE_REV OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT PLAYPROFILE_SOURCE_REV)
+    set(PLAYPROFILE_SOURCE_REV "unknown")
+endif()
+set_source_files_properties(play_profile.cpp PROPERTIES
+    COMPILE_DEFINITIONS "PLAYPROFILE_SOURCE_REV=\"${PLAYPROFILE_SOURCE_REV}\"")

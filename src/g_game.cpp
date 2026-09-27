@@ -22,6 +22,7 @@
 
 
 
+#include "play_profile.h"
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -1457,6 +1458,7 @@ extern FTexture *Page;
 
 void G_Ticker ()
 {
+	PlayProfile::Scope profileTick(PlayProfile::GameTick);
 	int i;
 	gamestate_t	oldgamestate;
 	int			buf;

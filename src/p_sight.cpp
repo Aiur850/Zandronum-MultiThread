@@ -1,3 +1,4 @@
+#include "play_profile.h"
 #include "actor_profile.h"
 //**************************************************************************
 //**
@@ -653,6 +654,7 @@ sightcounts[2]++;
 
 bool P_CheckSight (const AActor *t1, const AActor *t2, int flags)
 {
+	PlayProfile::Scope profileSight(PlayProfile::Sight, true);
 	ActorProfile::Scope profile(1);
 	SightCycles.Clock();
 

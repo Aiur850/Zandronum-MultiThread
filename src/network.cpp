@@ -48,6 +48,7 @@
 //
 //-----------------------------------------------------------------------------
 
+#include "play_profile.h"
 #include "networkheaders.h"
 
 // [BB] Special things necessary for NETWORK_GetLocalAddress() under Linux.
@@ -906,6 +907,7 @@ struct OutgoingResult
 };
 static OutgoingResult network_ExecuteOutput(const OutgoingJob &job)
 {
+	PlayProfile::Scope profileOutput(PlayProfile::NetworkOutput);
 	const auto started = std::chrono::steady_clock::now();
 	OutgoingResult result;
 	unsigned char output[131072]; // Private scratch: receive path has its own buffer.
