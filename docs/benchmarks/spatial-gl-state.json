@@ -1,0 +1,1459 @@
+{
+  "baseline_commit": "06a374943bc08b1045ed0a49e542424e8d7593d9",
+  "actor_timing_order": "baseline x2, candidate x2, candidate x2, baseline x2; all 175 ticks at 1920x1080 with 35 FPS cap",
+  "actor_timings": [
+    {
+      "run": 0,
+      "exe": "build\\spatial-gl-baseline\\zandronum.exe",
+      "profile": false,
+      "evidence": [
+        "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+        "MTBENCH start tics=175 living=23216 activated=23216 missing=0",
+        "MTBENCH sample remaining=175 think_ms=9.523 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=140 think_ms=29.127 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=105 think_ms=5.499 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=70 think_ms=19.504 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=35 think_ms=21.419 monsters_ticked=23216 targeted=23216",
+        "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+        "MTBENCH commands calls=0 encode_ms=0.000",
+        "MTBENCH done samples=175 mean_ms=16.995 p95_ms=36.014 max_ms=38.406"
+      ]
+    },
+    {
+      "run": 1,
+      "exe": "build\\spatial-gl-baseline\\zandronum.exe",
+      "profile": false,
+      "evidence": [
+        "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+        "MTBENCH start tics=175 living=23216 activated=23216 missing=0",
+        "MTBENCH sample remaining=175 think_ms=9.189 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=140 think_ms=28.988 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=105 think_ms=5.535 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=70 think_ms=19.969 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=35 think_ms=21.087 monsters_ticked=23216 targeted=23216",
+        "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+        "MTBENCH commands calls=0 encode_ms=0.000",
+        "MTBENCH done samples=175 mean_ms=16.976 p95_ms=36.018 max_ms=38.399"
+      ]
+    },
+    {
+      "run": 0,
+      "exe": "build\\cpp26\\zandronum.exe",
+      "profile": false,
+      "evidence": [
+        "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+        "MTBENCH start tics=175 living=23216 activated=23216 missing=0",
+        "MTBENCH sample remaining=175 think_ms=9.732 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=140 think_ms=28.000 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=105 think_ms=5.401 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=70 think_ms=19.079 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=35 think_ms=20.416 monsters_ticked=23216 targeted=23216",
+        "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+        "MTBENCH commands calls=0 encode_ms=0.000",
+        "MTBENCH spatial checked_links=0 reference_ms=0.000",
+        "MTBENCH done samples=175 mean_ms=16.568 p95_ms=34.890 max_ms=37.471"
+      ]
+    },
+    {
+      "run": 1,
+      "exe": "build\\cpp26\\zandronum.exe",
+      "profile": false,
+      "evidence": [
+        "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+        "MTBENCH start tics=175 living=23216 activated=23216 missing=0",
+        "MTBENCH sample remaining=175 think_ms=10.372 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=140 think_ms=27.901 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=105 think_ms=5.491 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=70 think_ms=17.860 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=35 think_ms=20.462 monsters_ticked=23216 targeted=23216",
+        "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+        "MTBENCH commands calls=0 encode_ms=0.000",
+        "MTBENCH spatial checked_links=0 reference_ms=0.000",
+        "MTBENCH done samples=175 mean_ms=16.045 p95_ms=34.512 max_ms=37.012"
+      ]
+    },
+    {
+      "run": 0,
+      "exe": "build\\cpp26\\zandronum.exe",
+      "profile": false,
+      "evidence": [
+        "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+        "MTBENCH start tics=175 living=23216 activated=23216 missing=0",
+        "MTBENCH sample remaining=175 think_ms=9.383 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=140 think_ms=27.689 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=105 think_ms=5.617 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=70 think_ms=19.167 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=35 think_ms=20.356 monsters_ticked=23216 targeted=23216",
+        "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+        "MTBENCH commands calls=0 encode_ms=0.000",
+        "MTBENCH spatial checked_links=0 reference_ms=0.000",
+        "MTBENCH done samples=175 mean_ms=16.485 p95_ms=34.701 max_ms=37.178"
+      ]
+    },
+    {
+      "run": 1,
+      "exe": "build\\cpp26\\zandronum.exe",
+      "profile": false,
+      "evidence": [
+        "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+        "MTBENCH start tics=175 living=23216 activated=23216 missing=0",
+        "MTBENCH sample remaining=175 think_ms=9.711 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=140 think_ms=27.796 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=105 think_ms=5.347 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=70 think_ms=19.278 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=35 think_ms=20.282 monsters_ticked=23216 targeted=23216",
+        "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+        "MTBENCH commands calls=0 encode_ms=0.000",
+        "MTBENCH spatial checked_links=0 reference_ms=0.000",
+        "MTBENCH done samples=175 mean_ms=16.614 p95_ms=35.353 max_ms=37.293"
+      ]
+    },
+    {
+      "run": 0,
+      "exe": "build\\spatial-gl-baseline\\zandronum.exe",
+      "profile": false,
+      "evidence": [
+        "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+        "MTBENCH start tics=175 living=23216 activated=23216 missing=0",
+        "MTBENCH sample remaining=175 think_ms=9.601 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=140 think_ms=28.817 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=105 think_ms=5.394 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=70 think_ms=19.562 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=35 think_ms=21.444 monsters_ticked=23216 targeted=23216",
+        "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+        "MTBENCH commands calls=0 encode_ms=0.000",
+        "MTBENCH done samples=175 mean_ms=16.944 p95_ms=36.302 max_ms=38.374"
+      ]
+    },
+    {
+      "run": 1,
+      "exe": "build\\spatial-gl-baseline\\zandronum.exe",
+      "profile": false,
+      "evidence": [
+        "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+        "MTBENCH start tics=175 living=23216 activated=23216 missing=0",
+        "MTBENCH sample remaining=175 think_ms=8.310 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=140 think_ms=29.242 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=105 think_ms=5.982 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=70 think_ms=18.329 monsters_ticked=23216 targeted=23216",
+        "MTBENCH sample remaining=35 think_ms=20.272 monsters_ticked=23216 targeted=23216",
+        "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+        "MTBENCH commands calls=0 encode_ms=0.000",
+        "MTBENCH done samples=175 mean_ms=16.315 p95_ms=35.950 max_ms=37.788"
+      ]
+    }
+  ],
+  "actor_validation": {
+    "baseline": [
+      {
+        "run": 0,
+        "exe": "build\\spatial-gl-baseline\\zandronum.exe",
+        "profile": false,
+        "evidence": [
+          "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+          "MTBENCH start tics=175 living=23216 activated=23216 missing=0",
+          "MTBENCH state remaining=175 actors=23216 hash=7d85085c941142a7 rng=cce82f4f",
+          "MTBENCH sample remaining=175 think_ms=11.989 monsters_ticked=23216 targeted=23216",
+          "MTBENCH state remaining=174 actors=23216 hash=844a97f63918845f rng=8fdbf733",
+          "MTBENCH state remaining=173 actors=23216 hash=6e66f619f5d733c8 rng=91e2eb1f",
+          "MTBENCH state remaining=172 actors=23216 hash=754228208aa6ae07 rng=43a52690",
+          "MTBENCH state remaining=171 actors=23216 hash=88c2cf0db84f9dbf rng=43a52690",
+          "MTBENCH state remaining=170 actors=23216 hash=713ee897a495b359 rng=682424da",
+          "MTBENCH state remaining=169 actors=23216 hash=8da848af1efeea27 rng=682424da",
+          "MTBENCH state remaining=168 actors=23216 hash=0edb53320d3ccc11 rng=30d904ca",
+          "MTBENCH state remaining=167 actors=23216 hash=e67e63e508c170a1 rng=a724f6e2",
+          "MTBENCH state remaining=166 actors=23216 hash=cef3bef64cc379c8 rng=d3dec75e",
+          "MTBENCH state remaining=165 actors=23216 hash=41470f88d3cc7ca8 rng=d3dec75e",
+          "MTBENCH state remaining=164 actors=23216 hash=8ae3b7e519b6eaf2 rng=331e6ed3",
+          "MTBENCH state remaining=163 actors=23216 hash=c5c33eb97f070470 rng=331e6ed3",
+          "MTBENCH state remaining=162 actors=23216 hash=827131854d0ee420 rng=0434e00a",
+          "MTBENCH state remaining=161 actors=23216 hash=e7342dbbcec127b3 rng=7d5629cf",
+          "MTBENCH state remaining=160 actors=23216 hash=0fca99d11fea737e rng=ea262bbc",
+          "MTBENCH state remaining=159 actors=23216 hash=2b935c99d2576b5a rng=ea262bbc",
+          "MTBENCH state remaining=158 actors=23216 hash=0262ae7ffb13748d rng=e55273f4",
+          "MTBENCH state remaining=157 actors=23216 hash=17a48ba344dfa043 rng=e55273f4",
+          "MTBENCH state remaining=156 actors=23216 hash=6959fa607454c5fb rng=e6ce2648",
+          "MTBENCH state remaining=155 actors=23216 hash=4b3a282f0867ae2f rng=29c97e0e",
+          "MTBENCH state remaining=154 actors=23216 hash=0736993795bddeaa rng=333da8ee",
+          "MTBENCH state remaining=153 actors=23216 hash=2e99d5a3bf4364ed rng=5dbe30ce",
+          "MTBENCH state remaining=152 actors=23216 hash=aa2f5cf2da4f4b53 rng=2cd5f596",
+          "MTBENCH state remaining=151 actors=23216 hash=b343665388ac06a1 rng=2cd5f596",
+          "MTBENCH state remaining=150 actors=23216 hash=9fb358f569016e11 rng=67551537",
+          "MTBENCH state remaining=149 actors=23216 hash=f2f220bac99bbab1 rng=091a0fb3",
+          "MTBENCH state remaining=148 actors=23216 hash=e4b34ba69bcc24e5 rng=f4f35751",
+          "MTBENCH state remaining=147 actors=23216 hash=8e58f9e4ded7e529 rng=49cc4d11",
+          "MTBENCH state remaining=146 actors=23216 hash=6109aa8483f61028 rng=af81b6c3",
+          "MTBENCH state remaining=145 actors=23216 hash=16d28b73bc42cff2 rng=af81b6c3",
+          "MTBENCH state remaining=144 actors=23216 hash=14a26805280e8804 rng=155aaa7d",
+          "MTBENCH state remaining=143 actors=23216 hash=99a48983e667dde6 rng=52e7352d",
+          "MTBENCH state remaining=142 actors=23216 hash=a45a95b7ef4678e0 rng=afcb904f",
+          "MTBENCH state remaining=141 actors=23216 hash=30a8d460d2d720b3 rng=e1c21658",
+          "MTBENCH state remaining=140 actors=23216 hash=45873f807ce378b9 rng=84381fa3",
+          "MTBENCH sample remaining=140 think_ms=28.881 monsters_ticked=23216 targeted=23216",
+          "MTBENCH state remaining=139 actors=23216 hash=fef3bf5ce28b933b rng=84381fa3",
+          "MTBENCH state remaining=138 actors=23216 hash=0af315b63f1153f9 rng=5a262f35",
+          "MTBENCH state remaining=137 actors=23216 hash=bb3465e89f00708b rng=2f08e72c",
+          "MTBENCH state remaining=136 actors=23216 hash=05abca7a6ee57c10 rng=fa65d7e9",
+          "MTBENCH state remaining=135 actors=23216 hash=4b1b124cba6522ac rng=45bec126",
+          "MTBENCH state remaining=134 actors=23216 hash=838ef96439d1189d rng=abddd93f",
+          "MTBENCH state remaining=133 actors=23216 hash=1d200cc36d1f55c3 rng=abddd93f",
+          "MTBENCH state remaining=132 actors=23216 hash=27e464b0fb97d51f rng=3619ac30",
+          "MTBENCH state remaining=131 actors=23216 hash=427c55bb5732958e rng=ca2e3e68",
+          "MTBENCH state remaining=130 actors=23216 hash=4942c8e15633eb0e rng=3712c58f",
+          "MTBENCH state remaining=129 actors=23216 hash=b0cca1eb9390fd63 rng=9071307a",
+          "MTBENCH state remaining=128 actors=23216 hash=2695a9ba429c11ac rng=37bf731b",
+          "MTBENCH state remaining=127 actors=23216 hash=622b09319ff2b966 rng=37bf731b",
+          "MTBENCH state remaining=126 actors=23216 hash=c2c9ceb7b9983195 rng=a0b3a8c6",
+          "MTBENCH state remaining=125 actors=23216 hash=b480bfdf9f47b467 rng=c4b7f8d2",
+          "MTBENCH state remaining=124 actors=23216 hash=8641afbf710a8f1d rng=81891f25",
+          "MTBENCH state remaining=123 actors=23216 hash=5b976af74089c5b4 rng=dd4d6f43",
+          "MTBENCH state remaining=122 actors=23216 hash=cdf6c3879213b15b rng=84787bc6",
+          "MTBENCH state remaining=121 actors=23216 hash=fb303883995a11f5 rng=84787bc6",
+          "MTBENCH state remaining=120 actors=23216 hash=8dada09fbf5c80cd rng=0f93b13f",
+          "MTBENCH state remaining=119 actors=23216 hash=f55a2691c4a257e2 rng=19baf870",
+          "MTBENCH state remaining=118 actors=23216 hash=11f03b3b74743c6e rng=d6a627cb",
+          "MTBENCH state remaining=117 actors=23216 hash=faac35d9b7568868 rng=f864eec6",
+          "MTBENCH state remaining=116 actors=23216 hash=4397a8ee5a25b4ca rng=82a60e26",
+          "MTBENCH state remaining=115 actors=23216 hash=5b91fd11f6690354 rng=82a60e26",
+          "MTBENCH state remaining=114 actors=23216 hash=4c3f4ddbe1bdb4d2 rng=29d51918",
+          "MTBENCH state remaining=113 actors=23216 hash=0655008e028ae7eb rng=8795fb94",
+          "MTBENCH state remaining=112 actors=23216 hash=27cf9ccf3dc1309c rng=bce86915",
+          "MTBENCH state remaining=111 actors=23216 hash=4f97fe0c0308a12a rng=c1c0995f",
+          "MTBENCH state remaining=110 actors=23216 hash=e4c9a322e48fce07 rng=15db5666",
+          "MTBENCH state remaining=109 actors=23216 hash=c7b519ed73e3d3f5 rng=15db5666",
+          "MTBENCH state remaining=108 actors=23216 hash=a5f5b68b3dc03da0 rng=43fdc1f3",
+          "MTBENCH state remaining=107 actors=23216 hash=f27208670b9f0807 rng=10ec871d",
+          "MTBENCH state remaining=106 actors=23216 hash=f5a58e936916a8e9 rng=61c2f7ce",
+          "MTBENCH state remaining=105 actors=23216 hash=7f29bdd0d2ae957e rng=dbbf2f60",
+          "MTBENCH sample remaining=105 think_ms=5.391 monsters_ticked=23216 targeted=23216",
+          "MTBENCH state remaining=104 actors=23216 hash=3a71369bdb227b7c rng=a8271348",
+          "MTBENCH state remaining=103 actors=23216 hash=8b7d0c8d77d2f656 rng=a8271348",
+          "MTBENCH state remaining=102 actors=23216 hash=4583dbeda1c29786 rng=b8650608",
+          "MTBENCH state remaining=101 actors=23216 hash=d37621b301e25bc4 rng=1f4f5150",
+          "MTBENCH state remaining=100 actors=23216 hash=a81d75f7f201d958 rng=859928b8",
+          "MTBENCH state remaining=99 actors=23216 hash=bfeef1f5c14fcbf4 rng=162e30d7",
+          "MTBENCH state remaining=98 actors=23216 hash=818d8f2b90ea8303 rng=c1494878",
+          "MTBENCH state remaining=97 actors=23216 hash=93a51cf0e4146ff9 rng=c1494878",
+          "MTBENCH state remaining=96 actors=23216 hash=e793b4700ed4e698 rng=704644e3",
+          "MTBENCH state remaining=95 actors=23216 hash=ef8751d84f7899cb rng=2135d80f",
+          "MTBENCH state remaining=94 actors=23216 hash=b470d42e0d912345 rng=569e74f0",
+          "MTBENCH state remaining=93 actors=23216 hash=83824397a8d00c95 rng=76bc9a17",
+          "MTBENCH state remaining=92 actors=23216 hash=5571f62a5b5ec154 rng=9ddb4737",
+          "MTBENCH state remaining=91 actors=23216 hash=f60aa0f3e676b392 rng=9ddb4737",
+          "MTBENCH state remaining=90 actors=23216 hash=d15c35a1c368f2fc rng=0b336c69",
+          "MTBENCH state remaining=89 actors=23216 hash=6b9f4f22850e7e69 rng=f4f19fda",
+          "MTBENCH state remaining=88 actors=23216 hash=3a90ace913315f2c rng=0b160673",
+          "MTBENCH state remaining=87 actors=23216 hash=4d514c8667121f3a rng=de360cd5",
+          "MTBENCH state remaining=86 actors=23216 hash=991416b2332d8f37 rng=51a0d281",
+          "MTBENCH state remaining=85 actors=23216 hash=269e55fb1c2f675d rng=51a0d281",
+          "MTBENCH state remaining=84 actors=23216 hash=d6ea71f33333ab64 rng=d8015e95",
+          "MTBENCH state remaining=83 actors=23216 hash=c0215508c0332baa rng=3ff08c79",
+          "MTBENCH state remaining=82 actors=23216 hash=09883d47b407965e rng=3da9912c",
+          "MTBENCH state remaining=81 actors=23216 hash=3d2bb09c0f4c951a rng=e9de402f",
+          "MTBENCH state remaining=80 actors=23216 hash=09dc84d7dd16866e rng=aaaa7a7f",
+          "MTBENCH state remaining=79 actors=23216 hash=b64bcb8ecd0bd4c4 rng=aaaa7a7f",
+          "MTBENCH state remaining=78 actors=23216 hash=e6310c435bc2d75b rng=aa90f337",
+          "MTBENCH state remaining=77 actors=23216 hash=4054a8898d9b9137 rng=5f3a4056",
+          "MTBENCH state remaining=76 actors=23216 hash=8e4c8ebc47faad8e rng=e143d60f",
+          "MTBENCH state remaining=75 actors=23216 hash=dc1cf6dbec9f4b44 rng=7b1cfbdf",
+          "MTBENCH state remaining=74 actors=23216 hash=70013b12860d15ae rng=57f77a97",
+          "MTBENCH state remaining=73 actors=23216 hash=32657392ac52e04c rng=57f77a97",
+          "MTBENCH state remaining=72 actors=23216 hash=9cc439548ccb7386 rng=e131d8bd",
+          "MTBENCH state remaining=71 actors=23216 hash=5d32a1eeb6e63138 rng=33cdc3ca",
+          "MTBENCH state remaining=70 actors=23216 hash=7d2b676ca8267dbc rng=b993e96b",
+          "MTBENCH sample remaining=70 think_ms=19.012 monsters_ticked=23216 targeted=23216",
+          "MTBENCH state remaining=69 actors=23216 hash=5d007581a70e0a61 rng=96ecbc7e",
+          "MTBENCH state remaining=68 actors=23216 hash=2b99087ac6c6e442 rng=e912d066",
+          "MTBENCH state remaining=67 actors=23216 hash=8f3fdfa8af3807b8 rng=e912d066",
+          "MTBENCH state remaining=66 actors=23216 hash=07eae0ee6e311fb9 rng=490ff34e",
+          "MTBENCH state remaining=65 actors=23216 hash=1631d0949be2acd9 rng=575b2bb2",
+          "MTBENCH state remaining=64 actors=23216 hash=6a497243cde10482 rng=dbd4c5f3",
+          "MTBENCH state remaining=63 actors=23216 hash=d4313ce01b4d9b2a rng=9875b0e8",
+          "MTBENCH state remaining=62 actors=23216 hash=b115ac956f4ef6a0 rng=8e9f7503",
+          "MTBENCH state remaining=61 actors=23216 hash=2b1187b72eeb1ce2 rng=8e9f7503",
+          "MTBENCH state remaining=60 actors=23216 hash=dfc78347b8c92ba4 rng=3bd6a739",
+          "MTBENCH state remaining=59 actors=23216 hash=34bfca91b3bc4d80 rng=e4ac2c01",
+          "MTBENCH state remaining=58 actors=23216 hash=a0b32d3a5d00081f rng=e376302f",
+          "MTBENCH state remaining=57 actors=23216 hash=361d981f7ae1f025 rng=d1ae4228",
+          "MTBENCH state remaining=56 actors=23216 hash=52e6b1e90b4d2b29 rng=34aeae7d",
+          "MTBENCH state remaining=55 actors=23216 hash=ff2d249bcbd3cc4f rng=34aeae7d",
+          "MTBENCH state remaining=54 actors=23216 hash=e07947756cad0d24 rng=9a3d409f",
+          "MTBENCH state remaining=53 actors=23216 hash=06be4683703aa95f rng=dd8dd793",
+          "MTBENCH state remaining=52 actors=23216 hash=31b387789cc11295 rng=7a3c26ae",
+          "MTBENCH state remaining=51 actors=23216 hash=37ea7c916cc3568a rng=0c3f7961",
+          "MTBENCH state remaining=50 actors=23216 hash=9007137f4c0b27eb rng=e485b9d9",
+          "MTBENCH state remaining=49 actors=23216 hash=7489e3f6c88d800d rng=e485b9d9",
+          "MTBENCH state remaining=48 actors=23216 hash=430032a4155d7818 rng=5e40663c",
+          "MTBENCH state remaining=47 actors=23216 hash=c3cb85f73f917dc7 rng=70f2a367",
+          "MTBENCH state remaining=46 actors=23216 hash=e04a60997b717772 rng=4a6afd42",
+          "MTBENCH state remaining=45 actors=23216 hash=f435e8e02e59d8b7 rng=bb241cf1",
+          "MTBENCH state remaining=44 actors=23216 hash=c902fac5505fa1c4 rng=c455c1e5",
+          "MTBENCH state remaining=43 actors=23216 hash=a77f505802da7f62 rng=c455c1e5",
+          "MTBENCH state remaining=42 actors=23216 hash=107e42ce047a722e rng=98f1c4cf",
+          "MTBENCH state remaining=41 actors=23216 hash=504eb78c94000eda rng=60b7d316",
+          "MTBENCH state remaining=40 actors=23216 hash=b4f96f401907fbc7 rng=0c8cac70",
+          "MTBENCH state remaining=39 actors=23216 hash=124032f66eb33d1b rng=c6e81288",
+          "MTBENCH state remaining=38 actors=23216 hash=511d39eddbf5f7c8 rng=91ef3a13",
+          "MTBENCH state remaining=37 actors=23216 hash=e4a833da9e6c611e rng=91ef3a13",
+          "MTBENCH state remaining=36 actors=23216 hash=e82f80b83d6f9304 rng=afac2002",
+          "MTBENCH state remaining=35 actors=23216 hash=5e62c0d4d5622535 rng=d48cd5c5",
+          "MTBENCH sample remaining=35 think_ms=20.820 monsters_ticked=23216 targeted=23216",
+          "MTBENCH state remaining=34 actors=23216 hash=48c4b8edb3db7ca6 rng=57b0b01f",
+          "MTBENCH state remaining=33 actors=23216 hash=ee87070e7178c5b7 rng=86734b79",
+          "MTBENCH state remaining=32 actors=23216 hash=45984cd109f05da0 rng=a57aaa79",
+          "MTBENCH state remaining=31 actors=23216 hash=bf98a5e1592a1502 rng=a57aaa79",
+          "MTBENCH state remaining=30 actors=23216 hash=d762780abec6b32c rng=2d861f19",
+          "MTBENCH state remaining=29 actors=23216 hash=d40e40c6435481e7 rng=1187299f",
+          "MTBENCH state remaining=28 actors=23216 hash=bc9e3e9d765d52bd rng=18d228a1",
+          "MTBENCH state remaining=27 actors=23216 hash=1f347c199a5e4b61 rng=aa81bf0d",
+          "MTBENCH state remaining=26 actors=23216 hash=adc40d8f9e0ec949 rng=8e82eec1",
+          "MTBENCH state remaining=25 actors=23216 hash=9ea0332d1a86aa03 rng=8e82eec1",
+          "MTBENCH state remaining=24 actors=23216 hash=615808936429a4a5 rng=0dd773e7",
+          "MTBENCH state remaining=23 actors=23216 hash=f72bae474099b469 rng=2883e9e3",
+          "MTBENCH state remaining=22 actors=23216 hash=341c8d892d42a744 rng=d7fe0563",
+          "MTBENCH state remaining=21 actors=23216 hash=e4ab3369f0b5ba2a rng=7c676c7f",
+          "MTBENCH state remaining=20 actors=23216 hash=628c39c1dba9790f rng=6ce64133",
+          "MTBENCH state remaining=19 actors=23216 hash=d6a132c94776775d rng=6ce64133",
+          "MTBENCH state remaining=18 actors=23216 hash=eccdf0a51385b1c7 rng=159fb526",
+          "MTBENCH state remaining=17 actors=23216 hash=f363ab178dee3182 rng=85e1861d",
+          "MTBENCH state remaining=16 actors=23216 hash=6ba481b82728ef1e rng=86ed39df",
+          "MTBENCH state remaining=15 actors=23216 hash=d9239ffbec609477 rng=6a897c4f",
+          "MTBENCH state remaining=14 actors=23216 hash=bcd884312d4f11d5 rng=0b854bcf",
+          "MTBENCH state remaining=13 actors=23216 hash=76a4a29b4f7acb7f rng=0b854bcf",
+          "MTBENCH state remaining=12 actors=23216 hash=c55ae1a0bc8d308d rng=1a2c4d62",
+          "MTBENCH state remaining=11 actors=23216 hash=5d4a5eb499ed71c5 rng=9b6303bf",
+          "MTBENCH state remaining=10 actors=23216 hash=135be7bf9fc2c1ea rng=747f9534",
+          "MTBENCH state remaining=9 actors=23216 hash=4d9ec2a0c99e96dd rng=175edc16",
+          "MTBENCH state remaining=8 actors=23216 hash=06e4189f21332aa6 rng=afab98f8",
+          "MTBENCH state remaining=7 actors=23216 hash=61cda36a29d2e330 rng=afab98f8",
+          "MTBENCH state remaining=6 actors=23216 hash=34ea799922289ccf rng=abd38efc",
+          "MTBENCH state remaining=5 actors=23216 hash=1643d7c56c2832b0 rng=78aa92c2",
+          "MTBENCH state remaining=4 actors=23216 hash=daa2154bbddb6433 rng=7394b077",
+          "MTBENCH state remaining=3 actors=23216 hash=ccf5584a1209ee95 rng=c4991732",
+          "MTBENCH state remaining=2 actors=23216 hash=44ccc0465602ba37 rng=c1dd6cb0",
+          "MTBENCH state remaining=1 actors=23216 hash=fbc4ec9290940d91 rng=c1dd6cb0",
+          "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+          "MTBENCH commands calls=0 encode_ms=0.000",
+          "MTBENCH done samples=175 mean_ms=17.050 p95_ms=35.901 max_ms=38.477"
+        ]
+      }
+    ],
+    "candidate": [
+      {
+        "run": 0,
+        "exe": "build\\cpp26\\zandronum.exe",
+        "profile": true,
+        "evidence": [
+          "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+          "MTBENCH start tics=175 living=23216 activated=23216 missing=0",
+          "MTBENCH state remaining=175 actors=23216 hash=7d85085c941142a7 rng=cce82f4f",
+          "MTBENCH sample remaining=175 think_ms=10.807 monsters_ticked=23216 targeted=23216",
+          "MTBENCH state remaining=174 actors=23216 hash=844a97f63918845f rng=8fdbf733",
+          "MTBENCH state remaining=173 actors=23216 hash=6e66f619f5d733c8 rng=91e2eb1f",
+          "MTBENCH state remaining=172 actors=23216 hash=754228208aa6ae07 rng=43a52690",
+          "MTBENCH state remaining=171 actors=23216 hash=88c2cf0db84f9dbf rng=43a52690",
+          "MTBENCH state remaining=170 actors=23216 hash=713ee897a495b359 rng=682424da",
+          "MTBENCH state remaining=169 actors=23216 hash=8da848af1efeea27 rng=682424da",
+          "MTBENCH state remaining=168 actors=23216 hash=0edb53320d3ccc11 rng=30d904ca",
+          "MTBENCH state remaining=167 actors=23216 hash=e67e63e508c170a1 rng=a724f6e2",
+          "MTBENCH state remaining=166 actors=23216 hash=cef3bef64cc379c8 rng=d3dec75e",
+          "MTBENCH state remaining=165 actors=23216 hash=41470f88d3cc7ca8 rng=d3dec75e",
+          "MTBENCH state remaining=164 actors=23216 hash=8ae3b7e519b6eaf2 rng=331e6ed3",
+          "MTBENCH state remaining=163 actors=23216 hash=c5c33eb97f070470 rng=331e6ed3",
+          "MTBENCH state remaining=162 actors=23216 hash=827131854d0ee420 rng=0434e00a",
+          "MTBENCH state remaining=161 actors=23216 hash=e7342dbbcec127b3 rng=7d5629cf",
+          "MTBENCH state remaining=160 actors=23216 hash=0fca99d11fea737e rng=ea262bbc",
+          "MTBENCH state remaining=159 actors=23216 hash=2b935c99d2576b5a rng=ea262bbc",
+          "MTBENCH state remaining=158 actors=23216 hash=0262ae7ffb13748d rng=e55273f4",
+          "MTBENCH state remaining=157 actors=23216 hash=17a48ba344dfa043 rng=e55273f4",
+          "MTBENCH state remaining=156 actors=23216 hash=6959fa607454c5fb rng=e6ce2648",
+          "MTBENCH state remaining=155 actors=23216 hash=4b3a282f0867ae2f rng=29c97e0e",
+          "MTBENCH state remaining=154 actors=23216 hash=0736993795bddeaa rng=333da8ee",
+          "MTBENCH state remaining=153 actors=23216 hash=2e99d5a3bf4364ed rng=5dbe30ce",
+          "MTBENCH state remaining=152 actors=23216 hash=aa2f5cf2da4f4b53 rng=2cd5f596",
+          "MTBENCH state remaining=151 actors=23216 hash=b343665388ac06a1 rng=2cd5f596",
+          "MTBENCH state remaining=150 actors=23216 hash=9fb358f569016e11 rng=67551537",
+          "MTBENCH state remaining=149 actors=23216 hash=f2f220bac99bbab1 rng=091a0fb3",
+          "MTBENCH state remaining=148 actors=23216 hash=e4b34ba69bcc24e5 rng=f4f35751",
+          "MTBENCH state remaining=147 actors=23216 hash=8e58f9e4ded7e529 rng=49cc4d11",
+          "MTBENCH state remaining=146 actors=23216 hash=6109aa8483f61028 rng=af81b6c3",
+          "MTBENCH state remaining=145 actors=23216 hash=16d28b73bc42cff2 rng=af81b6c3",
+          "MTBENCH state remaining=144 actors=23216 hash=14a26805280e8804 rng=155aaa7d",
+          "MTBENCH state remaining=143 actors=23216 hash=99a48983e667dde6 rng=52e7352d",
+          "MTBENCH state remaining=142 actors=23216 hash=a45a95b7ef4678e0 rng=afcb904f",
+          "MTBENCH state remaining=141 actors=23216 hash=30a8d460d2d720b3 rng=e1c21658",
+          "MTBENCH state remaining=140 actors=23216 hash=45873f807ce378b9 rng=84381fa3",
+          "MTBENCH sample remaining=140 think_ms=31.832 monsters_ticked=23216 targeted=23216",
+          "MTBENCH state remaining=139 actors=23216 hash=fef3bf5ce28b933b rng=84381fa3",
+          "MTBENCH state remaining=138 actors=23216 hash=0af315b63f1153f9 rng=5a262f35",
+          "MTBENCH state remaining=137 actors=23216 hash=bb3465e89f00708b rng=2f08e72c",
+          "MTBENCH state remaining=136 actors=23216 hash=05abca7a6ee57c10 rng=fa65d7e9",
+          "MTBENCH state remaining=135 actors=23216 hash=4b1b124cba6522ac rng=45bec126",
+          "MTBENCH state remaining=134 actors=23216 hash=838ef96439d1189d rng=abddd93f",
+          "MTBENCH state remaining=133 actors=23216 hash=1d200cc36d1f55c3 rng=abddd93f",
+          "MTBENCH state remaining=132 actors=23216 hash=27e464b0fb97d51f rng=3619ac30",
+          "MTBENCH state remaining=131 actors=23216 hash=427c55bb5732958e rng=ca2e3e68",
+          "MTBENCH state remaining=130 actors=23216 hash=4942c8e15633eb0e rng=3712c58f",
+          "MTBENCH state remaining=129 actors=23216 hash=b0cca1eb9390fd63 rng=9071307a",
+          "MTBENCH state remaining=128 actors=23216 hash=2695a9ba429c11ac rng=37bf731b",
+          "MTBENCH state remaining=127 actors=23216 hash=622b09319ff2b966 rng=37bf731b",
+          "MTBENCH state remaining=126 actors=23216 hash=c2c9ceb7b9983195 rng=a0b3a8c6",
+          "MTBENCH state remaining=125 actors=23216 hash=b480bfdf9f47b467 rng=c4b7f8d2",
+          "MTBENCH state remaining=124 actors=23216 hash=8641afbf710a8f1d rng=81891f25",
+          "MTBENCH state remaining=123 actors=23216 hash=5b976af74089c5b4 rng=dd4d6f43",
+          "MTBENCH state remaining=122 actors=23216 hash=cdf6c3879213b15b rng=84787bc6",
+          "MTBENCH state remaining=121 actors=23216 hash=fb303883995a11f5 rng=84787bc6",
+          "MTBENCH state remaining=120 actors=23216 hash=8dada09fbf5c80cd rng=0f93b13f",
+          "MTBENCH state remaining=119 actors=23216 hash=f55a2691c4a257e2 rng=19baf870",
+          "MTBENCH state remaining=118 actors=23216 hash=11f03b3b74743c6e rng=d6a627cb",
+          "MTBENCH state remaining=117 actors=23216 hash=faac35d9b7568868 rng=f864eec6",
+          "MTBENCH state remaining=116 actors=23216 hash=4397a8ee5a25b4ca rng=82a60e26",
+          "MTBENCH state remaining=115 actors=23216 hash=5b91fd11f6690354 rng=82a60e26",
+          "MTBENCH state remaining=114 actors=23216 hash=4c3f4ddbe1bdb4d2 rng=29d51918",
+          "MTBENCH state remaining=113 actors=23216 hash=0655008e028ae7eb rng=8795fb94",
+          "MTBENCH state remaining=112 actors=23216 hash=27cf9ccf3dc1309c rng=bce86915",
+          "MTBENCH state remaining=111 actors=23216 hash=4f97fe0c0308a12a rng=c1c0995f",
+          "MTBENCH state remaining=110 actors=23216 hash=e4c9a322e48fce07 rng=15db5666",
+          "MTBENCH state remaining=109 actors=23216 hash=c7b519ed73e3d3f5 rng=15db5666",
+          "MTBENCH state remaining=108 actors=23216 hash=a5f5b68b3dc03da0 rng=43fdc1f3",
+          "MTBENCH state remaining=107 actors=23216 hash=f27208670b9f0807 rng=10ec871d",
+          "MTBENCH state remaining=106 actors=23216 hash=f5a58e936916a8e9 rng=61c2f7ce",
+          "MTBENCH state remaining=105 actors=23216 hash=7f29bdd0d2ae957e rng=dbbf2f60",
+          "MTBENCH sample remaining=105 think_ms=5.632 monsters_ticked=23216 targeted=23216",
+          "MTBENCH state remaining=104 actors=23216 hash=3a71369bdb227b7c rng=a8271348",
+          "MTBENCH state remaining=103 actors=23216 hash=8b7d0c8d77d2f656 rng=a8271348",
+          "MTBENCH state remaining=102 actors=23216 hash=4583dbeda1c29786 rng=b8650608",
+          "MTBENCH state remaining=101 actors=23216 hash=d37621b301e25bc4 rng=1f4f5150",
+          "MTBENCH state remaining=100 actors=23216 hash=a81d75f7f201d958 rng=859928b8",
+          "MTBENCH state remaining=99 actors=23216 hash=bfeef1f5c14fcbf4 rng=162e30d7",
+          "MTBENCH state remaining=98 actors=23216 hash=818d8f2b90ea8303 rng=c1494878",
+          "MTBENCH state remaining=97 actors=23216 hash=93a51cf0e4146ff9 rng=c1494878",
+          "MTBENCH state remaining=96 actors=23216 hash=e793b4700ed4e698 rng=704644e3",
+          "MTBENCH state remaining=95 actors=23216 hash=ef8751d84f7899cb rng=2135d80f",
+          "MTBENCH state remaining=94 actors=23216 hash=b470d42e0d912345 rng=569e74f0",
+          "MTBENCH state remaining=93 actors=23216 hash=83824397a8d00c95 rng=76bc9a17",
+          "MTBENCH state remaining=92 actors=23216 hash=5571f62a5b5ec154 rng=9ddb4737",
+          "MTBENCH state remaining=91 actors=23216 hash=f60aa0f3e676b392 rng=9ddb4737",
+          "MTBENCH state remaining=90 actors=23216 hash=d15c35a1c368f2fc rng=0b336c69",
+          "MTBENCH state remaining=89 actors=23216 hash=6b9f4f22850e7e69 rng=f4f19fda",
+          "MTBENCH state remaining=88 actors=23216 hash=3a90ace913315f2c rng=0b160673",
+          "MTBENCH state remaining=87 actors=23216 hash=4d514c8667121f3a rng=de360cd5",
+          "MTBENCH state remaining=86 actors=23216 hash=991416b2332d8f37 rng=51a0d281",
+          "MTBENCH state remaining=85 actors=23216 hash=269e55fb1c2f675d rng=51a0d281",
+          "MTBENCH state remaining=84 actors=23216 hash=d6ea71f33333ab64 rng=d8015e95",
+          "MTBENCH state remaining=83 actors=23216 hash=c0215508c0332baa rng=3ff08c79",
+          "MTBENCH state remaining=82 actors=23216 hash=09883d47b407965e rng=3da9912c",
+          "MTBENCH state remaining=81 actors=23216 hash=3d2bb09c0f4c951a rng=e9de402f",
+          "MTBENCH state remaining=80 actors=23216 hash=09dc84d7dd16866e rng=aaaa7a7f",
+          "MTBENCH state remaining=79 actors=23216 hash=b64bcb8ecd0bd4c4 rng=aaaa7a7f",
+          "MTBENCH state remaining=78 actors=23216 hash=e6310c435bc2d75b rng=aa90f337",
+          "MTBENCH state remaining=77 actors=23216 hash=4054a8898d9b9137 rng=5f3a4056",
+          "MTBENCH state remaining=76 actors=23216 hash=8e4c8ebc47faad8e rng=e143d60f",
+          "MTBENCH state remaining=75 actors=23216 hash=dc1cf6dbec9f4b44 rng=7b1cfbdf",
+          "MTBENCH state remaining=74 actors=23216 hash=70013b12860d15ae rng=57f77a97",
+          "MTBENCH state remaining=73 actors=23216 hash=32657392ac52e04c rng=57f77a97",
+          "MTBENCH state remaining=72 actors=23216 hash=9cc439548ccb7386 rng=e131d8bd",
+          "MTBENCH state remaining=71 actors=23216 hash=5d32a1eeb6e63138 rng=33cdc3ca",
+          "MTBENCH state remaining=70 actors=23216 hash=7d2b676ca8267dbc rng=b993e96b",
+          "MTBENCH sample remaining=70 think_ms=21.290 monsters_ticked=23216 targeted=23216",
+          "MTBENCH state remaining=69 actors=23216 hash=5d007581a70e0a61 rng=96ecbc7e",
+          "MTBENCH state remaining=68 actors=23216 hash=2b99087ac6c6e442 rng=e912d066",
+          "MTBENCH state remaining=67 actors=23216 hash=8f3fdfa8af3807b8 rng=e912d066",
+          "MTBENCH state remaining=66 actors=23216 hash=07eae0ee6e311fb9 rng=490ff34e",
+          "MTBENCH state remaining=65 actors=23216 hash=1631d0949be2acd9 rng=575b2bb2",
+          "MTBENCH state remaining=64 actors=23216 hash=6a497243cde10482 rng=dbd4c5f3",
+          "MTBENCH state remaining=63 actors=23216 hash=d4313ce01b4d9b2a rng=9875b0e8",
+          "MTBENCH state remaining=62 actors=23216 hash=b115ac956f4ef6a0 rng=8e9f7503",
+          "MTBENCH state remaining=61 actors=23216 hash=2b1187b72eeb1ce2 rng=8e9f7503",
+          "MTBENCH state remaining=60 actors=23216 hash=dfc78347b8c92ba4 rng=3bd6a739",
+          "MTBENCH state remaining=59 actors=23216 hash=34bfca91b3bc4d80 rng=e4ac2c01",
+          "MTBENCH state remaining=58 actors=23216 hash=a0b32d3a5d00081f rng=e376302f",
+          "MTBENCH state remaining=57 actors=23216 hash=361d981f7ae1f025 rng=d1ae4228",
+          "MTBENCH state remaining=56 actors=23216 hash=52e6b1e90b4d2b29 rng=34aeae7d",
+          "MTBENCH state remaining=55 actors=23216 hash=ff2d249bcbd3cc4f rng=34aeae7d",
+          "MTBENCH state remaining=54 actors=23216 hash=e07947756cad0d24 rng=9a3d409f",
+          "MTBENCH state remaining=53 actors=23216 hash=06be4683703aa95f rng=dd8dd793",
+          "MTBENCH state remaining=52 actors=23216 hash=31b387789cc11295 rng=7a3c26ae",
+          "MTBENCH state remaining=51 actors=23216 hash=37ea7c916cc3568a rng=0c3f7961",
+          "MTBENCH state remaining=50 actors=23216 hash=9007137f4c0b27eb rng=e485b9d9",
+          "MTBENCH state remaining=49 actors=23216 hash=7489e3f6c88d800d rng=e485b9d9",
+          "MTBENCH state remaining=48 actors=23216 hash=430032a4155d7818 rng=5e40663c",
+          "MTBENCH state remaining=47 actors=23216 hash=c3cb85f73f917dc7 rng=70f2a367",
+          "MTBENCH state remaining=46 actors=23216 hash=e04a60997b717772 rng=4a6afd42",
+          "MTBENCH state remaining=45 actors=23216 hash=f435e8e02e59d8b7 rng=bb241cf1",
+          "MTBENCH state remaining=44 actors=23216 hash=c902fac5505fa1c4 rng=c455c1e5",
+          "MTBENCH state remaining=43 actors=23216 hash=a77f505802da7f62 rng=c455c1e5",
+          "MTBENCH state remaining=42 actors=23216 hash=107e42ce047a722e rng=98f1c4cf",
+          "MTBENCH state remaining=41 actors=23216 hash=504eb78c94000eda rng=60b7d316",
+          "MTBENCH state remaining=40 actors=23216 hash=b4f96f401907fbc7 rng=0c8cac70",
+          "MTBENCH state remaining=39 actors=23216 hash=124032f66eb33d1b rng=c6e81288",
+          "MTBENCH state remaining=38 actors=23216 hash=511d39eddbf5f7c8 rng=91ef3a13",
+          "MTBENCH state remaining=37 actors=23216 hash=e4a833da9e6c611e rng=91ef3a13",
+          "MTBENCH state remaining=36 actors=23216 hash=e82f80b83d6f9304 rng=afac2002",
+          "MTBENCH state remaining=35 actors=23216 hash=5e62c0d4d5622535 rng=d48cd5c5",
+          "MTBENCH sample remaining=35 think_ms=22.730 monsters_ticked=23216 targeted=23216",
+          "MTBENCH state remaining=34 actors=23216 hash=48c4b8edb3db7ca6 rng=57b0b01f",
+          "MTBENCH state remaining=33 actors=23216 hash=ee87070e7178c5b7 rng=86734b79",
+          "MTBENCH state remaining=32 actors=23216 hash=45984cd109f05da0 rng=a57aaa79",
+          "MTBENCH state remaining=31 actors=23216 hash=bf98a5e1592a1502 rng=a57aaa79",
+          "MTBENCH state remaining=30 actors=23216 hash=d762780abec6b32c rng=2d861f19",
+          "MTBENCH state remaining=29 actors=23216 hash=d40e40c6435481e7 rng=1187299f",
+          "MTBENCH state remaining=28 actors=23216 hash=bc9e3e9d765d52bd rng=18d228a1",
+          "MTBENCH state remaining=27 actors=23216 hash=1f347c199a5e4b61 rng=aa81bf0d",
+          "MTBENCH state remaining=26 actors=23216 hash=adc40d8f9e0ec949 rng=8e82eec1",
+          "MTBENCH state remaining=25 actors=23216 hash=9ea0332d1a86aa03 rng=8e82eec1",
+          "MTBENCH state remaining=24 actors=23216 hash=615808936429a4a5 rng=0dd773e7",
+          "MTBENCH state remaining=23 actors=23216 hash=f72bae474099b469 rng=2883e9e3",
+          "MTBENCH state remaining=22 actors=23216 hash=341c8d892d42a744 rng=d7fe0563",
+          "MTBENCH state remaining=21 actors=23216 hash=e4ab3369f0b5ba2a rng=7c676c7f",
+          "MTBENCH state remaining=20 actors=23216 hash=628c39c1dba9790f rng=6ce64133",
+          "MTBENCH state remaining=19 actors=23216 hash=d6a132c94776775d rng=6ce64133",
+          "MTBENCH state remaining=18 actors=23216 hash=eccdf0a51385b1c7 rng=159fb526",
+          "MTBENCH state remaining=17 actors=23216 hash=f363ab178dee3182 rng=85e1861d",
+          "MTBENCH state remaining=16 actors=23216 hash=6ba481b82728ef1e rng=86ed39df",
+          "MTBENCH state remaining=15 actors=23216 hash=d9239ffbec609477 rng=6a897c4f",
+          "MTBENCH state remaining=14 actors=23216 hash=bcd884312d4f11d5 rng=0b854bcf",
+          "MTBENCH state remaining=13 actors=23216 hash=76a4a29b4f7acb7f rng=0b854bcf",
+          "MTBENCH state remaining=12 actors=23216 hash=c55ae1a0bc8d308d rng=1a2c4d62",
+          "MTBENCH state remaining=11 actors=23216 hash=5d4a5eb499ed71c5 rng=9b6303bf",
+          "MTBENCH state remaining=10 actors=23216 hash=135be7bf9fc2c1ea rng=747f9534",
+          "MTBENCH state remaining=9 actors=23216 hash=4d9ec2a0c99e96dd rng=175edc16",
+          "MTBENCH state remaining=8 actors=23216 hash=06e4189f21332aa6 rng=afab98f8",
+          "MTBENCH state remaining=7 actors=23216 hash=61cda36a29d2e330 rng=afab98f8",
+          "MTBENCH state remaining=6 actors=23216 hash=34ea799922289ccf rng=abd38efc",
+          "MTBENCH state remaining=5 actors=23216 hash=1643d7c56c2832b0 rng=78aa92c2",
+          "MTBENCH state remaining=4 actors=23216 hash=daa2154bbddb6433 rng=7394b077",
+          "MTBENCH state remaining=3 actors=23216 hash=ccf5584a1209ee95 rng=c4991732",
+          "MTBENCH state remaining=2 actors=23216 hash=44ccc0465602ba37 rng=c1dd6cb0",
+          "MTBENCH state remaining=1 actors=23216 hash=fbc4ec9290940d91 rng=c1dd6cb0",
+          "MTBENCH profile collision_calls=7537866 collision_ms=1784.728 sight_calls=114982 sight_ms=4.791 hash_entries=33283300 hash_overflow=0 hash_probes=7770132",
+          "MTBENCH commands calls=0 encode_ms=0.000",
+          "MTBENCH spatial checked_links=1224334 reference_ms=108.197",
+          "MTBENCH done samples=175 mean_ms=18.410 p95_ms=39.683 max_ms=42.077"
+        ]
+      }
+    ]
+  },
+  "server_validation": [
+    {
+      "run": 0,
+      "threaded": false,
+      "evidence": [
+        "[20:50:34] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+        "[20:50:37] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+        "[20:50:37] MTBENCH sample remaining=175 think_ms=5.764 monsters_ticked=23241 targeted=23241",
+        "[20:50:38] MTBENCH sample remaining=140 think_ms=82.139 monsters_ticked=23241 targeted=23241",
+        "[20:50:40] MTBENCH sample remaining=105 think_ms=6.255 monsters_ticked=23241 targeted=23241",
+        "[20:50:41] MTBENCH sample remaining=70 think_ms=46.157 monsters_ticked=23241 targeted=23241",
+        "[20:50:43] MTBENCH sample remaining=35 think_ms=52.929 monsters_ticked=23241 targeted=23241",
+        "[20:50:44] MTBENCH profile collision_calls=7555629 collision_ms=1928.909 sight_calls=3376918 sight_ms=94.642 hash_entries=33518438 hash_overflow=0 hash_probes=7893240",
+        "[20:50:44] MTBENCH commands calls=848128 encode_ms=43.822",
+        "[20:50:44] MTBENCH spatial checked_links=1224324 reference_ms=113.986",
+        "[20:50:44] MTBENCH done samples=175 mean_ms=40.935 p95_ms=93.968 max_ms=97.640"
+      ]
+    },
+    {
+      "run": 0,
+      "threaded": true,
+      "evidence": [
+        "[20:50:46] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+        "[20:50:48] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+        "[20:50:48] MTBENCH sample remaining=175 think_ms=5.664 monsters_ticked=23241 targeted=23241",
+        "[20:50:50] MTBENCH sample remaining=140 think_ms=81.782 monsters_ticked=23241 targeted=23241",
+        "[20:50:51] MTBENCH sample remaining=105 think_ms=6.724 monsters_ticked=23241 targeted=23241",
+        "[20:50:53] MTBENCH sample remaining=70 think_ms=44.014 monsters_ticked=23241 targeted=23241",
+        "[20:50:54] MTBENCH sample remaining=35 think_ms=50.428 monsters_ticked=23241 targeted=23241",
+        "[20:50:55] MTBENCH profile collision_calls=7555626 collision_ms=1923.485 sight_calls=3376918 sight_ms=94.557 hash_entries=33518426 hash_overflow=0 hash_probes=7759249",
+        "[20:50:55] MTBENCH commands calls=848128 encode_ms=43.301",
+        "[20:50:55] MTBENCH spatial checked_links=1224324 reference_ms=113.998",
+        "[20:50:55] MTBENCH done samples=175 mean_ms=39.898 p95_ms=90.984 max_ms=94.867"
+      ]
+    }
+  ],
+  "gl_timings": {
+    "spatial-gl-baseline": [
+      {
+        "run": 0,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=1200 mean_ms=0.6744 p95_ms=0.8017 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=2010000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 0,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=1200 mean_ms=0.6055 p95_ms=0.7048 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=1200 sort_items=2010000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 1,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=1200 mean_ms=0.6058 p95_ms=0.7058 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=1200 sort_items=2010000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 1,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=1200 mean_ms=0.6734 p95_ms=0.7900 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=2010000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 0,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=1200 mean_ms=0.7106 p95_ms=0.9111 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=2010000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 0,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=1200 mean_ms=0.6306 p95_ms=0.8206 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=1200 sort_items=2010000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 1,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=1200 mean_ms=0.6128 p95_ms=0.7144 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=1200 sort_items=2010000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 1,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=1200 mean_ms=0.7106 p95_ms=0.9158 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=2010000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      }
+    ],
+    "cpp26": [
+      {
+        "run": 0,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=1200 mean_ms=0.6704 p95_ms=0.8069 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=2010000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 0,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=1200 mean_ms=0.6810 p95_ms=0.8940 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=1200 sort_items=2010000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 1,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=1200 mean_ms=0.6038 p95_ms=0.7009 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=1200 sort_items=2010000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 1,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=1200 mean_ms=0.6938 p95_ms=0.8930 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=2010000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 0,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=1200 mean_ms=0.6924 p95_ms=0.8445 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=2010000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 0,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=1200 mean_ms=0.6863 p95_ms=0.9385 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=1200 sort_items=2010000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 1,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=1200 mean_ms=0.6024 p95_ms=0.7048 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=1200 sort_items=2010000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 1,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=1200 mean_ms=0.6712 p95_ms=0.8040 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=2010000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      }
+    ]
+  },
+  "gl_repeat": {
+    "spatial-gl-baseline": [
+      {
+        "run": 0,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.6718 p95_ms=0.8088 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 0,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.7348 p95_ms=0.9583 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=2400 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 1,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.6074 p95_ms=0.7052 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=2400 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 1,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.8383 p95_ms=0.9668 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 2,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.6661 p95_ms=0.7888 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 2,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.8350 p95_ms=1.4062 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=2400 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 0,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.6733 p95_ms=0.7995 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 0,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.6444 p95_ms=0.7856 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=2400 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 1,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.6036 p95_ms=0.7083 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=2400 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 1,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.6794 p95_ms=0.8263 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 2,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.6750 p95_ms=0.8136 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 2,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.6166 p95_ms=0.7503 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=2400 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      }
+    ],
+    "cpp26": [
+      {
+        "run": 0,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.6658 p95_ms=0.7909 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 0,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.6564 p95_ms=0.8094 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=2400 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 1,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.5921 p95_ms=0.6987 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=2400 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 1,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.6633 p95_ms=0.7839 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 2,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.6645 p95_ms=0.7899 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 2,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.6109 p95_ms=0.7254 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=2400 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 0,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.6640 p95_ms=0.7841 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 0,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.7251 p95_ms=0.9508 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=2400 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 1,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.5942 p95_ms=0.6895 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=2400 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 1,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.7972 p95_ms=0.9975 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 2,
+        "renderer": 1,
+        "threaded": 0,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=0 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.6758 p95_ms=0.8195 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      },
+      {
+        "run": 2,
+        "renderer": 1,
+        "threaded": 1,
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "monsters": true,
+        "start": [
+          -10000,
+          6000,
+          0
+        ],
+        "validate": false,
+        "result": "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=1 frames=2400 mean_ms=0.7144 p95_ms=0.8602 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=2400 sort_items=4020000 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      }
+    ]
+  },
+  "gl_captures": {
+    "doom2": [
+      {
+        "map": "MAP01",
+        "pwad": "None",
+        "mode": "candidate",
+        "size": [
+          1920,
+          1080
+        ],
+        "changed_pixels": 0,
+        "baseline_sha256": "069ba4f102b62acf300ea1fc67653f0af05647987bccec4b30629921cfd21616",
+        "current_sha256": "069ba4f102b62acf300ea1fc67653f0af05647987bccec4b30629921cfd21616"
+      },
+      {
+        "map": "MAP01",
+        "pwad": "None",
+        "mode": "deferred",
+        "size": [
+          1920,
+          1080
+        ],
+        "changed_pixels": 0,
+        "baseline_sha256": "069ba4f102b62acf300ea1fc67653f0af05647987bccec4b30629921cfd21616",
+        "current_sha256": "069ba4f102b62acf300ea1fc67653f0af05647987bccec4b30629921cfd21616"
+      }
+    ],
+    "blends": [
+      {
+        "map": "MAP01",
+        "pwad": "build\\gl-state-workload.wad",
+        "mode": "candidate",
+        "size": [
+          1920,
+          1080
+        ],
+        "changed_pixels": 0,
+        "baseline_sha256": "de8fde26a3a64dd8d11da64617d60b06d30512dd58a55ce7bc71e14a4d7b8c72",
+        "current_sha256": "de8fde26a3a64dd8d11da64617d60b06d30512dd58a55ce7bc71e14a4d7b8c72"
+      },
+      {
+        "map": "MAP01",
+        "pwad": "build\\gl-state-workload.wad",
+        "mode": "deferred",
+        "size": [
+          1920,
+          1080
+        ],
+        "changed_pixels": 0,
+        "baseline_sha256": "de8fde26a3a64dd8d11da64617d60b06d30512dd58a55ce7bc71e14a4d7b8c72",
+        "current_sha256": "de8fde26a3a64dd8d11da64617d60b06d30512dd58a55ce7bc71e14a4d7b8c72"
+      }
+    ],
+    "oku": [
+      {
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "mode": "candidate",
+        "size": [
+          1920,
+          1080
+        ],
+        "changed_pixels": 0,
+        "baseline_sha256": "79168c8205468ca7a9861178e78b57c6c976c671ae4ab9fdaa426da73a9cde87",
+        "current_sha256": "79168c8205468ca7a9861178e78b57c6c976c671ae4ab9fdaa426da73a9cde87"
+      },
+      {
+        "map": "MAP01",
+        "pwad": "C:\\Users\\Aiur850\\AppData\\Local\\doomseeker\\wads\\oku2v31c.wad",
+        "mode": "deferred",
+        "size": [
+          1920,
+          1080
+        ],
+        "changed_pixels": 0,
+        "baseline_sha256": "79168c8205468ca7a9861178e78b57c6c976c671ae4ab9fdaa426da73a9cde87",
+        "current_sha256": "79168c8205468ca7a9861178e78b57c6c976c671ae4ab9fdaa426da73a9cde87"
+      }
+    ]
+  },
+  "summary": {
+    "gl_timings_spatial-gl-baseline_worker0": {
+      "run_mean_ms": [
+        0.6744,
+        0.6734,
+        0.7106,
+        0.7106
+      ],
+      "median_ms": 0.6925
+    },
+    "gl_timings_spatial-gl-baseline_worker1": {
+      "run_mean_ms": [
+        0.6055,
+        0.6058,
+        0.6306,
+        0.6128
+      ],
+      "median_ms": 0.6093
+    },
+    "gl_repeat_spatial-gl-baseline_worker0": {
+      "run_mean_ms": [
+        0.6718,
+        0.8383,
+        0.6661,
+        0.6733,
+        0.6794,
+        0.675
+      ],
+      "median_ms": 0.67415
+    },
+    "gl_repeat_spatial-gl-baseline_worker1": {
+      "run_mean_ms": [
+        0.7348,
+        0.6074,
+        0.835,
+        0.6444,
+        0.6036,
+        0.6166
+      ],
+      "median_ms": 0.6305000000000001
+    },
+    "actor_spatial-gl-baseline": {
+      "run_mean_ms": [
+        16.995,
+        16.976,
+        16.944,
+        16.315
+      ],
+      "median_ms": 16.96
+    },
+    "gl_timings_cpp26_worker0": {
+      "run_mean_ms": [
+        0.6704,
+        0.6938,
+        0.6924,
+        0.6712
+      ],
+      "median_ms": 0.6818
+    },
+    "gl_timings_cpp26_worker1": {
+      "run_mean_ms": [
+        0.681,
+        0.6038,
+        0.6863,
+        0.6024
+      ],
+      "median_ms": 0.6424000000000001
+    },
+    "gl_repeat_cpp26_worker0": {
+      "run_mean_ms": [
+        0.6658,
+        0.6633,
+        0.6645,
+        0.664,
+        0.7972,
+        0.6758
+      ],
+      "median_ms": 0.6651499999999999
+    },
+    "gl_repeat_cpp26_worker1": {
+      "run_mean_ms": [
+        0.6564,
+        0.5921,
+        0.6109,
+        0.7251,
+        0.5942,
+        0.7144
+      ],
+      "median_ms": 0.63365
+    },
+    "actor_cpp26": {
+      "run_mean_ms": [
+        16.568,
+        16.045,
+        16.485,
+        16.614
+      ],
+      "median_ms": 16.5265
+    }
+  },
+  "gl_fixture": [
+    "PASS duplicate submissions direct=0 requests=40000 driver_calls=4",
+    "PASS duplicate submissions direct=1 requests=40000 driver_calls=4",
+    "PASS 200000 state transitions against independent driver oracle"
+  ],
+  "gl_sanitizers": [
+    "PASS duplicate submissions direct=0 requests=40000 driver_calls=4",
+    "PASS duplicate submissions direct=1 requests=40000 driver_calls=4",
+    "PASS 200000 state transitions against independent driver oracle"
+  ],
+  "gl_capture_baseline": "Baseline GL and movement code rebuilt with the same explicit benchmark-capture hook and inactive extended actor-profile counters; performance runs use the original unmodified baseline binary.",
+  "gl_timing_order": "1200 frames: baseline x2, candidate x2, candidate x2, baseline x2; 2400 frames: candidate x3, baseline x3, baseline x3, candidate x3; each run exercises sort worker off and on in alternating order.",
+  "ini_sha256_before": "912ab01e6976010760d351161a4252b52741bfc9fc60133ca284432daf787ef6",
+  "exe_sha256": "bf5acfbd537efcc6d8ecdb2fbeb970e46169da9fb037cf0d42674a653676850f",
+  "pe_machine": "0x8664",
+  "compile_commands": [
+    {
+      "directory": "C:/Codex/Zandronum-MultiThread/build/cpp26",
+      "command": "C:\\Codex\\CPP26-Toolchain\\llvm23\\LLVM\\bin\\clang-cl.exe  /nologo -TP -DDISABLE_SSE -DDYN_FLUIDSYNTH -DHAVE_FILELENGTH=1 -DHAVE_FLUIDSYNTH -DNOASM -D_WIN32 -I\"C:\\Program Files (x86)\\Windows Kits\\10\\Include\\10.0.26100.0\\shared\" -I\"C:\\Program Files (x86)\\Windows Kits\\10\\Include\\10.0.26100.0\\um\" -IC:\\Codex\\Zandronum-MultiThread\\zlib -I\"C:\\Program Files (x86)\\FMOD SoundSystem\\FMOD Programmers API Windows\\api\\inc\" -IC:\\Codex\\Zandronum-MultiThread\\bzip2 -IC:\\Codex\\Zandronum-MultiThread\\lzma\\C -IC:\\Codex\\Zandronum-MultiThread\\jpeg-6b -IC:\\Codex\\Zandronum-MultiThread\\game-music-emu -IC:\\vcpkg\\installed\\x64-windows-static\\include -IC:\\Users\\Aiur850\\Desktop\\opus-1.5.2\\include -IC:\\Codex\\Zandronum-MultiThread\\build\\cpp26\\src -IC:\\Codex\\Zandronum-MultiThread\\src\\. -IC:\\Codex\\Zandronum-MultiThread\\src\\g_doom -IC:\\Codex\\Zandronum-MultiThread\\src\\g_heretic -IC:\\Codex\\Zandronum-MultiThread\\src\\g_hexen -IC:\\Codex\\Zandronum-MultiThread\\src\\g_raven -IC:\\Codex\\Zandronum-MultiThread\\src\\g_strife -IC:\\Codex\\Zandronum-MultiThread\\src\\g_shared -IC:\\Codex\\Zandronum-MultiThread\\src\\huffman -IC:\\Codex\\Zandronum-MultiThread\\src\\Linux -IC:\\Codex\\Zandronum-MultiThread\\src\\oplsynth -IC:\\Codex\\Zandronum-MultiThread\\src\\sound -IC:\\Codex\\Zandronum-MultiThread\\src\\textures -IC:\\Codex\\Zandronum-MultiThread\\src\\thingdef -IC:\\Codex\\Zandronum-MultiThread\\src\\timidity -IC:\\Codex\\Zandronum-MultiThread\\src\\xlat -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\gdtoa -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\dumb\\include -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\rnnoise -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\sqlite -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\upnpnat -IC:\\Codex\\Zandronum-MultiThread\\build\\cpp26\\gdtoa -IC:\\Codex\\Zandronum-MultiThread\\src\\win32 -IC:\\Codex\\Zandronum-MultiThread\\build\\cpp26 /DWIN32 /D_WINDOWS /EHsc /GF /Gy /GR- /fp:precise /wd4996 /O2 /Ob2 /DNDEBUG /MT /Oy /Oi /Zi -std:c++latest -MT /Fosrc\\CMakeFiles\\zdoom.dir\\p_map.cpp.obj /Fdzandronum.pdb -c -- C:\\Codex\\Zandronum-MultiThread\\src\\p_map.cpp",
+      "file": "C:/Codex/Zandronum-MultiThread/src/p_map.cpp",
+      "output": "C:/Codex/Zandronum-MultiThread/build/cpp26/src/CMakeFiles/zdoom.dir/p_map.cpp.obj"
+    },
+    {
+      "directory": "C:/Codex/Zandronum-MultiThread/build/cpp26",
+      "command": "C:\\Codex\\CPP26-Toolchain\\llvm23\\LLVM\\bin\\clang-cl.exe  /nologo -TP -DDISABLE_SSE -DDYN_FLUIDSYNTH -DHAVE_FILELENGTH=1 -DHAVE_FLUIDSYNTH -DNOASM -D_WIN32 -I\"C:\\Program Files (x86)\\Windows Kits\\10\\Include\\10.0.26100.0\\shared\" -I\"C:\\Program Files (x86)\\Windows Kits\\10\\Include\\10.0.26100.0\\um\" -IC:\\Codex\\Zandronum-MultiThread\\zlib -I\"C:\\Program Files (x86)\\FMOD SoundSystem\\FMOD Programmers API Windows\\api\\inc\" -IC:\\Codex\\Zandronum-MultiThread\\bzip2 -IC:\\Codex\\Zandronum-MultiThread\\lzma\\C -IC:\\Codex\\Zandronum-MultiThread\\jpeg-6b -IC:\\Codex\\Zandronum-MultiThread\\game-music-emu -IC:\\vcpkg\\installed\\x64-windows-static\\include -IC:\\Users\\Aiur850\\Desktop\\opus-1.5.2\\include -IC:\\Codex\\Zandronum-MultiThread\\build\\cpp26\\src -IC:\\Codex\\Zandronum-MultiThread\\src\\. -IC:\\Codex\\Zandronum-MultiThread\\src\\g_doom -IC:\\Codex\\Zandronum-MultiThread\\src\\g_heretic -IC:\\Codex\\Zandronum-MultiThread\\src\\g_hexen -IC:\\Codex\\Zandronum-MultiThread\\src\\g_raven -IC:\\Codex\\Zandronum-MultiThread\\src\\g_strife -IC:\\Codex\\Zandronum-MultiThread\\src\\g_shared -IC:\\Codex\\Zandronum-MultiThread\\src\\huffman -IC:\\Codex\\Zandronum-MultiThread\\src\\Linux -IC:\\Codex\\Zandronum-MultiThread\\src\\oplsynth -IC:\\Codex\\Zandronum-MultiThread\\src\\sound -IC:\\Codex\\Zandronum-MultiThread\\src\\textures -IC:\\Codex\\Zandronum-MultiThread\\src\\thingdef -IC:\\Codex\\Zandronum-MultiThread\\src\\timidity -IC:\\Codex\\Zandronum-MultiThread\\src\\xlat -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\gdtoa -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\dumb\\include -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\rnnoise -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\sqlite -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\upnpnat -IC:\\Codex\\Zandronum-MultiThread\\build\\cpp26\\gdtoa -IC:\\Codex\\Zandronum-MultiThread\\src\\win32 -IC:\\Codex\\Zandronum-MultiThread\\build\\cpp26 /DWIN32 /D_WINDOWS /EHsc /GF /Gy /GR- /fp:precise /wd4996 /O2 /Ob2 /DNDEBUG /MT /Oy /Oi /Zi -std:c++latest -MT /Fosrc\\CMakeFiles\\zdoom.dir\\r_parallel.cpp.obj /Fdzandronum.pdb -c -- C:\\Codex\\Zandronum-MultiThread\\src\\r_parallel.cpp",
+      "file": "C:/Codex/Zandronum-MultiThread/src/r_parallel.cpp",
+      "output": "C:/Codex/Zandronum-MultiThread/build/cpp26/src/CMakeFiles/zdoom.dir/r_parallel.cpp.obj"
+    },
+    {
+      "directory": "C:/Codex/Zandronum-MultiThread/build/cpp26",
+      "command": "C:\\Codex\\CPP26-Toolchain\\llvm23\\LLVM\\bin\\clang-cl.exe  /nologo -TP -DDISABLE_SSE -DDYN_FLUIDSYNTH -DHAVE_FILELENGTH=1 -DHAVE_FLUIDSYNTH -DNOASM -D_WIN32 -I\"C:\\Program Files (x86)\\Windows Kits\\10\\Include\\10.0.26100.0\\shared\" -I\"C:\\Program Files (x86)\\Windows Kits\\10\\Include\\10.0.26100.0\\um\" -IC:\\Codex\\Zandronum-MultiThread\\zlib -I\"C:\\Program Files (x86)\\FMOD SoundSystem\\FMOD Programmers API Windows\\api\\inc\" -IC:\\Codex\\Zandronum-MultiThread\\bzip2 -IC:\\Codex\\Zandronum-MultiThread\\lzma\\C -IC:\\Codex\\Zandronum-MultiThread\\jpeg-6b -IC:\\Codex\\Zandronum-MultiThread\\game-music-emu -IC:\\vcpkg\\installed\\x64-windows-static\\include -IC:\\Users\\Aiur850\\Desktop\\opus-1.5.2\\include -IC:\\Codex\\Zandronum-MultiThread\\build\\cpp26\\src -IC:\\Codex\\Zandronum-MultiThread\\src\\. -IC:\\Codex\\Zandronum-MultiThread\\src\\g_doom -IC:\\Codex\\Zandronum-MultiThread\\src\\g_heretic -IC:\\Codex\\Zandronum-MultiThread\\src\\g_hexen -IC:\\Codex\\Zandronum-MultiThread\\src\\g_raven -IC:\\Codex\\Zandronum-MultiThread\\src\\g_strife -IC:\\Codex\\Zandronum-MultiThread\\src\\g_shared -IC:\\Codex\\Zandronum-MultiThread\\src\\huffman -IC:\\Codex\\Zandronum-MultiThread\\src\\Linux -IC:\\Codex\\Zandronum-MultiThread\\src\\oplsynth -IC:\\Codex\\Zandronum-MultiThread\\src\\sound -IC:\\Codex\\Zandronum-MultiThread\\src\\textures -IC:\\Codex\\Zandronum-MultiThread\\src\\thingdef -IC:\\Codex\\Zandronum-MultiThread\\src\\timidity -IC:\\Codex\\Zandronum-MultiThread\\src\\xlat -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\gdtoa -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\dumb\\include -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\rnnoise -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\sqlite -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\upnpnat -IC:\\Codex\\Zandronum-MultiThread\\build\\cpp26\\gdtoa -IC:\\Codex\\Zandronum-MultiThread\\src\\win32 -IC:\\Codex\\Zandronum-MultiThread\\build\\cpp26 /DWIN32 /D_WINDOWS /EHsc /GF /Gy /GR- /fp:precise /wd4996 /O2 /Ob2 /DNDEBUG /MT /Oy /Oi /Zi -std:c++latest -MT /Fosrc\\CMakeFiles\\zdoom.dir\\gl\\renderer\\gl_renderstate.cpp.obj /Fdzandronum.pdb -c -- C:\\Codex\\Zandronum-MultiThread\\src\\gl\\renderer\\gl_renderstate.cpp",
+      "file": "C:/Codex/Zandronum-MultiThread/src/gl/renderer/gl_renderstate.cpp",
+      "output": "C:/Codex/Zandronum-MultiThread/build/cpp26/src/CMakeFiles/zdoom.dir/gl/renderer/gl_renderstate.cpp.obj"
+    },
+    {
+      "directory": "C:/Codex/Zandronum-MultiThread/build/cpp26",
+      "command": "C:\\Codex\\CPP26-Toolchain\\llvm23\\LLVM\\bin\\clang-cl.exe  /nologo -TP -DDISABLE_SSE -DDYN_FLUIDSYNTH -DHAVE_FILELENGTH=1 -DHAVE_FLUIDSYNTH -DNOASM -D_WIN32 -I\"C:\\Program Files (x86)\\Windows Kits\\10\\Include\\10.0.26100.0\\shared\" -I\"C:\\Program Files (x86)\\Windows Kits\\10\\Include\\10.0.26100.0\\um\" -IC:\\Codex\\Zandronum-MultiThread\\zlib -I\"C:\\Program Files (x86)\\FMOD SoundSystem\\FMOD Programmers API Windows\\api\\inc\" -IC:\\Codex\\Zandronum-MultiThread\\bzip2 -IC:\\Codex\\Zandronum-MultiThread\\lzma\\C -IC:\\Codex\\Zandronum-MultiThread\\jpeg-6b -IC:\\Codex\\Zandronum-MultiThread\\game-music-emu -IC:\\vcpkg\\installed\\x64-windows-static\\include -IC:\\Users\\Aiur850\\Desktop\\opus-1.5.2\\include -IC:\\Codex\\Zandronum-MultiThread\\build\\cpp26\\src -IC:\\Codex\\Zandronum-MultiThread\\src\\. -IC:\\Codex\\Zandronum-MultiThread\\src\\g_doom -IC:\\Codex\\Zandronum-MultiThread\\src\\g_heretic -IC:\\Codex\\Zandronum-MultiThread\\src\\g_hexen -IC:\\Codex\\Zandronum-MultiThread\\src\\g_raven -IC:\\Codex\\Zandronum-MultiThread\\src\\g_strife -IC:\\Codex\\Zandronum-MultiThread\\src\\g_shared -IC:\\Codex\\Zandronum-MultiThread\\src\\huffman -IC:\\Codex\\Zandronum-MultiThread\\src\\Linux -IC:\\Codex\\Zandronum-MultiThread\\src\\oplsynth -IC:\\Codex\\Zandronum-MultiThread\\src\\sound -IC:\\Codex\\Zandronum-MultiThread\\src\\textures -IC:\\Codex\\Zandronum-MultiThread\\src\\thingdef -IC:\\Codex\\Zandronum-MultiThread\\src\\timidity -IC:\\Codex\\Zandronum-MultiThread\\src\\xlat -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\gdtoa -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\dumb\\include -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\rnnoise -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\sqlite -IC:\\Codex\\Zandronum-MultiThread\\src\\..\\upnpnat -IC:\\Codex\\Zandronum-MultiThread\\build\\cpp26\\gdtoa -IC:\\Codex\\Zandronum-MultiThread\\src\\win32 -IC:\\Codex\\Zandronum-MultiThread\\build\\cpp26 /DWIN32 /D_WINDOWS /EHsc /GF /Gy /GR- /fp:precise /wd4996 /O2 /Ob2 /DNDEBUG /MT /Oy /Oi /Zi -std:c++latest -MT /Fosrc\\CMakeFiles\\zdoom.dir\\gl\\system\\gl_framebuffer.cpp.obj /Fdzandronum.pdb -c -- C:\\Codex\\Zandronum-MultiThread\\src\\gl\\system\\gl_framebuffer.cpp",
+      "file": "C:/Codex/Zandronum-MultiThread/src/gl/system/gl_framebuffer.cpp",
+      "output": "C:/Codex/Zandronum-MultiThread/build/cpp26/src/CMakeFiles/zdoom.dir/gl/system/gl_framebuffer.cpp.obj"
+    }
+  ],
+  "compatibility": [
+    {
+      "new_server": true,
+      "renderer": 0,
+      "authenticated": true,
+      "snapshot_received": true,
+      "evidence": [
+        "Resolution: 1920 x 1080",
+        "Level authenticated!",
+        "Snapshot received."
+      ]
+    },
+    {
+      "new_server": false,
+      "renderer": 0,
+      "authenticated": true,
+      "snapshot_received": true,
+      "evidence": [
+        "Resolution: 1920 x 1080",
+        "Level authenticated!",
+        "Snapshot received.",
+        "RENDERBENCH done renderer=0 threaded=1 width=1920 height=1080 frozen=0 frames=100 mean_ms=2.8287 p95_ms=3.1638 plane_jobs=200 plane_pixels=48193300 checked_pixels=48193300 sort_jobs=0 sort_items=0 checked_items=0 wall_jobs=400 wall_pixels=93000900 slope_jobs=0 slope_pixels=0 raster_checked=93000900"
+      ]
+    },
+    {
+      "new_server": false,
+      "renderer": 1,
+      "authenticated": true,
+      "snapshot_received": true,
+      "evidence": [
+        "Resolution: 1920 x 1080",
+        "Level authenticated!",
+        "Snapshot received.",
+        "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=0 frames=100 mean_ms=0.3367 p95_ms=0.4451 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=7200 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      ]
+    }
+  ],
+  "compatibility_retry_note": "Initial concurrent run timed out during Windows input initialization; all three cases passed sequential retry. Cause not established.",
+  "network": {
+    "packets": 1000,
+    "byte_identical_in_order": true,
+    "reconfigure": true,
+    "orderly_shutdown": true,
+    "sha256": "49d2b88d56ffaf2387952783cd1500844ce64ad388e0cbda5f053a652ffa0a7c",
+    "serial": "[20:51:57] MTNETBENCH packets=1000 wall_ms=25.764 encode_send_ms=10.598 launch_owner_ms=24.722 threaded=0",
+    "threaded": "[20:51:58] MTNETBENCH packets=1000 wall_ms=16.535 encode_send_ms=9.394 launch_owner_ms=10.249 threaded=1"
+  },
+  "ini_sha256_after": "912ab01e6976010760d351161a4252b52741bfc9fc60133ca284432daf787ef6",
+  "pk3_entries_identical": {
+    "zandronum.pk3": 693,
+    "brightmaps.pk3": 499,
+    "skulltag_actors.pk3": 70
+  }
+}

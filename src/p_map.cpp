@@ -2162,7 +2162,15 @@ bool P_TryMove(AActor *thing, fixed_t x, fixed_t y,
 	// [BC] Flag this thing as having moved.
 	thing->STFlags |= STFL_POSITIONCHANGED;
 
-	thing->LinkToWorld();
+	// P_CheckPosition already resolved this destination in the gameplay BSP.
+	// LinkToWorld still resolves the separate rendering subsector and links.
+	if (ActorProfile::enabled)
+	{
+		ActorProfile::Scope spatialCheck(3);
+		if (tm.sector != P_PointInSector(x, y))
+			I_FatalError("Movement sector reuse differs from gameplay BSP");
+	}
+	thing->LinkToWorld(tm.sector);
 
 	if (thing->flags2 & MF2_FLOORCLIP)
 	{

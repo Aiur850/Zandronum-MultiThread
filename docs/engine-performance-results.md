@@ -33,3 +33,5 @@ GitNexus query/context/impact and PDG evidence guided navigation. Source, compil
 Further serialized collision work is documented in [the follow-up report](serial-collision-followup.md), with an additional observed 0.4-0.6% reduction in thinker time against the already optimized build.
 
 [Server recipient selection](server-recipient-selection.md) now avoids full-slot scans for directed commands and skips empty broadcast slots more cheaply. Focused selection costs decreased substantially for sparse servers, but Oku tests with the packet worker enabled showed no reliable whole-tick improvement. The report includes the dense-slot tradeoff and compatibility evidence.
+
+[Movement sector reuse and GL state submission](spatial-gl-state.md) removes a repeated gameplay BSP query on successful movement and filters duplicate blend/alpha submissions. Oku single-player thinker runs observed 2.56% lower median time; the GL change did not establish a consistent default-settings frame-time gain. State/RNG, fresh-BSP-reference, GL pixel, and January interoperability checks passed as detailed in the report.

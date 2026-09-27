@@ -11,6 +11,7 @@
 #include "c_cvars.h"
 #include "c_console.h"
 #include "m_argv.h"
+#include "m_misc.h"
 #include "i_system.h"
 #include "g_level.h"
 #include "network.h"
@@ -162,6 +163,9 @@ void R_EndRenderMeasure()
     samples.clear();
     warmup = 0;
     mt_render_frames = 0;
+    // Explicit benchmark capture after the measured view is complete.
+    if (const char *capture = Args->CheckValue("-renderbench-capture"))
+        M_ScreenShot(capture);
 }
 
 void R_RecordRasterBatch(bool slope, unsigned pixels, unsigned checked)

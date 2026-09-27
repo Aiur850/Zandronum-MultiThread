@@ -149,6 +149,7 @@ static void EndThinkBenchmark(double milliseconds)
 			(unsigned long long)ActorProfile::calls[1], ActorProfile::nanos[1]/1e6,
 			(unsigned long long)ActorProfile::hashEntries, (unsigned long long)ActorProfile::hashOverflow, (unsigned long long)ActorProfile::hashProbes);
 		Printf("MTBENCH commands calls=%llu encode_ms=%.3f\n", (unsigned long long)ActorProfile::calls[2], ActorProfile::nanos[2]/1e6);
+		Printf("MTBENCH spatial checked_links=%llu reference_ms=%.3f\n", (unsigned long long)ActorProfile::calls[3], ActorProfile::nanos[3]/1e6);
 		double total = 0;
 		for (double sample : BenchSamples) total += sample;
 		std::sort(BenchSamples.begin(), BenchSamples.end());

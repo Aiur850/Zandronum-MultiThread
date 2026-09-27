@@ -75,12 +75,12 @@ void FRenderState::Reset()
 	mTextureMode = ffTextureMode = -1;
 	mSrcBlend = GL_SRC_ALPHA;
 	mDstBlend = GL_ONE_MINUS_SRC_ALPHA;
-	glSrcBlend = glDstBlend = -1;
-	glAlphaFunc = -1;
+	InvalidateBlendState();
 	mAlphaFunc = GL_GEQUAL;
 	mAlphaThreshold = 0.5f;
+	mAlphaTest = true;
+	glAlphaThreshold = 0;
 	mBlendEquation = GL_FUNC_ADD;
-	glBlendEquation = -1;
 	m2D = true;
 }
 
@@ -280,7 +280,7 @@ void FRenderState::Apply(bool forcenoshader)
 		{
 			glAlphaFunc = mAlphaFunc;
 			glAlphaThreshold = mAlphaThreshold;
-			::glBlendFunc(mAlphaFunc, mAlphaThreshold);
+			::glAlphaFunc(mAlphaFunc, mAlphaThreshold);
 		}
 		if (mAlphaTest != glAlphaTest)
 		{

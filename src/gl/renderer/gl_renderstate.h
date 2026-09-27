@@ -115,7 +115,7 @@ class FRenderState
 	int glSrcBlend, glDstBlend;
 	int glAlphaFunc;
 	float glAlphaThreshold;
-	bool glAlphaTest;
+	int glAlphaTest;
 	int glBlendEquation;
 
 	bool ffTextureEnabled;
@@ -134,6 +134,11 @@ public:
 	}
 
 	void Reset();
+	// Call after context creation or any raw changes to the tracked GL states.
+	void InvalidateBlendState()
+	{
+		glSrcBlend = glDstBlend = glAlphaFunc = glAlphaTest = glBlendEquation = -1;
+	}
 
 	int SetupShader(bool cameratexture, int &shaderindex, int &cm, float warptime);
 	void Apply(bool forcenoshader = false);
@@ -223,38 +228,34 @@ public:
 
 	void BlendFunc(int src, int dst)
 	{
-		if (!gl_direct_state_change)
+		mSrcBlend = src;
+		mDstBlend = dst;
+		if (gl_direct_state_change && (src != glSrcBlend || dst != glDstBlend))
 		{
-			mSrcBlend = src;
-			mDstBlend = dst;
-		}
-		else
-		{
+			glSrcBlend = src;
+			glDstBlend = dst;
 			glBlendFunc(src, dst);
 		}
 	}
 
 	void AlphaFunc(int func, float thresh)
 	{
-		if (!gl_direct_state_change)
+		mAlphaFunc = func;
+		mAlphaThreshold = thresh;
+		if (gl_direct_state_change && (func != glAlphaFunc || thresh != glAlphaThreshold))
 		{
-			mAlphaFunc = func;
-			mAlphaThreshold = thresh;
-		}
-		else
-		{
+			glAlphaFunc = func;
+			glAlphaThreshold = thresh;
 			::glAlphaFunc(func, thresh);
 		}
 	}
 
 	void EnableAlphaTest(bool on)
 	{
-		if (!gl_direct_state_change)
+		mAlphaTest = on;
+		if (gl_direct_state_change && int(on) != glAlphaTest)
 		{
-			mAlphaTest = on;
-		}
-		else
-		{
+			glAlphaTest = on;
 			if (on) glEnable(GL_ALPHA_TEST);
 			else glDisable(GL_ALPHA_TEST);
 		}
@@ -262,12 +263,10 @@ public:
 
 	void BlendEquation(int eq)
 	{
-		if (!gl_direct_state_change)
+		mBlendEquation = eq;
+		if (gl_direct_state_change && eq != glBlendEquation)
 		{
-			mBlendEquation = eq;
-		}
-		else
-		{
+			glBlendEquation = eq;
 			::glBlendEquation(eq);
 		}
 	}
