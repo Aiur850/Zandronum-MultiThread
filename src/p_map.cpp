@@ -72,6 +72,10 @@
 // [BB] Helper function to handle ZADF_UNBLOCK_PLAYERS.
 bool P_CheckUnblock ( AActor *pActor1, AActor *pActor2 )
 {
+	// Neither option can unblock a pair; avoid walking both class hierarchies.
+	if (!(zadmflags & (ZADF_UNBLOCK_ALLIES | ZADF_UNBLOCK_PLAYERS)))
+		return false;
+
 	if ( ( pActor1 == NULL ) || ( pActor2 == NULL ) )
 		return false;
 
@@ -6943,6 +6947,7 @@ void P_DelSeclist(msecnode_t *node)
 
 void P_CreateSecNodeList(AActor *thing, fixed_t x, fixed_t y)
 {
+	ActorProfile::Scope profile(4);
 	msecnode_t *node;
 
 	// First, clear out the existing m_thing fields. As each node is
@@ -6960,9 +6965,20 @@ void P_CreateSecNodeList(AActor *thing, fixed_t x, fixed_t y)
 	FBoundingBox box(thing->x, thing->y, thing->radius);
 	FBlockLinesIterator it(box);
 	line_t *ld;
+	sector_t *addedFront = NULL, *addedBack = NULL;
 
 	while ((ld = it.Next()))
 	{
+		if (ActorProfile::enabled) ++ActorProfile::sectorLines;
+		// This pair was already marked by an intersecting line in this call.
+		// Re-adding it cannot change either list or its order. Keep the cache
+		// local: another move, actor or changed geometry must check afresh.
+		if (addedFront != NULL && ld->frontsector == addedFront && ld->backsector == addedBack)
+		{
+			if (ActorProfile::enabled) ++ActorProfile::sectorPairSkips;
+			continue;
+		}
+
 		if (box.Right() <= ld->bbox[BOXLEFT] ||
 			box.Left() >= ld->bbox[BOXRIGHT] ||
 			box.Top() <= ld->bbox[BOXBOTTOM] ||
@@ -6990,11 +7006,14 @@ void P_CreateSecNodeList(AActor *thing, fixed_t x, fixed_t y)
 
 		if (ld->backsector)
 			sector_list = P_AddSecnode(ld->backsector, thing, sector_list);
+		addedFront = ld->frontsector;
+		addedBack = ld->backsector;
 	}
 
 	// Add the sector of the (x,y) point to sector_list.
 
-	sector_list = P_AddSecnode(thing->Sector, thing, sector_list);
+	if (thing->Sector == NULL || (thing->Sector != addedFront && thing->Sector != addedBack))
+		sector_list = P_AddSecnode(thing->Sector, thing, sector_list);
 
 	// Now delete any nodes that won't be used. These are the ones where
 	// m_thing is still NULL.

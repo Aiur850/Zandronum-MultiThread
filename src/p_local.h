@@ -231,7 +231,13 @@ struct intercept_t
 
 typedef bool (*traverser_t) (intercept_t *in);
 
-fixed_t P_AproxDistance (fixed_t dx, fixed_t dy);
+// Keep the fixed-point approximation visible to hot collision/AI callers.
+inline fixed_t P_AproxDistance (fixed_t dx, fixed_t dy)
+{
+	dx = abs(dx);
+	dy = abs(dy);
+	return (dx < dy) ? dx+dy-(dx>>1) : dx+dy-(dy>>1);
+}
 
 //==========================================================================
 //

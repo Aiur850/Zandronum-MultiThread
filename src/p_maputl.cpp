@@ -51,21 +51,6 @@ static AActor *RoughBlockCheck (AActor *mo, int index, void *);
 
 //==========================================================================
 //
-// P_AproxDistance
-//
-// Gives an estimation of distance (not exact)
-// 
-//==========================================================================
-
-fixed_t P_AproxDistance (fixed_t dx, fixed_t dy)
-{
-	dx = abs(dx);
-	dy = abs(dy);
-	return (dx < dy) ? dx+dy-(dx>>1) : dx+dy-(dy>>1);
-}
-
-//==========================================================================
-//
 // P_InterceptVector
 //
 // Returns the fractional intercept point along the first divline.
