@@ -32,10 +32,6 @@ GitNexus query/context/impact and PDG evidence guided navigation. Source, compil
 
 Further serialized collision work is documented in [the follow-up report](serial-collision-followup.md), with an additional observed 0.4-0.6% reduction in thinker time against the already optimized build.
 
-The later [movement/collision bookkeeping pass](movement-collision-bookkeeping.md) skips repeated sector-pair work, avoids inactive player-unblocking class checks and makes the unchanged distance helper available for inlining. Six alternating single-player runs per build measured 16.6350 versus 16.6895 ms median thinker time (0.33% higher, overlapping ranges), so this pass does not establish another single-player/FPS speedup. Operation counts and correctness evidence are reported separately from timing.
-
-The same pass's six default-server runs per build measured 37.3870 versus 37.4865 ms (0.27% higher, overlapping ranges). An initially favorable three-run result did not hold after repetition; no consistent default-server improvement is claimed.
-
 [Server recipient selection](server-recipient-selection.md) now avoids full-slot scans for directed commands and skips empty broadcast slots more cheaply. Focused selection costs decreased substantially for sparse servers, but Oku tests with the packet worker enabled showed no reliable whole-tick improvement. The report includes the dense-slot tradeoff and compatibility evidence.
 
 [Movement sector reuse and GL state submission](spatial-gl-state.md) removes a repeated gameplay BSP query on successful movement and filters duplicate blend/alpha submissions. Oku single-player thinker runs observed 2.56% lower median time; the GL change did not establish a consistent default-settings frame-time gain. State/RNG, fresh-BSP-reference, GL pixel, and January interoperability checks passed as detailed in the report.

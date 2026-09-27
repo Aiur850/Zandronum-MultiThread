@@ -111,7 +111,6 @@ static bool BeginThinkBenchmark()
 		for (auto &value : ActorProfile::calls) value = 0;
 		for (auto &value : ActorProfile::nanos) value = 0;
 		ActorProfile::hashEntries = ActorProfile::hashOverflow = ActorProfile::hashProbes = 0;
-		ActorProfile::sectorLines = ActorProfile::sectorPairSkips = 0;
 		BenchSamples.clear();
 		BenchSamples.reserve(BenchRemaining);
 		Printf("MTBENCH start tics=%d living=%u activated=%u missing=%u\n", BenchRemaining, living, activated, living-activated);
@@ -151,9 +150,6 @@ static void EndThinkBenchmark(double milliseconds)
 			(unsigned long long)ActorProfile::hashEntries, (unsigned long long)ActorProfile::hashOverflow, (unsigned long long)ActorProfile::hashProbes);
 		Printf("MTBENCH commands calls=%llu encode_ms=%.3f\n", (unsigned long long)ActorProfile::calls[2], ActorProfile::nanos[2]/1e6);
 		Printf("MTBENCH spatial checked_links=%llu reference_ms=%.3f\n", (unsigned long long)ActorProfile::calls[3], ActorProfile::nanos[3]/1e6);
-		Printf("MTBENCH sectors calls=%llu rebuild_ms=%.3f lines=%llu pair_skips=%llu\n",
-			(unsigned long long)ActorProfile::calls[4], ActorProfile::nanos[4]/1e6,
-			(unsigned long long)ActorProfile::sectorLines, (unsigned long long)ActorProfile::sectorPairSkips);
 		double total = 0;
 		for (double sample : BenchSamples) total += sample;
 		std::sort(BenchSamples.begin(), BenchSamples.end());
