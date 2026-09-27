@@ -1,0 +1,94 @@
+{
+  "baseline_commit": "1c175314fea524fe67e0955082ee851ce757cb21",
+  "workload": "oku2v31c.wad MAP01; all 23216 living monsters activated; copied user INI; OpenGL 1920x1080",
+  "ticks_per_run": 350,
+  "interleaved_runs": 12,
+  "monster_state_and_rng_match": true,
+  "timings": {
+    "baseline": {
+      "runs_ms": [
+        20.017,
+        20.29,
+        19.978
+      ],
+      "median_ms": 20.017
+    },
+    "off": {
+      "runs_ms": [
+        20.044,
+        20.157,
+        20.155
+      ],
+      "median_ms": 20.155
+    },
+    "on": {
+      "runs_ms": [
+        20.498,
+        20.56,
+        20.365
+      ],
+      "median_ms": 20.498
+    },
+    "detail": {
+      "runs_ms": [
+        20.75,
+        20.459,
+        20.729
+      ],
+      "median_ms": 20.729
+    }
+  },
+  "discarded_actor_fastpaths": {
+    "baseline_ms": [
+      20.456,
+      20.291,
+      20.303
+    ],
+    "candidate_ms": [
+      20.391,
+      20.445,
+      20.646
+    ],
+    "state_and_rng_match": true,
+    "decision": "removed; no measured benefit"
+  },
+  "normal_actor_source_matches_baseline": true,
+  "packet_regression": {
+    "packets": 1000,
+    "byte_identical_in_order": true,
+    "reconfigure": true,
+    "orderly_shutdown": true,
+    "sha256": "49d2b88d56ffaf2387952783cd1500844ce64ad388e0cbda5f053a652ffa0a7c",
+    "serial": "[14:03:10] MTNETBENCH packets=1000 wall_ms=30.775 encode_send_ms=13.326 launch_owner_ms=29.582 threaded=0",
+    "threaded": "[14:03:10] MTNETBENCH packets=1000 wall_ms=21.632 encode_send_ms=12.083 launch_owner_ms=13.091 threaded=1"
+  },
+  "january_client_connectivity": "passed with network worker off and on; 23241 monsters activated in each server test",
+  "core_tests": [
+    "native clang-cl C++26",
+    "Linux ASan/UBSan",
+    "OrderedWorker FIFO/ownership/bounds/shutdown/errors"
+  ],
+  "lifecycle": "server startup-console start/stop/restart; software/OpenGL 1920x1080 normal exit; modded detail capture normal exit; unwritable-directory graceful failure",
+  "mod_detail": {
+    "script_identities": 343,
+    "dropped_samples": 0,
+    "snapshot_prepare_ms": [
+      0.0798,
+      0.0817,
+      0.0558
+    ],
+    "previous_write_ms": [
+      0,
+      2.8956,
+      2.9677
+    ],
+    "slow_event_count": 163
+  },
+  "analyzer": "old real session, new detail capture, and truncated trailing JSONL record all accepted",
+  "limits": [
+    "Scoped wall times overlap; samples have timer bias and sampling error.",
+    "Monster-state hashes do not cover every actor field, mod or network scenario.",
+    "Small disabled timing difference is not a demonstrated gameplay speedup.",
+    "Disk-full and GUI-button command injection were not automated."
+  ]
+}

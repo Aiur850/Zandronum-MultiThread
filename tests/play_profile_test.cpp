@@ -25,5 +25,18 @@ int main()
     const auto data=Read();
     assert(data.rows.size()==MaxRows && data.dropped==10);
     for(const auto &r:data.rows) assert(std::accumulate(std::begin(r.stats.histogram),std::end(r.stats.histogram),uint64_t(0))==r.stats.samples);
+    const auto generation = Begin();
+    for (unsigned i=0; i<MaxSlowEvents+3; ++i)
+        Record(generation, ACSScript, "script", SlowThresholdNs+1);
+    const auto slow = Read();
+    assert(slow.slowCount == MaxSlowEvents+3 && slow.slow.size() == MaxSlowEvents);
+    assert(slow.slow.front().id == 4 && slow.slow.back().id == MaxSlowEvents+3);
+    assert(std::string(slow.slow.back().label) == "script");
+    Begin();
+    { Scope phase(ActorSetup); phase.Label("hidden"); phase.Next(ActorStates); }
+    const auto phases = Read();
+    assert(phases.rows.size() == 2 && phases.slow.empty());
+    assert(Rate(ActorStates) == SampleRate && Rate(ACSScript) == 1);
+    End();
 }
 

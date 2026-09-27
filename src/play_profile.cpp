@@ -1,4 +1,6 @@
 #include "play_profile.h"
+#include "ordered_worker.h"
+#include <memory>
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
@@ -37,6 +39,21 @@ Clock::time_point started, checkpoint;
 double cpuStarted = 0, writeMs = 0;
 unsigned sessionNumber = 0;
 bool initialized = false, registered = false;
+struct Checkpoint
+{
+    Snapshot data;
+    std::string metadata, reason;
+    double elapsed, cpu, previousWrite;
+    bool final;
+    double prepareMs = 0;
+};
+std::unique_ptr<OrderedWorker<Checkpoint, double>> writer;
+bool writePending = false;
+void Completed(const Checkpoint &, double milliseconds)
+{
+    writeMs = milliseconds;
+    writePending = false;
+}
 std::string Quote(const char *text)
 {
     std::ostringstream out;
@@ -105,24 +122,25 @@ void Write(const std::string &line)
         std::fputc('\n', file) == EOF || std::fflush(file) != 0)
         throw std::runtime_error("profile write failed (check available disk space)");
 }
-void Capture(bool final, const char *reason)
+double SerializeCheckpoint(const Checkpoint &job)
 {
     const auto before = Clock::now();
-    const auto data = Read();
+    const auto &data = job.data;
     std::ostringstream out;
-    out << std::setprecision(12) << "{\"type\":\"checkpoint\",\"final\":" << (final ? "true" : "false")
-        << ",\"reason\":" << Quote(reason) << ",\"elapsed_s\":"
-        << std::chrono::duration<double>(before-started).count()
-        << ",\"process_cpu_s\":" << (CpuSeconds()-cpuStarted)
-        << ",\"previous_write_ms\":" << writeMs << ",\"dropped_samples\":" << data.dropped
-        << ",\"metadata\":" << metadata << ",\"rows\":[";
+    out << std::setprecision(12) << "{\"type\":\"checkpoint\",\"final\":" << (job.final ? "true" : "false")
+        << ",\"reason\":" << Quote(job.reason.c_str()) << ",\"elapsed_s\":"
+        << job.elapsed
+        << ",\"process_cpu_s\":" << job.cpu
+        << ",\"previous_write_ms\":" << job.previousWrite << ",\"snapshot_prepare_ms\":" << job.prepareMs
+        << ",\"dropped_samples\":" << data.dropped
+        << ",\"metadata\":" << job.metadata << ",\"rows\":[";
     bool first = true;
     for (const auto &row : data.rows)
     {
         if (!first) out << ',';
         first = false;
         const auto &v = row.stats;
-        const unsigned rate = row.metric == ThinkerClass || row.metric == Collision || row.metric == Sight ? SampleRate : 1;
+        const unsigned rate = Rate(row.metric);
         out << "{\"thread\":" << row.thread << ",\"metric\":" << Quote(Names[row.metric])
             << ",\"label\":" << Quote(row.label.c_str()) << ",\"sample_rate\":" << rate
             << ",\"samples\":" << v.samples << ",\"total_ns\":" << v.ns << ",\"max_ns\":" << v.maximum
@@ -130,14 +148,36 @@ void Capture(bool final, const char *reason)
         for (unsigned i = 0; i < 32; ++i) { if (i) out << ','; out << v.histogram[i]; }
         out << "]}";
     }
+    out << "],\"slow_event_count\":" << data.slowCount << ",\"slow_events\":[";
+    first = true;
+    for (const auto &event : data.slow)
+    {
+        if (!first) out << ',';
+        first = false;
+        out << "{\"id\":" << event.id << ",\"elapsed_ns\":" << event.elapsedNs
+            << ",\"ns\":" << event.ns << ",\"thread\":" << event.thread
+            << ",\"metric\":" << Quote(Names[event.metric])
+            << ",\"label\":" << Quote(event.label) << '}';
+    }
     out << "]}";
     Write(out.str());
-    checkpoint = Clock::now();
-    writeMs = std::chrono::duration<double, std::milli>(checkpoint-before).count();
+    return std::chrono::duration<double, std::milli>(Clock::now()-before).count();
+}
+void Capture(bool final, const char *reason)
+{
+    const auto before = Clock::now();
+    Checkpoint job{Read(), metadata, reason,
+        std::chrono::duration<double>(before-started).count(), CpuSeconds()-cpuStarted, writeMs, final};
+    job.prepareMs = std::chrono::duration<double, std::milli>(Clock::now()-before).count();
+    writer->Submit(std::move(job), Completed);
+    writePending = true;
+    checkpoint = before;
 }
 void Failure(const char *message)
 {
     End();
+    writer.reset(); // Join before closing the FILE, including worker exceptions.
+    writePending = false;
     if (file) { std::fclose(file); file = nullptr; }
     Printf("PLAYPROFILE stopped: %s. Completed checkpoints: %s\n", message, filename.c_str());
 }
@@ -145,7 +185,13 @@ void Stop(const char *reason)
 {
     if (!file) return;
     End();
-    try { Capture(true, reason); }
+    try
+    {
+        writer->Flush(Completed);
+        Capture(true, reason);
+        writer->Stop(Completed);
+        writer.reset();
+    }
     catch (const std::exception &e) { Failure(e.what()); return; }
     const int result = std::fclose(file);
     file = nullptr;
@@ -181,13 +227,22 @@ void Start(const char *label)
         lastMap = level.mapname; lastRole = NETWORK_GetState();
         std::ostringstream header;
         header << "{\"type\":\"session\",\"schema\":1,\"label\":" << Quote(safe.c_str())
+#ifdef PLAYPROFILE_ACTOR_DETAILS
+            << ",\"actor_details\":true"
+#else
+            << ",\"actor_details\":false"
+#endif
             << ",\"compatibility\":" << Quote(DOTVERSIONSTR_REV) << ",\"git\":" << Quote(PLAYPROFILE_SOURCE_REV)
             << ",\"build\":" << Quote(__DATE__ " " __TIME__) << ",\"pointer_bits\":" << sizeof(void*)*8
             << ",\"sample_rate\":" << SampleRate << ",\"max_rows\":" << MaxRows << ",\"max_threads\":" << MaxThreads
+            << ",\"async_writer\":true,\"slow_threshold_ns\":" << SlowThresholdNs
+            << ",\"max_slow_events\":" << MaxSlowEvents
             << ",\"timing\":\"inclusive wall time; thread 0 is owner; not GPU time; sampled totals are estimates\""
             << ",\"metadata\":" << metadata << '}';
         Write(header.str());
         started = checkpoint = Clock::now(); cpuStarted = CpuSeconds(); writeMs = 0;
+        writer = std::make_unique<OrderedWorker<Checkpoint, double>>(1, SerializeCheckpoint);
+        writePending = false;
         Begin();
         Printf("PLAYPROFILE recording: %s\nUse playprofile_stop to save, or exit normally.\n", filename.c_str());
     }
@@ -204,15 +259,16 @@ void Initialize()
 void Poll()
 {
     if (!Active.load(std::memory_order_relaxed)) return;
-    const bool changed = lastMap != level.mapname || lastRole != NETWORK_GetState();
-    if (!changed && Clock::now()-checkpoint < std::chrono::seconds(5)) return;
     try
     {
-        const auto before = Clock::now();
+        writer->Collect(Completed);
+        // Coalesce cumulative checkpoints while a slow disk is busy; never wait during play.
+        if (writePending) return;
+        const bool changed = lastMap != level.mapname || lastRole != NETWORK_GetState();
+        if (!changed && Clock::now()-checkpoint < std::chrono::seconds(5)) return;
         metadata = Metadata();
         lastMap = level.mapname; lastRole = NETWORK_GetState();
         Capture(false, changed ? "map_or_role_change" : "periodic");
-        writeMs = std::chrono::duration<double, std::milli>(Clock::now()-before).count();
     }
     catch (const std::exception &e) { Failure(e.what()); }
 }

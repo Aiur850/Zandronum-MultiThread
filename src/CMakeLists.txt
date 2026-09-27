@@ -1646,3 +1646,8 @@ if(NOT PLAYPROFILE_SOURCE_REV)
 endif()
 set_source_files_properties(play_profile.cpp PROPERTIES
     COMPILE_DEFINITIONS "PLAYPROFILE_SOURCE_REV=\"${PLAYPROFILE_SOURCE_REV}\"")
+option(PLAYPROFILE_ACTOR_DETAILS "Include sampled actor phase probes in a diagnostic build" OFF)
+if(PLAYPROFILE_ACTOR_DETAILS)
+    set_property(SOURCE p_mobj.cpp play_profile.cpp APPEND PROPERTY
+        COMPILE_DEFINITIONS PLAYPROFILE_ACTOR_DETAILS)
+endif()

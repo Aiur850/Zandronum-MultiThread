@@ -4,6 +4,7 @@ import argparse
 import collections
 import json
 import math
+import statistics
 from pathlib import Path
 
 
@@ -50,6 +51,7 @@ def main():
         parser.exit(1, f'{error}\n')
     print(f"Session: {header['label']} | {args.capture}")
     print(f"Build: {header.get('build')} | compatibility: {header.get('compatibility')}")
+    print(f"Actor phase probes: {'enabled in this build' if header.get('actor_details') else 'not enabled'}")
     if not checkpoints:
         print('No completed checkpoint. Capture may have ended before its first save.')
         return
@@ -73,7 +75,8 @@ def main():
     for row in sorted((r for r in rows if r['metric'] != 'thinker_class'),
                       key=lambda r: (r['thread'], -r['total_ns'] * r['sample_rate'])):
         count = row['samples']
-        print(f"{row['thread']:6} {row['metric']:<20} {count:10} "
+        name = row['metric'] + (':' + row['label'] if row['label'] else '')
+        print(f"{row['thread']:6} {name:<28} {count:10} "
               f"{row['total_ns'] * row['sample_rate'] / 1e6:14.2f} "
               f"{row['total_ns'] / max(1, count) / 1e6:10.4f} "
               f"{percentile(row['histogram'], .95):10.3f} {row['max_ns']/1e6:10.3f}")
@@ -85,10 +88,24 @@ def main():
     print('\nThinker classes (random 1/128 samples; low sample counts are uncertain):')
     for label, (ns, count) in sorted(classes.items(), key=lambda pair: -pair[1][0])[:max(1, args.top)]:
         print(f'{label:<48} estimated {ns/1e6:12.2f} ms | {count:8} samples')
+    events = {event['id']: event for point in checkpoints for event in point.get('slow_events', [])}
+    if events:
+        print('\nSlow scopes (inclusive; nested events can describe the same stall):')
+        for event in sorted(events.values(), key=lambda e: -e['ns'])[:max(1, args.top)]:
+            print(f"  at {event['elapsed_ns']/1e9:.3f}s: {event['metric']} "
+                  f"{event['label']} {event['ns']/1e6:.3f}ms")
+        print(f"Retained {len(events)} of {last.get('slow_event_count', 0)} slow events across checkpoints.")
     print('\nMain-loop/display/present times may include sleep, vsync, and driver waits.')
     print('Render work on thread 0 is owner participation; other thread IDs are workers.')
     print('These scoped measurements do not include CPU stacks or GPU execution times.')
-    print('Checkpoint write time is excluded from main_loop; previous_write_ms records the prior save cost.')
+    print('Checkpoint serialization/write runs on a worker.' if header.get('async_writer') else
+          'Checkpoint serialization/write runs on the main thread.')
+    print('previous_write_ms records the prior save cost; owner snapshot copying remains outside main_loop.')
+    for field, label in [('snapshot_prepare_ms', 'Owner snapshot preparation'),
+                         ('previous_write_ms', 'Previous serialization/write')]:
+        values = [point[field] for point in checkpoints if point.get(field, 0) > 0]
+        if values:
+            print(f'{label}: median {statistics.median(values):.3f}ms, maximum {max(values):.3f}ms')
     print('A profile identifies candidates; only an A/B benchmark can establish an optimization benefit.')
 
 

@@ -8,7 +8,8 @@ param(
     [Parameter(Mandatory)][string]$ZstdLibrary,
     [Parameter(Mandatory)][string]$DirectXRoot,
     [string]$BuildDirectory = 'build/cpp26',
-    [int]$Jobs = 12
+    [int]$Jobs = 12,
+    [switch]$ActorProfileDetails
 )
 $ErrorActionPreference = 'Stop'
 $sourceRoot = Split-Path $PSScriptRoot
@@ -23,6 +24,7 @@ $build = [IO.Path]::GetFullPath((Join-Path $sourceRoot $BuildDirectory))
 & cmake -S $sourceRoot -B $build -G Ninja `
     "-DCMAKE_C_COMPILER=$clang" "-DCMAKE_CXX_COMPILER=$clang" `
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=26 `
+    "-DPLAYPROFILE_ACTOR_DETAILS=$($ActorProfileDetails.IsPresent)" `
     -DFORCE_INTERNAL_ZLIB=ON -DFORCE_INTERNAL_BZIP2=ON `
     -DFORCE_INTERNAL_JPEG=ON -DFORCE_INTERNAL_GME=ON `
     "-DFMOD_INCLUDE_DIR=$FmodApi/inc" "-DFMOD_LIBRARY=$FmodApi/lib/fmodex64_vc.lib" `

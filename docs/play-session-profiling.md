@@ -32,7 +32,7 @@ build/cpp26/profiles/20260927T120000Z-1234-1-oku-coop.jsonl
 
 UTC timestamp, process ID, sequence number and sanitized label identify each session. Existing captures are never overwritten. If the folder is not writable or the disk fills, capture stops and reports the error; game execution continues.
 
-A cumulative checkpoint is flushed every five seconds, and on observed map/role changes. Normal stop adds a final checkpoint. Forced termination/crashes can lose the latest interval and leave a partial final line; completed checkpoints remain usable. Power loss is not guaranteed recoverable. Keep the whole JSONL file and tell the assistant its filename.
+A cumulative checkpoint is queued every five seconds, and on observed map/role changes. One worker serializes and flushes copied data. At most one checkpoint is outstanding; a busy writer coalesces periodic requests until it catches up. Normal stop drains the writer and adds a final checkpoint before closing the file. Forced termination/crashes can lose the latest interval and leave a partial final line; completed checkpoints remain usable. Power loss is not guaranteed recoverable. Keep the whole JSONL file and tell the assistant its filename.
 
 ## What to capture
 
@@ -60,10 +60,53 @@ The summary shows subsystem costs, per-thread activity, timing distributions, an
 - Thread 0 is the owner/main thread. `render_batch` includes owner work and joining; `render_consume` measures work on each participating thread, and `render_wait` measures owner join waiting. `network_output` includes compression and send on whichever thread executes it.
 - At most 64 threads and 2048 aggregate rows are retained. Labels are truncated to 95 bytes; matching prefixes merge. Dropped samples are reported. Memory stays bounded; disk usage grows with session duration and number of classes.
 - Stop discards scopes still in progress. Session generations prevent an old scope from entering a restarted capture. Profiler locks only protect measurement bookkeeping and never span engine work or disk IO.
-- Every profiler has overhead. Disabled scopes take a small flag check; enabled hot scopes are sampled. Checkpoint copying and file IO happen outside measured main-loop scope and may cause a short hitch; `previous_write_ms` records the preceding checkpoint cost. The final write has no later checkpoint reporting its cost.
+- Every profiler has overhead. Disabled scopes take a flag check; enabled hot scopes are sampled. Snapshot copying remains on the owner, outside `main_loop`; `snapshot_prepare_ms` measures copying/preparing the snapshot, excluding metadata collection and queue submission. JSON serialization and file IO run on a worker; `previous_write_ms` records the preceding worker job's cost. The final write has no later checkpoint reporting its cost.
 - These are instrumented scopes, not CPU stack sampling. If unexplained time dominates, targeted CPU/GPU profiling is the next step. A profile finds candidates; an A/B benchmark is needed to prove a speedup.
 
+## Detailed actor and script measurements
+
+Both executables support the same launch flag and console commands. The normal
+`zandronum.exe` includes coarse/class measurements, ACS diagnostics, slow events
+and asynchronous saving. For extra actor phases, select `zandronum-profile.exe`
+in Doomseeker and use `-playprofile` as usual. Use the normal executable for
+ordinary play; the diagnostic executable adds instrumentation overhead.
+
+Measurements added in this update:
+
+- Sampled `actor_setup` (interpolation, effects and early exits), `actor_carry`
+  (conveyors/slopes), `actor_xy`, `actor_z`, `actor_water` (including poison),
+  and `actor_states` (state actions/respawn checks). Labels distinguish actors
+  hidden for map reset from other actors. Each selected actor uses one 1/128
+  sampling decision for its phases. Early exits naturally omit later phases.
+  These phase rows require the diagnostic executable.
+- Direct `acs` controller timing and `acs_script` dispatch timing, including
+  synchronous calls outside the controller. Labels are script names or numbers,
+  copied before execution. Delayed/suspended script checks are included.
+- End timestamps for `game_tick`, `thinkers`, and `acs_script` scopes lasting
+  at least one 35-Hz tick (about 28.57 ms). A ring retains the latest 128 events
+  per checkpoint. The analyzer deduplicates event IDs across checkpoints and
+  reports coverage; sustained stalls can overwrite events between checkpoints.
+
+Timings are inclusive: ACS, actor actions and game ticks can overlap. A slow
+event establishes timing correlation, not exclusive cause. Class label
+preparation is excluded from its timer; clock/probe costs and sampling error
+remain. Do not add class estimates to phase or coarse totals.
+
+The normal build compiles the original actor body with no phase probes or
+extra dispatch wrapper. Actor ticking remains serialized, in the original
+order. No actor, pickup, RNG, respawn or network protocol rules change.
+
+For source builds, `tools/build-windows-cpp26.ps1 -ActorProfileDetails` (with
+the usual dependency arguments) enables the diagnostic variant. Copy its
+`zandronum.exe` to `zandronum-profile.exe`, then build without that switch to
+restore the normal executable. The CMake equivalent is
+`-DPLAYPROFILE_ACTOR_DETAILS=ON`; the option defaults to OFF. Captures record
+`actor_details` so the analyzer can identify which variant produced them.
+
 ## Validation (2026-09-27)
+
+The numbers in this section describe the original profiler. See
+`profile-guided-optimization.md` for the subsequent changes and measurements.
 
 Windows x64 clang-cl 23.1.2 release build. Software and OpenGL clients captured at 1920x1080 and saved a final record on normal window exit. Server console start/stop/restart was exercised through startup console commands, then packet-benchmark shutdown saved the restarted session. Forced termination retained readable periodic checkpoints. The standalone core passed native clang-cl C++26 and Linux ASan/UBSan checks for concurrent snapshots/recording, restart generations and capacity bounds.
 

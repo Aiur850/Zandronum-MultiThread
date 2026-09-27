@@ -1,3 +1,6 @@
+#ifdef PLAYPROFILE_ACTOR_DETAILS
+#include "play_profile.h"
+#endif
 // Emacs style mode select	 -*- C++ -*- 
 // Emacs style mode select	 -*- C++ -*- 
 //-----------------------------------------------------------------------------
@@ -3955,6 +3958,10 @@ void AActor::SetAngle(angle_t ang, bool interpolate)
 //
 void AActor::Tick ()
 {
+#ifdef PLAYPROFILE_ACTOR_DETAILS
+    PlayProfile::Scope profileActor(PlayProfile::ActorSetup, true);
+    if (profileActor) profileActor.Label((STFlags & STFL_HIDDEN_INSTEAD_OF_DESTROYED) ? "hidden" : "active");
+#endif
 	// [BB] Start to measure how much outbound net traffic this call of AActor::Tick() needs.
 	NETWORK_StartTrafficMeasurement ( );
 
@@ -4188,6 +4195,9 @@ void AActor::Tick ()
 		}
 
 		// [RH] Consider carrying sectors here
+#ifdef PLAYPROFILE_ACTOR_DETAILS
+		profileActor.Next(PlayProfile::ActorCarry);
+#endif
 		fixed_t cummx = 0, cummy = 0;
 		if ((level.Scrolls != NULL || player != NULL) && !(flags & MF_NOCLIP) && !(flags & MF_NOSECTOR))
 		{
@@ -4377,6 +4387,9 @@ void AActor::Tick ()
 			velx = 1;
 		}
 
+#ifdef PLAYPROFILE_ACTOR_DETAILS
+		profileActor.Next(PlayProfile::ActorXY);
+#endif
 		// Handle X and Y velocities
 		BlockingMobj = NULL;
 		fixed_t oldfloorz = 0;
@@ -4388,6 +4401,9 @@ void AActor::Tick ()
 		{ // actor was destroyed
 			return;
 		}
+#ifdef PLAYPROFILE_ACTOR_DETAILS
+		profileActor.Next(PlayProfile::ActorZ);
+#endif
 		if ((velx | vely) == 0) // Actors at rest
 		{
 			if (flags2 & MF2_BLASTED)
@@ -4481,6 +4497,9 @@ void AActor::Tick ()
 				return;		// actor was destroyed
 		}
 
+#ifdef PLAYPROFILE_ACTOR_DETAILS
+		profileActor.Next(PlayProfile::ActorWater);
+#endif
 		UpdateWaterLevel (oldz);
 
 /*
@@ -4503,6 +4522,9 @@ void AActor::Tick ()
 			if (!PoisonDurationReceived) PoisonDamageReceived = 0;
 		}
 	}
+#ifdef PLAYPROFILE_ACTOR_DETAILS
+	profileActor.Next(PlayProfile::ActorStates);
+#endif
 	// [BC] Don't tick states while predicting.
 	if ( CLIENT_PREDICT_IsPredicting( ))
 		return;

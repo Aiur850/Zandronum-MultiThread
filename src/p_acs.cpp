@@ -1,3 +1,4 @@
+#include "play_profile.h"
 /*
 ** p_acs.cpp
 ** General BEHAVIOR management and ACS execution environment
@@ -3601,6 +3602,7 @@ void DACSThinker::Serialize (FArchive &arc)
 
 void DACSThinker::Tick ()
 {
+	PlayProfile::Scope profileACS(PlayProfile::ACS);
 	DLevelScript *script = Scripts;
 
 	while (script)
@@ -9161,6 +9163,13 @@ static bool CharArrayParms(int &capacity, int &offset, int &a, FACSStackMemory& 
 
 int DLevelScript::RunScript ()
 {
+    PlayProfile::Scope profileScript(PlayProfile::ACSScript);
+    if (profileScript)
+    {
+        char identity[48];
+        snprintf(identity, sizeof(identity), "%d", script);
+        profileScript.Label(script < 0 ? FName(ENamedName(-script)).GetChars() : identity);
+    }
 	DACSThinker *controller = DACSThinker::ActiveThinker;
 	ACSLocalVariables locals(localvars, numlocalvars);
 	ACSLocalArrays noarrays;
