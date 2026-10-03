@@ -2429,6 +2429,12 @@ FBehavior::FBehavior (int lumpnum, FileReader * fr, int len)
 	}
 
 	LoadScriptsDirectory ();
+	// Preserve the final script order after directory sorting and name remapping.
+	for (i = 0; i < NumScripts; ++i)
+	{
+		if (Scripts[i].Type == SCRIPT_Event)
+			EventScripts.Push(i);
+	}
 
 	if (Format == ACS_Old)
 	{
@@ -3386,10 +3392,12 @@ void FBehavior::StartTypedScripts (WORD type, AActor *activator, bool always, in
 {
 	const ScriptPtr *ptr;
 	int i;
+	const bool eventScripts = type == SCRIPT_Event;
+	const int count = eventScripts ? EventScripts.Size() : NumScripts;
 
-	for (i = 0; i < NumScripts; ++i)
+	for (i = 0; i < count; ++i)
 	{
-		ptr = &Scripts[i];
+		ptr = &Scripts[eventScripts ? EventScripts[i] : i];
 		if (ptr->Type == type)
 		{
 			// [BB] This is not a client side script, so skip it if onlyClientSideScripts is true.
