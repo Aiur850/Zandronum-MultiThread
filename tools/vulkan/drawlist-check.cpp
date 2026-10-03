@@ -1,0 +1,63 @@
+#include "vk_drawlist.h"
+#include <array>
+#include <cstdio>
+#include <cstring>
+#include <stdexcept>
+
+static void Require(bool value, const char *message)
+{
+    if (!value) throw std::runtime_error(message);
+}
+
+int main()
+{
+    try
+    {
+        zanvk::DrawList list;
+        zanvk::DrawKey a{}, b{};
+        a.textures[0] = 1; b.textures[0] = 2;
+        std::array<zanvk::Vertex, 4> quad{};
+        for (unsigned i = 0; i < 10000; ++i)
+        {
+            std::array<uint32_t, 4> params{i, i + 1, i + 2, i + 3};
+            list.Append(a, zanvk::Primitive::Quads, quad, std::as_bytes(std::span(params)));
+        }
+        Require(list.Batches().size() == 1, "Adjacent matching quads did not merge");
+        Require(list.Vertices().size() == 40000 && list.Indices().size() == 60000, "Unexpected quad counts");
+        for (unsigned i = 0; i < 10000; ++i)
+        {
+            uint32_t decoded = 0;
+            std::memcpy(&decoded, list.Parameters().data() + list.Vertices()[i * 4].parameters, sizeof(decoded));
+            Require(decoded == i, "Per-actor parameter identity was lost during batching");
+            const std::array<uint32_t, 6> expected{i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3};
+            Require(std::memcmp(list.Indices().data() + i * 6, expected.data(), sizeof(expected)) == 0, "Quad order changed");
+        }
+        list.Append(b, zanvk::Primitive::Quads, quad, {});
+        list.Append(a, zanvk::Primitive::Quads, quad, {});
+        Require(list.Batches().size() == 3, "Nonadjacent textures were reordered into one batch");
+        list.Append(a, zanvk::Primitive::Lines, quad, {});
+        Require(list.Batches().size() == 4, "Topology change did not split batch");
+        auto c = a; c.scissor[0] = 1;
+        list.Append(c, zanvk::Primitive::Lines, quad, {});
+        Require(list.Batches().size() == 5, "Scissor change did not split batch");
+        list.Clear();
+        Require(list.Batches().empty() && list.Vertices().empty() && list.Parameters().empty() && list.Indices().empty(), "Flush did not reset all storage");
+        list.Append(a, zanvk::Primitive::TriangleStrip, quad, {});
+        std::array<uint32_t, 6> strip{0, 1, 2, 2, 1, 3};
+        Require(std::memcmp(list.Indices().data(), strip.data(), sizeof(strip)) == 0, "Triangle-strip winding changed");
+        list.Clear();
+        list.Append(a, zanvk::Primitive::QuadStrip, quad, {});
+        std::array<uint32_t, 6> quadStrip{0, 1, 3, 0, 3, 2};
+        Require(std::memcmp(list.Indices().data(), quadStrip.data(), sizeof(quadStrip)) == 0, "Quad-strip winding changed");
+        list.Clear();
+        list.Append(a, zanvk::Primitive::Triangles, std::span(quad).first(2), {});
+        Require(list.Batches().empty(), "Incomplete primitive emitted a draw");
+        bool invalid = false;
+        try { list.Append(a, static_cast<zanvk::Primitive>(100), quad, {}); }
+        catch (const std::invalid_argument &) { invalid = true; }
+        Require(invalid, "Unsupported primitive was silently ignored");
+        std::puts("PASS: ordered 10000-sprite batching, parameter identity, state boundaries, strips and incomplete primitives");
+        return 0;
+    }
+    catch (const std::exception &error) { std::fprintf(stderr, "%s\n", error.what()); return 1; }
+}

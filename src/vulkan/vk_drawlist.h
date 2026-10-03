@@ -1,0 +1,61 @@
+#pragma once
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+namespace zanvk
+{
+enum class Primitive { Points, Lines, LineStrip, Triangles, TriangleStrip, TriangleFan, Quads, QuadStrip };
+enum class Topology { Points, Lines, Triangles };
+
+struct Vertex
+{
+    std::array<float, 4> position{0, 0, 0, 1};
+    std::array<float, 2> uv{};
+    std::array<float, 4> color{1, 1, 1, 1};
+    std::array<float, 4> fog{};
+    std::array<float, 2> glow{};
+    float light = 0;
+    uint32_t parameters = 0; // Byte offset in immutable, device-addressable frame data.
+};
+
+struct DrawKey
+{
+    uint64_t pipeline = 0;
+    std::array<uint64_t, 2> textures{};
+    std::array<uint64_t, 2> samplers{};
+    std::array<float, 6> viewport{};
+    std::array<int32_t, 4> scissor{};
+    uint32_t stencilReference = 0;
+    bool operator==(const DrawKey &) const = default;
+};
+
+struct Batch
+{
+    DrawKey key;
+    Topology topology;
+    uint32_t firstIndex, indexCount;
+};
+
+// Captures only immutable draw data. State changes remain ordered; only adjacent
+// draws with identical GPU bindings can merge. Flush before target changes,
+// texture updates, clears, queries or any operation that observes prior draws.
+class DrawList
+{
+public:
+    void Append(const DrawKey &key, Primitive primitive, std::span<const Vertex> input,
+                std::span<const std::byte> parameters);
+    void Clear();
+    const std::vector<Vertex> &Vertices() const { return vertices; }
+    const std::vector<uint32_t> &Indices() const { return indices; }
+    const std::vector<std::byte> &Parameters() const { return parameters; }
+    const std::vector<Batch> &Batches() const { return batches; }
+private:
+    std::vector<Vertex> vertices;
+    std::vector<uint32_t> indices;
+    std::vector<std::byte> parameters;
+    std::vector<Batch> batches;
+};
+}
