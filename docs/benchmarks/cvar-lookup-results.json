@@ -1,0 +1,197 @@
+{
+  "runs": [
+    {
+      "pair": 0,
+      "mode": "baseline",
+      "mean_ms": 24.416,
+      "p95_ms": 49.247,
+      "max_ms": 1943.455
+    },
+    {
+      "pair": 0,
+      "mode": "candidate",
+      "mean_ms": 22.462,
+      "p95_ms": 49.726,
+      "max_ms": 574.319
+    },
+    {
+      "pair": 1,
+      "mode": "candidate",
+      "mean_ms": 22.366,
+      "p95_ms": 49.147,
+      "max_ms": 560.432
+    },
+    {
+      "pair": 1,
+      "mode": "baseline",
+      "mean_ms": 24.318,
+      "p95_ms": 49.332,
+      "max_ms": 1860.72
+    },
+    {
+      "pair": 2,
+      "mode": "baseline",
+      "mean_ms": 24.225,
+      "p95_ms": 49.092,
+      "max_ms": 1858.612
+    },
+    {
+      "pair": 2,
+      "mode": "candidate",
+      "mean_ms": 22.366,
+      "p95_ms": 49.234,
+      "max_ms": 571.361
+    }
+  ],
+  "median": {
+    "baseline": {
+      "mean_ms": 24.318,
+      "p95_ms": 49.247,
+      "max_ms": 1860.72
+    },
+    "candidate": {
+      "mean_ms": 22.366,
+      "p95_ms": 49.234,
+      "max_ms": 571.361
+    }
+  },
+  "state_rng_sequences_equal": true,
+  "ticks_per_run": 700,
+  "living_activated": 23216,
+  "script_profile_pair": {
+    "baseline": [
+      {
+        "script": "CharacterForceRandomCheckForClientConnect",
+        "samples": 31230,
+        "total_ms": 354.3756,
+        "mean_us": 11.347281460134486
+      },
+      {
+        "script": "CharacterNuzlockeForClientConnect",
+        "samples": 31230,
+        "total_ms": 385.6654,
+        "mean_us": 12.349196285622797
+      },
+      {
+        "script": "CharacterSharedLivesCheckForClientConnect",
+        "samples": 31230,
+        "total_ms": 357.9321,
+        "mean_us": 11.461162343900096
+      },
+      {
+        "script": "ForceInitialEnemyCountClientConnect",
+        "samples": 31230,
+        "total_ms": 356.6104,
+        "mean_us": 11.418840858149215
+      }
+    ],
+    "candidate": [
+      {
+        "script": "CharacterForceRandomCheckForClientConnect",
+        "samples": 31230,
+        "total_ms": 17.8761,
+        "mean_us": 0.5724015369836696
+      },
+      {
+        "script": "CharacterNuzlockeForClientConnect",
+        "samples": 31230,
+        "total_ms": 17.6972,
+        "mean_us": 0.5666730707652898
+      },
+      {
+        "script": "CharacterSharedLivesCheckForClientConnect",
+        "samples": 31230,
+        "total_ms": 17.6275,
+        "mean_us": 0.5644412423951329
+      },
+      {
+        "script": "ForceInitialEnemyCountClientConnect",
+        "samples": 31230,
+        "total_ms": 18.9653,
+        "mean_us": 0.6072782580851744
+      }
+    ]
+  },
+  "baseline_commit": "a3fb210c21f9e5f07945e649d512994fe6fca881",
+  "baseline_exe_sha256": "b811930fb3fda9ffba164d10c5d28042c3186dbc3eacf2c55d824364ade1eece",
+  "candidate_source_sha256": "ab2b25522ab4e9ab842ab92672228dae1a3c9c6ce1b6e07c74688bd21066aab3",
+  "microbenchmark": [
+    {
+      "run": 0,
+      "cached": false,
+      "lookups": 100000,
+      "ms": 360.2686,
+      "checksum": 0
+    },
+    {
+      "run": 0,
+      "cached": true,
+      "lookups": 100000,
+      "ms": 3.5873,
+      "checksum": 0
+    },
+    {
+      "run": 1,
+      "cached": false,
+      "lookups": 100000,
+      "ms": 360.1834,
+      "checksum": 0
+    },
+    {
+      "run": 1,
+      "cached": true,
+      "lookups": 100000,
+      "ms": 3.56,
+      "checksum": 0
+    },
+    {
+      "run": 2,
+      "cached": false,
+      "lookups": 100000,
+      "ms": 359.9307,
+      "checksum": 0
+    },
+    {
+      "run": 2,
+      "cached": true,
+      "lookups": 100000,
+      "ms": 3.7247,
+      "checksum": 0
+    }
+  ],
+  "network": {
+    "packets": 1000,
+    "byte_identical_in_order": true,
+    "reconfigure": true,
+    "orderly_shutdown": true,
+    "sha256": "49d2b88d56ffaf2387952783cd1500844ce64ad388e0cbda5f053a652ffa0a7c",
+    "serial": "[09:30:13] MTNETBENCH packets=1000 wall_ms=29.105 encode_send_ms=13.310 launch_owner_ms=27.939 threaded=0",
+    "threaded": "[09:30:14] MTNETBENCH packets=1000 wall_ms=20.892 encode_send_ms=10.896 launch_owner_ms=12.814 threaded=1"
+  },
+  "january_client": [
+    {
+      "threaded": false,
+      "activation": "[09:29:23] MTBENCH start tics=175 living=23241 activated=23241 missing=0"
+    },
+    {
+      "threaded": true,
+      "activation": "[09:29:36] MTBENCH start tics=175 living=23241 activated=23241 missing=0"
+    }
+  ],
+  "validation": {
+    "native_clang_cpp26_differential": true,
+    "asan_ubsan": true,
+    "concurrent_readers": 4,
+    "static_lifetime": true,
+    "profile_normal_shutdown_server_software_opengl": true,
+    "script_profile_invocation_counts_match": true,
+    "runtime_console_mutation_harness": "Not established: startup execution reordered/deferred the harness commands. Production lifecycle bodies tested in native and sanitizer harnesses."
+  },
+  "limits": [
+    "700 tick deterministic workload; not a replay of the user session",
+    "Dominant gain is the startup/event burst; p95 unchanged",
+    "Monster-state hash covers selected fields, not all engine/mod state",
+    "Scoped script timings include nested calls and instrumentation overhead",
+    "Read concurrency supported only while the registry is stable; existing serialized registry mutation requirement remains"
+  ]
+}

@@ -89,6 +89,16 @@ bool FBaseCVar::m_UseCallback = false;
 
 FBaseCVar *CVars = NULL;
 
+// Registration and destruction, like the registry itself, require serialized access.
+// Per-thread entries allow simultaneous lookups without introducing shared writes.
+static uint64_t CVarLookupRevision = 0;
+struct FCVarLookupCache
+{
+	uint64_t Revision;
+	FBaseCVar *Entries[256];
+};
+static thread_local FCVarLookupCache CVarLookupCache = {};
+
 int cvar_defflags;
 
 // [AK] Prevents CVars changed by ConsoleCommand from being written into the user's config file.
@@ -124,6 +134,7 @@ FBaseCVar::FBaseCVar (const char *var_name, DWORD flags, void (*callback)(FBaseC
 	{
 		C_AddTabCommand (var_name);
 		Name = copystring (var_name);
+		++CVarLookupRevision;
 		m_Next = CVars;
 		CVars = this;
 	}
@@ -153,6 +164,7 @@ FBaseCVar::~FBaseCVar ()
 {
 	if (Name)
 	{
+		++CVarLookupRevision;
 		FBaseCVar *var, *prev;
 
 		var = FindCVar (Name, &prev);
@@ -1621,6 +1633,28 @@ FBaseCVar *FindCVar (const char *var_name, FBaseCVar **prev)
 	if (var_name == NULL)
 		return NULL;
 
+	FBaseCVar **cacheEntry = NULL;
+	if (prev == NULL)
+	{
+		if (CVarLookupCache.Revision != CVarLookupRevision)
+		{
+			for (auto &entry : CVarLookupCache.Entries)
+				entry = NULL;
+			CVarLookupCache.Revision = CVarLookupRevision;
+		}
+		unsigned hash = 2166136261u;
+		for (const unsigned char *p = reinterpret_cast<const unsigned char *>(var_name); *p; ++p)
+		{
+			unsigned ch = *p;
+			if (ch >= 'A' && ch <= 'Z') ch += 'a' - 'A';
+			hash = (hash ^ ch) * 16777619u;
+		}
+		cacheEntry = &CVarLookupCache.Entries[(hash ^ (hash >> 16)) & 255];
+		// Retain the original comparator, including its non-ASCII behavior.
+		if (*cacheEntry && stricmp((*cacheEntry)->GetName(), var_name) == 0)
+			return *cacheEntry;
+	}
+
 	if (prev == NULL)
 		prev = &dummy;
 
@@ -1633,6 +1667,7 @@ FBaseCVar *FindCVar (const char *var_name, FBaseCVar **prev)
 		*prev = var;
 		var = var->m_Next;
 	}
+	if (cacheEntry) *cacheEntry = var;
 	return var;
 }
 
