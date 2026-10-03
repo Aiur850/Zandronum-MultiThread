@@ -2034,35 +2034,40 @@ void S_EvictAllChannels()
 //
 // S_RestoreEvictedChannel
 //
-// Recursive helper for S_RestoreEvictedChannels().
+// Restores channels oldest-first without growing the native call stack.
 //
 //==========================================================================
 
 void S_RestoreEvictedChannel(FSoundChan *chan)
 {
-	if (chan == NULL)
+	// Keep the same snapshot and reverse order as the recursive traversal.
+	// Restarting a sound can evict channels or return them to the free pool.
+	TArray<FSoundChan *> pending;
+	for (FSoundChan *current = chan; current != NULL; current = current->NextChan)
+		pending.Push(current);
+
+	for (unsigned int i = pending.Size(); i > 0; --i)
 	{
-		return;
-	}
-	S_RestoreEvictedChannel(chan->NextChan);
-	if (chan->ChanFlags & CHAN_EVICTED)
-	{
-		S_RestartSound(chan);
-		if (!(chan->ChanFlags & CHAN_LOOP))
+		chan = pending[i - 1];
+		if (chan->ChanFlags & CHAN_EVICTED)
 		{
-			if (chan->ChanFlags & CHAN_EVICTED)
-			{ // Still evicted and not looping? Forget about it.
-				S_ReturnChannel(chan);
-			}
-			else if (!(chan->ChanFlags & CHAN_JUSTSTARTED))
-			{ // Should this sound become evicted again, it's okay to forget about it.
-				chan->ChanFlags |= CHAN_FORGETTABLE;
+			S_RestartSound(chan);
+			if (!(chan->ChanFlags & CHAN_LOOP))
+			{
+				if (chan->ChanFlags & CHAN_EVICTED)
+				{ // Still evicted and not looping? Forget about it.
+					S_ReturnChannel(chan);
+				}
+				else if (!(chan->ChanFlags & CHAN_JUSTSTARTED))
+				{ // Should this sound become evicted again, it's okay to forget about it.
+					chan->ChanFlags |= CHAN_FORGETTABLE;
+				}
 			}
 		}
-	}
-	else if (chan->SysChannel == NULL && (chan->ChanFlags & (CHAN_FORGETTABLE | CHAN_LOOP)) == CHAN_FORGETTABLE)
-	{
-		S_ReturnChannel(chan);
+		else if (chan->SysChannel == NULL && (chan->ChanFlags & (CHAN_FORGETTABLE | CHAN_LOOP)) == CHAN_FORGETTABLE)
+		{
+			S_ReturnChannel(chan);
+		}
 	}
 }
 
