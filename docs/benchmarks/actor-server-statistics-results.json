@@ -1,0 +1,115 @@
+{
+  "actor_experiment_retained": false,
+  "actor_runs": [
+    {
+      "pair": 0,
+      "mode": "baseline",
+      "mean_ms": 22.859,
+      "p95_ms": 50.326,
+      "max_ms": 532.312
+    },
+    {
+      "pair": 0,
+      "mode": "candidate",
+      "mean_ms": 22.92,
+      "p95_ms": 50.345,
+      "max_ms": 535.07
+    },
+    {
+      "pair": 1,
+      "mode": "candidate",
+      "mean_ms": 22.81,
+      "p95_ms": 49.982,
+      "max_ms": 531.868
+    },
+    {
+      "pair": 1,
+      "mode": "baseline",
+      "mean_ms": 22.925,
+      "p95_ms": 50.639,
+      "max_ms": 531.608
+    },
+    {
+      "pair": 2,
+      "mode": "baseline",
+      "mean_ms": 22.91,
+      "p95_ms": 50.256,
+      "max_ms": 543.615
+    },
+    {
+      "pair": 2,
+      "mode": "candidate",
+      "mean_ms": 22.866,
+      "p95_ms": 50.224,
+      "max_ms": 550.253
+    }
+  ],
+  "packet_runs": [
+    {
+      "pair": 0,
+      "mode": "baseline",
+      "packets": 1000,
+      "byte_identical_in_order": true,
+      "reconfigure": true,
+      "orderly_shutdown": true,
+      "sha256": "49d2b88d56ffaf2387952783cd1500844ce64ad388e0cbda5f053a652ffa0a7c",
+      "serial": "[10:41:01] MTNETBENCH packets=1000 wall_ms=30.199 encode_send_ms=12.804 launch_owner_ms=28.893 threaded=0",
+      "threaded": "[10:41:02] MTNETBENCH packets=1000 wall_ms=19.617 encode_send_ms=11.089 launch_owner_ms=11.875 threaded=1"
+    },
+    {
+      "pair": 0,
+      "mode": "candidate",
+      "packets": 1000,
+      "byte_identical_in_order": true,
+      "reconfigure": true,
+      "orderly_shutdown": true,
+      "sha256": "49d2b88d56ffaf2387952783cd1500844ce64ad388e0cbda5f053a652ffa0a7c",
+      "serial": "[10:41:03] MTNETBENCH packets=1000 wall_ms=11.514 encode_send_ms=9.911 launch_owner_ms=10.452 threaded=0",
+      "threaded": "[10:41:04] MTNETBENCH packets=1000 wall_ms=12.416 encode_send_ms=10.154 launch_owner_ms=5.392 threaded=1"
+    },
+    {
+      "pair": 1,
+      "mode": "candidate",
+      "packets": 1000,
+      "byte_identical_in_order": true,
+      "reconfigure": true,
+      "orderly_shutdown": true,
+      "sha256": "49d2b88d56ffaf2387952783cd1500844ce64ad388e0cbda5f053a652ffa0a7c",
+      "serial": "[10:41:04] MTNETBENCH packets=1000 wall_ms=11.823 encode_send_ms=9.950 launch_owner_ms=10.516 threaded=0",
+      "threaded": "[10:41:05] MTNETBENCH packets=1000 wall_ms=13.454 encode_send_ms=10.950 launch_owner_ms=5.827 threaded=1"
+    },
+    {
+      "pair": 1,
+      "mode": "baseline",
+      "packets": 1000,
+      "byte_identical_in_order": true,
+      "reconfigure": true,
+      "orderly_shutdown": true,
+      "sha256": "49d2b88d56ffaf2387952783cd1500844ce64ad388e0cbda5f053a652ffa0a7c",
+      "serial": "[10:41:06] MTNETBENCH packets=1000 wall_ms=29.317 encode_send_ms=13.400 launch_owner_ms=28.133 threaded=0",
+      "threaded": "[10:41:07] MTNETBENCH packets=1000 wall_ms=20.044 encode_send_ms=10.839 launch_owner_ms=12.335 threaded=1"
+    },
+    {
+      "pair": 2,
+      "mode": "baseline",
+      "packets": 1000,
+      "byte_identical_in_order": true,
+      "reconfigure": true,
+      "orderly_shutdown": true,
+      "sha256": "49d2b88d56ffaf2387952783cd1500844ce64ad388e0cbda5f053a652ffa0a7c",
+      "serial": "[10:41:07] MTNETBENCH packets=1000 wall_ms=29.373 encode_send_ms=12.158 launch_owner_ms=28.098 threaded=0",
+      "threaded": "[10:41:08] MTNETBENCH packets=1000 wall_ms=20.252 encode_send_ms=11.165 launch_owner_ms=11.685 threaded=1"
+    },
+    {
+      "pair": 2,
+      "mode": "candidate",
+      "packets": 1000,
+      "byte_identical_in_order": true,
+      "reconfigure": true,
+      "orderly_shutdown": true,
+      "sha256": "49d2b88d56ffaf2387952783cd1500844ce64ad388e0cbda5f053a652ffa0a7c",
+      "serial": "[10:41:09] MTNETBENCH packets=1000 wall_ms=11.888 encode_send_ms=10.109 launch_owner_ms=10.679 threaded=0",
+      "threaded": "[10:41:10] MTNETBENCH packets=1000 wall_ms=12.217 encode_send_ms=9.892 launch_owner_ms=5.452 threaded=1"
+    }
+  ]
+}

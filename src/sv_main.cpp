@@ -4855,8 +4855,7 @@ void SERVER_STATISTIC_AddToOutboundDataTransfer( ULONG ulNumBytes )
 {
 	g_qwTotalOutboundDataTransferred += ulNumBytes;
 	g_lCurrentOutboundDataTransfer += ulNumBytes;
-
-	SERVERCONSOLE_UpdateStatistics( );
+	// The periodic SERVER_Tick refresh presents these counters once per second.
 }
 
 //*****************************************************************************
@@ -4886,8 +4885,7 @@ void SERVER_STATISTIC_AddToInboundDataTransfer( ULONG ulNumBytes )
 {
 	g_qwTotalInboundDataTransferred += ulNumBytes;
 	g_lCurrentInboundDataTransfer += ulNumBytes;
-
-	SERVERCONSOLE_UpdateStatistics( );
+	// Keep packet accounting independent of synchronous Windows control updates.
 }
 
 //*****************************************************************************
