@@ -2111,7 +2111,10 @@ void SERVERCOMMANDS_SetThingFrame( AActor *pActor, FState *pState, ULONG ulPlaye
 		}
 	}
 
-	const PClass *stateOwner = FState::StaticFindStateOwner( pState );
+	// Most transmitted states belong to this actor or one of its ancestors.
+	const PClass *stateOwner = FState::StaticFindStateOwner( pState, pActor->GetClass()->ActorInfo );
+	if ( stateOwner == NULL )
+		stateOwner = FState::StaticFindStateOwner( pState );
 
 	if ( stateOwner && stateOwner->ActorInfo && stateOwner->ActorInfo->OwnsState( pState ))
 	{

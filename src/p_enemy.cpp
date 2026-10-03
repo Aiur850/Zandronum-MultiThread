@@ -1714,7 +1714,7 @@ bool P_LookForPlayers (AActor *actor, INTBOOL allaround, FLookExParams *params)
 	// [BC] Could new variables.
 	ULONG		ulIdx;
 	bool		abSearched[MAXPLAYERS];
-	bool		bAllDone;
+	unsigned int playersRemaining;
 
 	// [BC] This is handled server-side.
 	if ( NETWORK_InClientMode() )
@@ -1793,14 +1793,14 @@ bool P_LookForPlayers (AActor *actor, INTBOOL allaround, FLookExParams *params)
 		return P_LookForMonsters (actor);
 	}
 
-	bAllDone = false;
+	playersRemaining = MAXPLAYERS;
 	for ( ulIdx = 0; ulIdx < MAXPLAYERS; ulIdx++ )
 		abSearched[ulIdx] = false;
 
 	// Begin searching for players.
 	while ( 1 )
 	{
-		if ( bAllDone )
+		if ( playersRemaining == 0 )
 		{
 			pnum = MAXPLAYERS;
 			break;
@@ -1814,15 +1814,8 @@ bool P_LookForPlayers (AActor *actor, INTBOOL allaround, FLookExParams *params)
 			continue;
 
 		abSearched[pnum] = true;
-		bAllDone = true;
-		for ( ulIdx = 0; ulIdx < MAXPLAYERS; ulIdx++ )
-		{
-			if ( abSearched[ulIdx] == false )
-			{
-				bAllDone = false;
-				break;
-			}
-		}
+		// Count first visits without rescanning the array; preserve every RNG draw.
+		--playersRemaining;
 
 		if (!playeringame[pnum])
 			continue;
