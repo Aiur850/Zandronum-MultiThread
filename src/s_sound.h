@@ -178,6 +178,11 @@ struct FSoundChan : public FISoundChannel
 {
 	FSoundChan	*NextChan;	// Next channel in this list.
 	FSoundChan **PrevChan;	// Previous channel in this list.
+	// Transient ordered lookup links; not part of the savegame or wire format.
+	FSoundChan *ActorNext, **ActorPrev;
+	FSoundChan *SoundNext, **SoundPrev;
+	FSoundChan *OriginalNext, **OriginalPrev;
+	QWORD ChannelOrder;
 	FSoundID	SoundID;	// Sound ID of playing sound.
 	FSoundID	OrgID;		// Sound ID of sound used to start this channel.
 	float		Volume;

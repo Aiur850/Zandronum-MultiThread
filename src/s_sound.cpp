@@ -56,6 +56,10 @@
 #include "deathmatch.h"
 #include "network.h"
 #include "sv_commands.h"
+#include "sound/s_channelindex.h"
+#ifdef SOUND_INDEX_VALIDATE
+#include <thread>
+#endif
 
 // MACROS ------------------------------------------------------------------
 
@@ -607,6 +611,93 @@ void S_UnloadSound (sfxinfo_t *sfx)
 	}
 }
 
+// Actor/original-ID indices include evicted channels and null actor keys.
+// The resolved-ID index contains only non-evicted channels, which alone count
+// toward nearby-sound limits. Every list retains the global channel order.
+static TOrderedSoundChannels<const AActor *, FSoundChan, &FSoundChan::ActorNext, &FSoundChan::ActorPrev> ActorChannels;
+static TOrderedSoundChannels<int, FSoundChan, &FSoundChan::SoundNext, &FSoundChan::SoundPrev> SoundChannels;
+static TOrderedSoundChannels<int, FSoundChan, &FSoundChan::OriginalNext, &FSoundChan::OriginalPrev> OriginalChannels;
+static QWORD NextChannelOrder;
+
+#ifdef SOUND_INDEX_VALIDATE
+static unsigned long long SoundIndexQueries, SoundIndexChecks, SoundIndexCallbacks;
+static void S_CheckSoundThread()
+{
+    static const auto owner = std::this_thread::get_id();
+    if (owner != std::this_thread::get_id()) I_FatalError("Sound index accessed from another thread");
+}
+static bool S_ShouldCheckSoundIndex()
+{
+    S_CheckSoundThread();
+    ++SoundIndexQueries;
+    return SoundIndexQueries <= 20000 || (SoundIndexQueries & 4095) == 0;
+}
+struct FSoundIndexReport
+{
+    ~FSoundIndexReport() { printf("SOUNDINDEX queries=%llu checks=%llu callbacks=%llu\n", SoundIndexQueries, SoundIndexChecks, SoundIndexCallbacks); }
+};
+static FSoundIndexReport SoundIndexReport;
+#else
+static inline void S_CheckSoundThread() {}
+#endif
+
+static FSoundChan *S_ActorChannels(const AActor *actor)
+{
+    FSoundChan *first = ActorChannels.First(actor);
+#ifdef SOUND_INDEX_VALIDATE
+    if (S_ShouldCheckSoundIndex())
+    {
+        FSoundChan *indexed = first;
+        for (FSoundChan *c = Channels; c != NULL; c = c->NextChan)
+            if (c->SourceType == SOURCE_Actor && c->Actor == actor)
+            {
+                if (c != indexed) I_FatalError("Actor sound index order mismatch");
+                indexed = indexed->ActorNext;
+            }
+        if (indexed != NULL) I_FatalError("Actor sound index stale entry");
+        ++SoundIndexChecks;
+    }
+#endif
+    return first;
+}
+
+static FSoundChan *S_SoundChannels(int sound, bool original = false)
+{
+    FSoundChan *first = original ? OriginalChannels.First(sound) : SoundChannels.First(sound);
+#ifdef SOUND_INDEX_VALIDATE
+    if (S_ShouldCheckSoundIndex())
+    {
+        FSoundChan *indexed = first;
+        for (FSoundChan *c = Channels; c != NULL; c = c->NextChan)
+            if (original ? c->OrgID == sound :
+                (c->SoundID == sound && !(c->ChanFlags & CHAN_EVICTED)))
+            {
+                if (c != indexed) I_FatalError("Sound ID index order mismatch");
+                indexed = original ? indexed->OriginalNext : indexed->SoundNext;
+            }
+        if (indexed != NULL) I_FatalError("Sound ID index stale entry");
+        ++SoundIndexChecks;
+    }
+#endif
+    return first;
+}
+
+static void S_IndexChannel(FSoundChan *chan)
+{
+    S_CheckSoundThread();
+    if (chan->SourceType == SOURCE_Actor) ActorChannels.Add(chan->Actor, chan);
+    if (!(chan->ChanFlags & CHAN_EVICTED)) SoundChannels.Add(chan->SoundID, chan);
+    OriginalChannels.Add(chan->OrgID, chan);
+}
+
+static void S_UnindexChannel(FSoundChan *chan)
+{
+    S_CheckSoundThread();
+    if (chan->SourceType == SOURCE_Actor) ActorChannels.Remove(chan->Actor, chan);
+    SoundChannels.Remove(chan->SoundID, chan);
+    OriginalChannels.Remove(chan->OrgID, chan);
+}
+
 //==========================================================================
 //
 // S_GetChannel
@@ -631,6 +722,8 @@ FISoundChannel *S_GetChannel(void *syschan)
 	}
 	S_LinkChannel(chan, &Channels);
 	chan->SysChannel = syschan;
+	chan->ChannelOrder = ++NextChannelOrder;
+	S_IndexChannel(chan);
 	return chan;
 }
 
@@ -644,6 +737,7 @@ FISoundChannel *S_GetChannel(void *syschan)
 
 void S_ReturnChannel(FSoundChan *chan)
 {
+	S_UnindexChannel(chan);
 	S_UnlinkChannel(chan);
 	memset(chan, 0, sizeof(*chan));
 	S_LinkChannel(chan, &FreeChannels);
@@ -1092,7 +1186,8 @@ static FSoundChan *S_StartSound(AActor *actor, const sector_t *sec, const FPolyO
 	// If this actor is already playing something on the selected channel, stop it.
 	if (type != SOURCE_None && ((actor == NULL && channel != CHAN_AUTO) || (actor != NULL && S_IsChannelUsed(actor, channel, &seen))))
 	{
-		for (chan = Channels; chan != NULL; chan = chan->NextChan)
+		for (chan = type == SOURCE_Actor ? S_ActorChannels(actor) : Channels; chan != NULL;
+			chan = type == SOURCE_Actor ? chan->ActorNext : chan->NextChan)
 		{
 			if (chan->SourceType == type && chan->EntChannel == channel)
 			{
@@ -1171,6 +1266,7 @@ static FSoundChan *S_StartSound(AActor *actor, const sector_t *sec, const FPolyO
 	}
 	if (chan != NULL)
 	{
+		S_UnindexChannel(chan);
 		chan->SoundID = sound_id;
 		chan->OrgID = FSoundID(org_id);
 		chan->EntChannel = channel;
@@ -1190,6 +1286,7 @@ static FSoundChan *S_StartSound(AActor *actor, const sector_t *sec, const FPolyO
 		case SOURCE_Unattached:	chan->Point[0] = pt->X; chan->Point[1] = pt->Y; chan->Point[2] = pt->Z;	break;
 		default:										break;
 		}
+		S_IndexChannel(chan);
 	}
 	return chan;
 }
@@ -1246,17 +1343,20 @@ void S_RestartSound(FSoundChan *chan)
 		S_SetListener(listener, players[consoleplayer].camera);
 
 		chan->ChanFlags &= ~(CHAN_EVICTED|CHAN_ABSTIME);
+		SoundChannels.Add(chan->SoundID, chan);
 		ochan = (FSoundChan*)GSnd->StartSound3D(sfx->data, &listener, chan->Volume, &chan->Rolloff, chan->DistanceScale, chan->Pitch,
 			chan->Priority, pos, vel, chan->EntChannel, startflags, chan);
 	}
 	else
 	{
 		chan->ChanFlags &= ~(CHAN_EVICTED|CHAN_ABSTIME);
+		SoundChannels.Add(chan->SoundID, chan);
 		ochan = (FSoundChan*)GSnd->StartSound(sfx->data, chan->Volume, chan->Pitch, startflags, chan);
 	}
 	assert(ochan == NULL || ochan == chan);
 	if (ochan == NULL)
 	{
+		SoundChannels.Remove(chan->SoundID, chan);
 		chan->ChanFlags = oldflags;
 	}
 }
@@ -1465,14 +1565,7 @@ sfxinfo_t *S_LoadSound(sfxinfo_t *sfx)
 
 bool S_CheckSingular(int sound_id)
 {
-	for (FSoundChan *chan = Channels; chan != NULL; chan = chan->NextChan)
-	{
-		if (chan->OrgID == sound_id)
-		{
-			return true;
-		}
-	}
-	return false;
+    return S_SoundChannels(sound_id, true) != NULL;
 }
 
 //==========================================================================
@@ -1498,7 +1591,7 @@ bool S_CheckSoundLimit(sfxinfo_t *sfx, const FVector3 &pos, int near_limit, floa
 	FSoundChan *chan;
 	int count;
 	
-	for (chan = Channels, count = 0; chan != NULL && count < near_limit; chan = chan->NextChan)
+	for (chan = S_SoundChannels(int(sfx - &S_sfx[0])), count = 0; chan != NULL && count < near_limit; chan = chan->SoundNext)
 	{
 		if (!(chan->ChanFlags & CHAN_EVICTED) && &S_sfx[chan->SoundID] == sfx)
 		{
@@ -1581,10 +1674,10 @@ void S_StopSound (int channel)
 
 void S_StopSound (AActor *actor, int channel)
 {
-	FSoundChan *chan = Channels;
+	FSoundChan *chan = S_ActorChannels(actor);
 	while (chan != NULL)
 	{
-		FSoundChan *next = chan->NextChan;
+		FSoundChan *next = chan->ActorNext;
 		if (chan->SourceType == SOURCE_Actor &&
 			chan->Actor == actor &&
 			(chan->EntChannel == channel || (i_compatflags & COMPATF_MAGICSILENCE)))
@@ -1728,18 +1821,21 @@ void S_RelinkSound (AActor *from, AActor *to)
 	if (from == NULL)
 		return;
 
-	FSoundChan *chan = Channels;
+	FSoundChan *chan = S_ActorChannels(from);
 	while (chan != NULL)
 	{
-		FSoundChan *next = chan->NextChan;
+		FSoundChan *next = chan->ActorNext;
 		if (chan->SourceType == SOURCE_Actor && chan->Actor == from)
 		{
 			if (to != NULL)
 			{
+				ActorChannels.Remove(from, chan);
 				chan->Actor = to;
+				ActorChannels.Add(to, chan);
 			}
 			else if (!(chan->ChanFlags & CHAN_LOOP))
 			{
+				ActorChannels.Remove(from, chan);
 				chan->Actor = NULL;
 				chan->SourceType = SOURCE_Unattached;
 				chan->Point[0] = FIXED2FLOAT(from->x);
@@ -1764,7 +1860,7 @@ void S_RelinkSound (AActor *from, AActor *to)
 
 bool S_ChangeSoundVolume(AActor *actor, int channel, float volume)
 {
-	for (FSoundChan *chan = Channels; chan != NULL; chan = chan->NextChan)
+	for (FSoundChan *chan = S_ActorChannels(actor); chan != NULL; chan = chan->ActorNext)
 	{
 		if (chan->SourceType == SOURCE_Actor &&
 			chan->Actor == actor &&
@@ -1789,7 +1885,7 @@ bool S_GetSoundPlayingInfo (const AActor *actor, int sound_id)
 {
 	if (sound_id > 0)
 	{
-		for (FSoundChan *chan = Channels; chan != NULL; chan = chan->NextChan)
+		for (FSoundChan *chan = S_ActorChannels(actor); chan != NULL; chan = chan->ActorNext)
 		{
 			if (chan->OrgID == sound_id &&
 				chan->SourceType == SOURCE_Actor &&
@@ -1852,7 +1948,7 @@ static bool S_IsChannelUsed(AActor *actor, int channel, int *seen)
 	{
 		return true;
 	}
-	for (FSoundChan *chan = Channels; chan != NULL; chan = chan->NextChan)
+	for (FSoundChan *chan = S_ActorChannels(actor); chan != NULL; chan = chan->ActorNext)
 	{
 		if (chan->SourceType == SOURCE_Actor && chan->Actor == actor)
 		{
@@ -1879,7 +1975,7 @@ bool S_IsActorPlayingSomething (AActor *actor, int channel, int sound_id)
 		channel = 0;
 	}
 
-	for (FSoundChan *chan = Channels; chan != NULL; chan = chan->NextChan)
+	for (FSoundChan *chan = S_ActorChannels(actor); chan != NULL; chan = chan->ActorNext)
 	{
 		if (chan->SourceType == SOURCE_Actor && chan->Actor == actor)
 		{
@@ -2015,6 +2111,7 @@ void S_EvictAllChannels()
 
 		if (!(chan->ChanFlags & CHAN_EVICTED))
 		{
+			SoundChannels.Remove(chan->SoundID, chan);
 			chan->ChanFlags |= CHAN_EVICTED;
 			if (chan->SysChannel != NULL)
 			{
@@ -2271,6 +2368,10 @@ float S_GetRolloff(FRolloffInfo *rolloff, float distance, bool logarithmic)
 
 void S_ChannelEnded(FISoundChannel *ichan)
 {
+#ifdef SOUND_INDEX_VALIDATE
+	S_CheckSoundThread();
+	++SoundIndexCallbacks;
+#endif
 	FSoundChan *schan = static_cast<FSoundChan*>(ichan);
 	bool evicted;
 
@@ -2313,6 +2414,7 @@ void S_ChannelEnded(FISoundChannel *ichan)
 		}
 		else
 		{
+			SoundChannels.Remove(schan->SoundID, schan);
 			schan->ChanFlags |= CHAN_EVICTED;
 			schan->SysChannel = NULL;
 		}
@@ -2327,6 +2429,10 @@ void S_ChannelEnded(FISoundChannel *ichan)
 
 void S_ChannelVirtualChanged(FISoundChannel *ichan, bool is_virtual)
 {
+#ifdef SOUND_INDEX_VALIDATE
+	S_CheckSoundThread();
+	++SoundIndexCallbacks;
+#endif
 	FSoundChan *schan = static_cast<FSoundChan*>(ichan);
 	if (is_virtual)
 	{
@@ -2358,7 +2464,9 @@ void S_StopChannel(FSoundChan *chan)
 			chan->ChanFlags |= CHAN_FORGETTABLE;
 			if (chan->SourceType == SOURCE_Actor)
 			{
+				ActorChannels.Remove(chan->Actor, chan);
 				chan->Actor = NULL;
+				ActorChannels.Add(NULL, chan);
 			}
 		}
 		GSnd->StopChannel(chan);
@@ -2474,9 +2582,11 @@ void S_SerializeSounds(FArchive &arc)
 		for (unsigned int i = 0; i < count; ++i)
 		{
 			chan = (FSoundChan*)S_GetChannel(NULL);
+			S_UnindexChannel(chan);
 			arc << *chan;
 			// Sounds always start out evicted when restored from a save.
 			chan->ChanFlags |= CHAN_EVICTED | CHAN_ABSTIME;
+			S_IndexChannel(chan);
 		}
 		// The two tic delay is to make sure any screenwipes have finished.
 		// This needs to be two because the game is run for one tic before

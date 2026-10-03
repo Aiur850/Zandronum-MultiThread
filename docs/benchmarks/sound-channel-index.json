@@ -1,0 +1,138 @@
+{
+  "baseline_commit": "6809250",
+  "scope": "Full-mod SF227 singleplayer, sound enabled, 1920x1080 OpenGL, copied user settings, 700 measured thinker ticks per run",
+  "groups": {
+    "baseline": [
+      {
+        "fixture": "sound-baseline-a-20261003-144442",
+        "exe_sha256": "70966009496846dfb33efe92088ec8975061dd456bb638fe831b5411f8995731",
+        "samples": 700,
+        "thinker_mean_ms": 203.816,
+        "thinker_p95_ms": 842.683,
+        "thinker_max_ms": 1476.504,
+        "profile_elapsed_s": 179.7010462,
+        "rendered_frames": 290,
+        "profile_average_fps": 1.6137913837031406,
+        "main_loop_max_ms": 13422.7165,
+        "final_profile": true,
+        "activation": "MTBENCH start tics=700 living=10253 activated=0 missing=10253",
+        "targeted_sample_max": 10278
+      },
+      {
+        "fixture": "sound-baseline-b-20261003-150122",
+        "exe_sha256": "70966009496846dfb33efe92088ec8975061dd456bb638fe831b5411f8995731",
+        "samples": 700,
+        "thinker_mean_ms": 236.588,
+        "thinker_p95_ms": 817.496,
+        "thinker_max_ms": 1716.902,
+        "profile_elapsed_s": 207.1370078,
+        "rendered_frames": 100,
+        "profile_average_fps": 0.4827722533124281,
+        "main_loop_max_ms": 14352.2636,
+        "final_profile": true,
+        "activation": "MTBENCH start tics=700 living=10253 activated=0 missing=10253",
+        "targeted_sample_max": 10286
+      }
+    ],
+    "all_channels_index": [
+      {
+        "fixture": "sound-candidate-a-20261003-144946",
+        "exe_sha256": "9d47e57879756ef4db3c538c5ef4b3f46561cbb2d118c04f320a345dd5af5086",
+        "samples": 700,
+        "thinker_mean_ms": 28.462,
+        "thinker_p95_ms": 63.339,
+        "thinker_max_ms": 250.43,
+        "profile_elapsed_s": 27.1104085,
+        "rendered_frames": 211,
+        "profile_average_fps": 7.782988589050586,
+        "main_loop_max_ms": 1588.5374,
+        "final_profile": true,
+        "activation": "MTBENCH start tics=700 living=10253 activated=0 missing=10253",
+        "targeted_sample_max": 10280
+      },
+      {
+        "fixture": "sound-all-b-20261003-150752",
+        "exe_sha256": "9d47e57879756ef4db3c538c5ef4b3f46561cbb2d118c04f320a345dd5af5086",
+        "samples": 700,
+        "thinker_mean_ms": 30.34,
+        "thinker_p95_ms": 70.242,
+        "thinker_max_ms": 250.909,
+        "profile_elapsed_s": 28.1435333,
+        "rendered_frames": 126,
+        "profile_average_fps": 4.477049795307684,
+        "main_loop_max_ms": 1578.8044,
+        "final_profile": true,
+        "activation": "MTBENCH start tics=700 living=10253 activated=0 missing=10253",
+        "targeted_sample_max": 10284
+      }
+    ],
+    "active_sound_index": [
+      {
+        "fixture": "sound-active-a-20261003-145930",
+        "exe_sha256": "cbede41c53c75cc5cc203a21fcb9f48798afc8233727c089a403a175de74fbef",
+        "samples": 700,
+        "thinker_mean_ms": 23.609,
+        "thinker_p95_ms": 38.236,
+        "thinker_max_ms": 246.333,
+        "profile_elapsed_s": 20.7656976,
+        "rendered_frames": 195,
+        "profile_average_fps": 9.390486356692394,
+        "main_loop_max_ms": 463.6511,
+        "final_profile": true,
+        "activation": "MTBENCH start tics=700 living=10253 activated=0 missing=10253",
+        "targeted_sample_max": 10283
+      },
+      {
+        "fixture": "sound-active-b-20261003-150848",
+        "exe_sha256": "4150bed2014bda7407153f5f899ce5f60851e39ca676c9dde47061c69b6e1c4c",
+        "samples": 700,
+        "thinker_mean_ms": 24.236,
+        "thinker_p95_ms": 42.926,
+        "thinker_max_ms": 250.676,
+        "profile_elapsed_s": 21.1465885,
+        "rendered_frames": 181,
+        "profile_average_fps": 8.55930023890142,
+        "main_loop_max_ms": 885.1325,
+        "final_profile": true,
+        "activation": "MTBENCH start tics=700 living=10253 activated=0 missing=10253",
+        "targeted_sample_max": 10283
+      }
+    ]
+  },
+  "means_ms": {
+    "baseline": 220.202,
+    "all_channels_index": 29.401,
+    "active_sound_index": 23.9225
+  },
+  "thinker_time_reduction_percent": 89.13611138863408,
+  "active_only_additional_reduction_percent": 18.633719941498594,
+  "limits": [
+    "Small repeated sample, not exact deterministic replay; sound completion follows wall time.",
+    "The initial activation sees replacement spawners with no SeeState. More than 10000 targeted monsters appear later; early activation timing differs between runs.",
+    "Baseline runs overlapped brief diagnostic compilation; this is disclosed, so results are workload evidence rather than a tightly controlled CPU-only benchmark.",
+    "FPS covers the captured interval and fixture camera, not every view of the map. No dedicated-server speedup is claimed."
+  ],
+  "validation": {
+    "randomized_lifecycle_operations": 100000,
+    "ordered_comparisons": 2697456,
+    "large_list_channels": 200000,
+    "actual_function_comparisons": 5000000,
+    "runtime_queries": 2812914,
+    "runtime_subsequence_checks": 20682,
+    "runtime_callbacks": 1109605,
+    "runtime_mismatches": 0,
+    "save_load_both_directions": true,
+    "sound_reset_with_looping_actors": true,
+    "restoration_reference_cases": 1000,
+    "restoration_large_list_channels": 200000,
+    "long_run": {
+      "thinker_ticks": 2100,
+      "thinker_mean_ms": 25.357,
+      "thinker_p95_ms": 45.331,
+      "thinker_max_ms": 251.444,
+      "profile_elapsed_s": 62.3087483,
+      "normal_exit": true,
+      "final_profile": true
+    }
+  }
+}
