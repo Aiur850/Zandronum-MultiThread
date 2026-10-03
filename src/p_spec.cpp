@@ -141,8 +141,21 @@ void DScroller::Serialize (FArchive &arc)
 		<< m_Interpolations[2];
 }
 
+static unsigned PusherCount = 0;
+
+bool DPusher::HasPushers ()
+{
+	return PusherCount != 0;
+}
+
+DPusher::~DPusher ()
+{
+	--PusherCount;
+}
+
 DPusher::DPusher ()
 {
+	++PusherCount;
 }
 
 inline FArchive &operator<< (FArchive &arc, DPusher::EPusher &type)
@@ -2507,6 +2520,7 @@ void P_SetSectorFriction (int tag, int amount, bool alterFlag)
 DPusher::DPusher (DPusher::EPusher type, line_t *l, int magnitude, int angle,
 				  AActor *source, int affectee)
 {
+	++PusherCount;
 	// [BB] Save angle and line. This makes it easier to inform the clients about this pusher.
 	m_pLine = l;
 	m_Angle = angle;

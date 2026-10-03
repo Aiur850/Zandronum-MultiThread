@@ -117,6 +117,8 @@ public:
 
 	DPusher ();
 	DPusher (EPusher type, line_t *l, int magnitude, int angle, AActor *source, int affectee);
+	~DPusher ();
+	static bool HasPushers ();
 	void Serialize (FArchive &arc);
 	int CheckForSectorMatch (EPusher type, int tag);
 	void ChangeValues (int magnitude, int angle)
