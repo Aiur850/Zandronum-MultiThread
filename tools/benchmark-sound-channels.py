@@ -17,6 +17,8 @@ p.add_argument('--ini', type=Path, required=True)
 p.add_argument('--tics', type=int, default=700)
 p.add_argument('--label', default='sound-index')
 p.add_argument('--timeout', type=int, default=300)
+p.add_argument('--warmup', type=int, default=0, help='Wait this many level tics before activating monsters')
+p.add_argument('--mute-helper', type=Path, help='Windows process-audio mute helper executable')
 a = p.parse_args()
 root = Path(__file__).resolve().parents[1]
 exe = a.exe.resolve()
@@ -37,6 +39,7 @@ args = [str(folder / 'zandronum.exe'), '-stdout', '-noautoload', '-mtbench', *co
         '-config', str(folder / 'test.ini'), '-playprofile', '-playprofile-label', a.label,
         '-width', '1920', '-height', '1080', '+fullscreen', '0', '+vid_activeinbackground', '1',
         '+rngseed', 'set', '12345', '+mt_bench_aggro', '1', '+mt_bench_tics', str(a.tics),
+        '+mt_bench_warmup', str(a.warmup),
         '+logfile', 'console.log', '+map', 'SF227']
 (folder / 'args.json').write_text(json.dumps(args, indent=2))
 si = subprocess.STARTUPINFO()
@@ -48,7 +51,13 @@ with (folder / 'stdout.log').open('wb') as out:
     print(json.dumps({'folder': str(folder), 'pid': child.pid}), flush=True)
     (folder / 'pid.txt').write_text(str(child.pid))
     completed = False
+    muted = False
     while child.poll() is None and time.monotonic() - start < a.timeout:
+        if a.mute_helper and not muted:
+            mute = subprocess.run([str(a.mute_helper.resolve()), str(child.pid)], capture_output=True)
+            muted = mute.returncode == 0
+            if muted:
+                print(mute.stdout.decode().strip(), flush=True)
         if 'MTBENCH done samples=' in (folder / 'stdout.log').read_text(errors='replace'):
             completed = True
             break
@@ -67,6 +76,7 @@ with (folder / 'stdout.log').open('wb') as out:
     else:
         code = child.returncode
 result = {'folder': str(folder), 'exit_code': code, 'completed': completed,
-          'wall_seconds': time.monotonic() - start}
+          'wall_seconds': time.monotonic() - start, 'audio_session_muted': muted,
+          'warmup_tics': a.warmup}
 (folder / 'result.json').write_text(json.dumps(result, indent=2))
 print(json.dumps(result), flush=True)

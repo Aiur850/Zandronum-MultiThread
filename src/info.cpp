@@ -146,6 +146,7 @@ void FActorInfo::StaticInit ()
 
 void FActorInfo::StaticSetActorNums ()
 {
+	PClass::BuildAncestryIndex();
 	SpawnableThings.Clear();
 	DoomEdMap.Empty ();
 

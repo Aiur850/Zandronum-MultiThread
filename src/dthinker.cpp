@@ -57,6 +57,7 @@
 
 // Explicit opt-in benchmark only. Never changes an ordinary game session.
 CVAR(Int, mt_bench_tics, 0, CVAR_NOSETBYACS)
+CVAR(Int, mt_bench_warmup, 0, CVAR_NOSETBYACS)
 CVAR(Bool, mt_bench_aggro, false, CVAR_NOSETBYACS)
 CVAR(Bool, mt_bench_profile, false, CVAR_NOSETBYACS)
 CVAR(Bool, mt_bench_verify, false, CVAR_NOSETBYACS)
@@ -77,6 +78,7 @@ static bool BeginThinkBenchmark()
 		return false;
 	if (BenchRemaining == 0 && mt_bench_tics > 0)
 	{
+		if (level.time < mt_bench_warmup) return false;
 		AActor *target = nullptr;
 		for (int i = 0; i < MAXPLAYERS; ++i)
 			if (playeringame[i] && !players[i].bSpectating && players[i].mo && players[i].mo->health > 0)

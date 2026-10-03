@@ -38,11 +38,38 @@
 #include "templates.h"
 #include "autosegs.h"
 #include "v_text.h"
+#include <unordered_map>
 
 TArray<PClass *> PClass::m_RuntimeActors;
 TArray<PClass *> PClass::m_Types;
 PClass *PClass::TypeHash[PClass::HASH_SIZE];
 bool PClass::bShutdown;
+bool PClass::AncestryIndexReady = false;
+
+void PClass::BuildAncestryIndex()
+{
+	AncestryIndexReady = false;
+	std::unordered_map<const PClass *, int> positions;
+	positions.reserve(m_Types.Size());
+	for (unsigned i = 0; i < m_Types.Size(); ++i)
+	{
+		if (!m_Types[i] || !positions.emplace(m_Types[i], i).second) return;
+	}
+	std::vector<int> parents(m_Types.Size(), -1);
+	for (unsigned i = 0; i < m_Types.Size(); ++i)
+	{
+		if (m_Types[i]->ParentClass)
+		{
+			auto parent = positions.find(m_Types[i]->ParentClass);
+			if (parent == positions.end()) return;
+			parents[i] = parent->second;
+		}
+	}
+	std::vector<ClassAncestry::Range> ranges;
+	if (!ClassAncestry::Build(parents, ranges)) return;
+	for (unsigned i = 0; i < m_Types.Size(); ++i) m_Types[i]->Ancestry = ranges[i];
+	AncestryIndexReady = true;
+}
 
 // A harmless non-NULL FlatPointer for classes without pointers.
 static const size_t TheEnd = ~(size_t)0;
@@ -137,6 +164,7 @@ void PClass::StaticShutdown ()
 
 void PClass::StaticFreeData (PClass *type)
 {
+	AncestryIndexReady = false;
 	if (type->Defaults != NULL)
 	{
 		M_Free(type->Defaults);
@@ -181,6 +209,7 @@ void PClass::StaticFreeData (PClass *type)
 
 void ClassReg::RegisterClass () const
 {
+	PClass::AncestryIndexReady = false;
 	assert (MyClass != NULL);
 
 	// Add type to list
@@ -272,6 +301,7 @@ DObject *PClass::CreateNew () const
 // Create a new class based on an existing class
 PClass *PClass::CreateDerivedClass (FName name, unsigned int size)
 {
+	AncestryIndexReady = false;
 	assert (size >= Size);
 	PClass *type;
 	bool notnew;
@@ -384,6 +414,7 @@ const PClass *PClass::FindClassTentative (FName name)
 			break;
 		}
 	}
+	AncestryIndexReady = false;
 	PClass *type = new PClass;
 	DPrintf("Creating placeholder class %s : %s\n", name.GetChars(), TypeName.GetChars());
 

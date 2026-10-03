@@ -6,6 +6,10 @@
 #endif
 
 #include "thingdef/thingdef_type.h"
+#include "class_ancestry.h"
+#ifdef CLASS_ANCESTRY_VALIDATE
+#include <cstdlib>
+#endif
 
 // Symbol information -------------------------------------------------------
 
@@ -162,6 +166,16 @@ struct PClass
 	// Returns true if this type is an ancestor of (or same as) the passed type.
 	bool IsAncestorOf (const PClass *ti) const
 	{
+		if (AncestryIndexReady && ti && Ancestry.end && ti->Ancestry.end)
+		{
+			const bool matches = Ancestry.Contains(ti->Ancestry);
+#ifdef CLASS_ANCESTRY_VALIDATE
+			const PClass *reference = ti;
+			while (reference && reference != this) reference = reference->ParentClass;
+			if (matches != (reference == this)) std::abort();
+#endif
+			return matches;
+		}
 		while (ti)
 		{
 			if (this == ti)
@@ -190,6 +204,9 @@ struct PClass
 	static PClass *TypeHash[HASH_SIZE];
 
 	static bool bShutdown;
+	static bool AncestryIndexReady;
+	static void BuildAncestryIndex();
+	ClassAncestry::Range Ancestry;
 };
 
 #endif
