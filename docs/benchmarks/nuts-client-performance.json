@@ -1,0 +1,539 @@
+{
+  "baseline_commit": "f9236a2",
+  "candidate": "ordered sprite lighting lookup plus collision overflow-array default construction",
+  "user_server_capture": "build\\cpp26\\profiles\\20261003T153026Z-23956-1-my-session.jsonl",
+  "user_server_capture_sha256": "3795ba6fb2dd81c183c9c60298bb7b1e413927bad3140986e494cff44f30bbfd",
+  "client_runs": [
+    {
+      "label": "baseline1",
+      "capture": "build\\nuts-client-capture-20261003-114211\\profiles\\20261003T154216Z-29152-1-nuts-client-auto.jsonl",
+      "sha256": "698f42ec56d102af7c14b6abc969440eea639e19a1220df41caa774dffbf9666",
+      "seconds": 60.974503,
+      "process_cpu_s": 73.328125,
+      "rendered_views_per_second": 6.806123536587088,
+      "metadata": {
+        "map": "MAP01",
+        "role": "client",
+        "width": 1920,
+        "height": 1080,
+        "paused": false,
+        "gamestate": 0,
+        "settings": {
+          "vid_renderer": "1",
+          "vid_vsync": "true",
+          "cl_capfps": "false",
+          "vid_maxfps": "144",
+          "r_threaded_render": "true",
+          "r_threaded_walls": "true",
+          "r_threaded_slopes": "true",
+          "net_threaded_output": "true",
+          "gl_texture_hqresize": "0",
+          "gl_threaded_texture_resize": "true"
+        },
+        "wads": [
+          "zandronum.pk3",
+          "doom2.wad",
+          "nuts.wad",
+          "byocv3.0betatest6a.pk3",
+          "multi_runes_v2.5.6.pk3"
+        ]
+      },
+      "metrics": {
+        "main_loop": {
+          "samples": 435,
+          "total_ms": 60872.6765,
+          "mean_ms": 139.93718735632183,
+          "max_ms": 615.9718
+        },
+        "game_tick": {
+          "samples": 2130,
+          "total_ms": 12641.7285,
+          "mean_ms": 5.9350838028169015,
+          "max_ms": 128.9223
+        },
+        "thinkers": {
+          "samples": 2116,
+          "total_ms": 9511.9144,
+          "mean_ms": 4.495233648393195,
+          "max_ms": 29.1184
+        },
+        "display": {
+          "samples": 435,
+          "total_ms": 45607.1738,
+          "mean_ms": 104.84407770114942,
+          "max_ms": 255.6153
+        },
+        "render_view": {
+          "samples": 415,
+          "total_ms": 44563.4942,
+          "mean_ms": 107.38191373493976,
+          "max_ms": 254.8545
+        },
+        "present": {
+          "samples": 414,
+          "total_ms": 929.7392,
+          "mean_ms": 2.245746859903382,
+          "max_ms": 9.6927
+        }
+      },
+      "activation": [
+        "[11:42:17] MTBENCH start tics=2100 living=10617 activated=10617 missing=0"
+      ]
+    },
+    {
+      "label": "diagnostic_no_sprite_lights",
+      "capture": "build\\nuts-client-capture-20261003-114326\\profiles\\20261003T154331Z-14196-1-nuts-client-auto.jsonl",
+      "sha256": "4da2da373afc83b74e6e83f9665da7521fe0c2c3e3cec077be8d8ab203b48f0e",
+      "seconds": 60.9440916,
+      "process_cpu_s": 71.640625,
+      "rendered_views_per_second": 26.54892307886988,
+      "metadata": {
+        "map": "MAP01",
+        "role": "client",
+        "width": 1920,
+        "height": 1080,
+        "paused": false,
+        "gamestate": 0,
+        "settings": {
+          "vid_renderer": "1",
+          "vid_vsync": "true",
+          "cl_capfps": "false",
+          "vid_maxfps": "144",
+          "r_threaded_render": "true",
+          "r_threaded_walls": "true",
+          "r_threaded_slopes": "true",
+          "net_threaded_output": "true",
+          "gl_texture_hqresize": "0",
+          "gl_threaded_texture_resize": "true"
+        },
+        "wads": [
+          "zandronum.pk3",
+          "doom2.wad",
+          "nuts.wad",
+          "byocv3.0betatest6a.pk3",
+          "multi_runes_v2.5.6.pk3"
+        ]
+      },
+      "metrics": {
+        "main_loop": {
+          "samples": 1649,
+          "total_ms": 60921.652,
+          "mean_ms": 36.94460400242571,
+          "max_ms": 135.0518
+        },
+        "game_tick": {
+          "samples": 2132,
+          "total_ms": 14882.7656,
+          "mean_ms": 6.980659287054409,
+          "max_ms": 130.943
+        },
+        "thinkers": {
+          "samples": 2115,
+          "total_ms": 11767.7244,
+          "mean_ms": 5.563935886524822,
+          "max_ms": 23.3846
+        },
+        "display": {
+          "samples": 1649,
+          "total_ms": 42130.493,
+          "mean_ms": 25.54911643420255,
+          "max_ms": 62.1876
+        },
+        "render_view": {
+          "samples": 1618,
+          "total_ms": 17558.5907,
+          "mean_ms": 10.852033807169343,
+          "max_ms": 57.7947
+        },
+        "present": {
+          "samples": 1617,
+          "total_ms": 24156.4781,
+          "mean_ms": 14.939071181199752,
+          "max_ms": 26.9061
+        }
+      },
+      "activation": [
+        "[11:43:32] MTBENCH start tics=2100 living=10617 activated=10617 missing=0"
+      ]
+    },
+    {
+      "label": "candidate1",
+      "capture": "build\\nuts-client-capture-20261003-115454\\profiles\\20261003T155459Z-29400-1-nuts-client-auto.jsonl",
+      "sha256": "d4e6eb8417cf906674d2e2b42238dfd07f2da2db81a190366aaa23256e6476a8",
+      "seconds": 60.9173123,
+      "process_cpu_s": 75.078125,
+      "rendered_views_per_second": 23.343117847961917,
+      "metadata": {
+        "map": "MAP01",
+        "role": "client",
+        "width": 1920,
+        "height": 1080,
+        "paused": false,
+        "gamestate": 0,
+        "settings": {
+          "vid_renderer": "1",
+          "vid_vsync": "true",
+          "cl_capfps": "false",
+          "vid_maxfps": "144",
+          "r_threaded_render": "true",
+          "r_threaded_walls": "true",
+          "r_threaded_slopes": "true",
+          "net_threaded_output": "true",
+          "gl_texture_hqresize": "0",
+          "gl_threaded_texture_resize": "true"
+        },
+        "wads": [
+          "zandronum.pk3",
+          "doom2.wad",
+          "nuts.wad",
+          "byocv3.0betatest6a.pk3",
+          "multi_runes_v2.5.6.pk3"
+        ]
+      },
+      "metrics": {
+        "main_loop": {
+          "samples": 1453,
+          "total_ms": 60902.2918,
+          "mean_ms": 41.91486015141088,
+          "max_ms": 271.2866
+        },
+        "game_tick": {
+          "samples": 2131,
+          "total_ms": 17631.7238,
+          "mean_ms": 8.273920131393712,
+          "max_ms": 170.1669
+        },
+        "thinkers": {
+          "samples": 2111,
+          "total_ms": 13432.4044,
+          "mean_ms": 6.363052771198484,
+          "max_ms": 29.0609
+        },
+        "display": {
+          "samples": 1453,
+          "total_ms": 39264.3042,
+          "mean_ms": 27.02292099105299,
+          "max_ms": 68.7706
+        },
+        "render_view": {
+          "samples": 1422,
+          "total_ms": 21164.0118,
+          "mean_ms": 14.883271308016878,
+          "max_ms": 67.2883
+        },
+        "present": {
+          "samples": 1422,
+          "total_ms": 17699.382,
+          "mean_ms": 12.446822784810125,
+          "max_ms": 37.819
+        }
+      },
+      "activation": [
+        "[11:54:59] MTBENCH start tics=2100 living=10617 activated=10617 missing=0"
+      ]
+    },
+    {
+      "label": "candidate2",
+      "capture": "build\\nuts-client-capture-20261003-115723\\profiles\\20261003T155729Z-27476-1-nuts-client-auto.jsonl",
+      "sha256": "c412cf931edf185c509c8611a344c9a7d30ada7b30188cb6752eeea811345d0b",
+      "seconds": 60.8494782,
+      "process_cpu_s": 78.75,
+      "rendered_views_per_second": 27.75701698621961,
+      "metadata": {
+        "map": "MAP01",
+        "role": "client",
+        "width": 1920,
+        "height": 1080,
+        "paused": false,
+        "gamestate": 0,
+        "settings": {
+          "vid_renderer": "1",
+          "vid_vsync": "true",
+          "cl_capfps": "false",
+          "vid_maxfps": "144",
+          "r_threaded_render": "true",
+          "r_threaded_walls": "true",
+          "r_threaded_slopes": "true",
+          "net_threaded_output": "true",
+          "gl_texture_hqresize": "0",
+          "gl_threaded_texture_resize": "true"
+        },
+        "wads": [
+          "zandronum.pk3",
+          "doom2.wad",
+          "nuts.wad",
+          "byocv3.0betatest6a.pk3",
+          "multi_runes_v2.5.6.pk3"
+        ]
+      },
+      "metrics": {
+        "main_loop": {
+          "samples": 1705,
+          "total_ms": 60837.5015,
+          "mean_ms": 35.68181906158358,
+          "max_ms": 154.7373
+        },
+        "game_tick": {
+          "samples": 2129,
+          "total_ms": 12669.1863,
+          "mean_ms": 5.9507685767966185,
+          "max_ms": 131.0538
+        },
+        "thinkers": {
+          "samples": 2117,
+          "total_ms": 10260.799,
+          "mean_ms": 4.846858290033066,
+          "max_ms": 21.7835
+        },
+        "display": {
+          "samples": 1705,
+          "total_ms": 44729.1779,
+          "mean_ms": 26.23412193548387,
+          "max_ms": 58.9932
+        },
+        "render_view": {
+          "samples": 1689,
+          "total_ms": 23408.4266,
+          "mean_ms": 13.859340793368858,
+          "max_ms": 57.3581
+        },
+        "present": {
+          "samples": 1689,
+          "total_ms": 21016.9067,
+          "mean_ms": 12.443402427471876,
+          "max_ms": 20.956
+        }
+      },
+      "activation": [
+        "[11:57:29] MTBENCH start tics=2100 living=10617 activated=10617 missing=0"
+      ]
+    },
+    {
+      "label": "baseline2",
+      "capture": "build\\nuts-client-capture-20261003-115844\\profiles\\20261003T155849Z-28236-1-nuts-client-auto.jsonl",
+      "sha256": "32e89a3ff6c8b9c7a761f38a4a3eb50472c9c7bfeacb23af41fabd28610cb1a9",
+      "seconds": 60.9383826,
+      "process_cpu_s": 70.375,
+      "rendered_views_per_second": 5.661456462745042,
+      "metadata": {
+        "map": "MAP01",
+        "role": "client",
+        "width": 1920,
+        "height": 1080,
+        "paused": false,
+        "gamestate": 0,
+        "settings": {
+          "vid_renderer": "1",
+          "vid_vsync": "true",
+          "cl_capfps": "false",
+          "vid_maxfps": "144",
+          "r_threaded_render": "true",
+          "r_threaded_walls": "true",
+          "r_threaded_slopes": "true",
+          "net_threaded_output": "true",
+          "gl_texture_hqresize": "0",
+          "gl_threaded_texture_resize": "true"
+        },
+        "wads": [
+          "zandronum.pk3",
+          "doom2.wad",
+          "nuts.wad",
+          "byocv3.0betatest6a.pk3",
+          "multi_runes_v2.5.6.pk3"
+        ]
+      },
+      "metrics": {
+        "main_loop": {
+          "samples": 373,
+          "total_ms": 60806.2659,
+          "mean_ms": 163.01947962466488,
+          "max_ms": 1313.1094
+        },
+        "game_tick": {
+          "samples": 2106,
+          "total_ms": 16455.0925,
+          "mean_ms": 7.813434235517569,
+          "max_ms": 132.7942
+        },
+        "thinkers": {
+          "samples": 2089,
+          "total_ms": 12237.1767,
+          "mean_ms": 5.857911297271422,
+          "max_ms": 41.2967
+        },
+        "display": {
+          "samples": 373,
+          "total_ms": 41159.1985,
+          "mean_ms": 110.34637667560321,
+          "max_ms": 402.919
+        },
+        "render_view": {
+          "samples": 345,
+          "total_ms": 40157.9429,
+          "mean_ms": 116.39983449275363,
+          "max_ms": 401.0493
+        },
+        "present": {
+          "samples": 344,
+          "total_ms": 833.7738,
+          "mean_ms": 2.4237610465116277,
+          "max_ms": 10.1317
+        }
+      },
+      "activation": [
+        "[11:58:50] MTBENCH start tics=2100 living=10617 activated=10617 missing=0"
+      ]
+    }
+  ],
+  "actor_runs": [
+    {
+      "pair": 0,
+      "mode": "baseline",
+      "mean_ms": 31.777,
+      "p95_ms": 82.273,
+      "max_ms": 187.938,
+      "state_rng_trace_sha256": "bf3fa22250a64b30b26d0830fb860c8013963ce2f80ce17e986bd94333958dfa",
+      "checked_tics": 700,
+      "activation": "MTBENCH start tics=700 living=10617 activated=10617 missing=0"
+    },
+    {
+      "pair": 0,
+      "mode": "candidate",
+      "mean_ms": 31.426,
+      "p95_ms": 82.372,
+      "max_ms": 186.275,
+      "state_rng_trace_sha256": "bf3fa22250a64b30b26d0830fb860c8013963ce2f80ce17e986bd94333958dfa",
+      "checked_tics": 700,
+      "activation": "MTBENCH start tics=700 living=10617 activated=10617 missing=0"
+    },
+    {
+      "pair": 1,
+      "mode": "candidate",
+      "mean_ms": 30.808,
+      "p95_ms": 79.615,
+      "max_ms": 178.076,
+      "state_rng_trace_sha256": "bf3fa22250a64b30b26d0830fb860c8013963ce2f80ce17e986bd94333958dfa",
+      "checked_tics": 700,
+      "activation": "MTBENCH start tics=700 living=10617 activated=10617 missing=0"
+    },
+    {
+      "pair": 1,
+      "mode": "baseline",
+      "mean_ms": 31.615,
+      "p95_ms": 81.758,
+      "max_ms": 185.303,
+      "state_rng_trace_sha256": "bf3fa22250a64b30b26d0830fb860c8013963ce2f80ce17e986bd94333958dfa",
+      "checked_tics": 700,
+      "activation": "MTBENCH start tics=700 living=10617 activated=10617 missing=0"
+    },
+    {
+      "pair": 2,
+      "mode": "baseline",
+      "mean_ms": 31.832,
+      "p95_ms": 82.215,
+      "max_ms": 184.116,
+      "state_rng_trace_sha256": "bf3fa22250a64b30b26d0830fb860c8013963ce2f80ce17e986bd94333958dfa",
+      "checked_tics": 700,
+      "activation": "MTBENCH start tics=700 living=10617 activated=10617 missing=0"
+    },
+    {
+      "pair": 2,
+      "mode": "candidate",
+      "mean_ms": 30.926,
+      "p95_ms": 81.383,
+      "max_ms": 182.885,
+      "state_rng_trace_sha256": "bf3fa22250a64b30b26d0830fb860c8013963ce2f80ce17e986bd94333958dfa",
+      "checked_tics": 700,
+      "activation": "MTBENCH start tics=700 living=10617 activated=10617 missing=0"
+    }
+  ],
+  "validation": {
+    "sprite_light_bitwise_cases": 360000,
+    "nested_and_outside_scope": true,
+    "native_cpp26": true,
+    "asan_ubsan": true,
+    "lighting_sanitizer_wrap_flag": "-fwrapv for pre-existing fixed-point signed subtraction",
+    "collision_traversal_and_allocations": true,
+    "network_correctness": {
+      "packets": 1000,
+      "byte_identical_in_order": true,
+      "reconfigure": true,
+      "orderly_shutdown": true,
+      "sha256": "49d2b88d56ffaf2387952783cd1500844ce64ad388e0cbda5f053a652ffa0a7c",
+      "serial": "[12:03:12] MTNETBENCH packets=1000 wall_ms=45.553 encode_send_ms=9.903 launch_owner_ms=44.521 threaded=0",
+      "threaded": "[12:03:12] MTNETBENCH packets=1000 wall_ms=13.543 encode_send_ms=10.993 launch_owner_ms=6.284 threaded=1"
+    },
+    "january_client": [
+      {
+        "run": 0,
+        "threaded": false,
+        "evidence": [
+          "[12:03:13] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+          "[12:03:16] MTBENCH start tics=175 living=10617 activated=10617 missing=0",
+          "[12:03:16] MTBENCH sample remaining=175 think_ms=1.500 monsters_ticked=10617 targeted=10617",
+          "[12:03:17] MTBENCH sample remaining=140 think_ms=20.123 monsters_ticked=10595 targeted=10586",
+          "[12:03:18] MTBENCH sample remaining=105 think_ms=6.710 monsters_ticked=10402 targeted=10353",
+          "[12:03:19] MTBENCH sample remaining=70 think_ms=14.358 monsters_ticked=10115 targeted=10050",
+          "[12:03:20] MTBENCH sample remaining=35 think_ms=12.164 monsters_ticked=9827 targeted=9764",
+          "[12:03:21] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+          "[12:03:21] MTBENCH commands calls=0 encode_ms=0.000",
+          "[12:03:21] MTBENCH spatial checked_links=0 reference_ms=0.000",
+          "[12:03:21] MTBENCH done samples=175 mean_ms=13.405 p95_ms=27.941 max_ms=36.778"
+        ]
+      },
+      {
+        "run": 0,
+        "threaded": true,
+        "evidence": [
+          "[12:03:23] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+          "[12:03:25] MTBENCH start tics=175 living=10617 activated=10617 missing=0",
+          "[12:03:25] MTBENCH sample remaining=175 think_ms=1.619 monsters_ticked=10617 targeted=10617",
+          "[12:03:26] MTBENCH sample remaining=140 think_ms=18.576 monsters_ticked=10595 targeted=10586",
+          "[12:03:27] MTBENCH sample remaining=105 think_ms=6.884 monsters_ticked=10402 targeted=10353",
+          "[12:03:28] MTBENCH sample remaining=70 think_ms=17.763 monsters_ticked=10108 targeted=10041",
+          "[12:03:29] MTBENCH sample remaining=35 think_ms=12.095 monsters_ticked=9833 targeted=9754",
+          "[12:03:30] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+          "[12:03:30] MTBENCH commands calls=0 encode_ms=0.000",
+          "[12:03:30] MTBENCH spatial checked_links=0 reference_ms=0.000",
+          "[12:03:30] MTBENCH done samples=175 mean_ms=12.152 p95_ms=20.568 max_ms=27.929"
+        ]
+      }
+    ],
+    "profile_lifecycle": [
+      {
+        "mode": "server",
+        "exit": 0,
+        "path": "C:\\Codex\\Zandronum-MultiThread\\build\\cpp26\\profiles\\20261003T160352Z-29316-1-console-start.jsonl",
+        "reason": "console_stop",
+        "rows": 0
+      },
+      {
+        "mode": "server",
+        "exit": 0,
+        "path": "C:\\Codex\\Zandronum-MultiThread\\build\\cpp26\\profiles\\20261003T160352Z-29316-2-console-restart.jsonl",
+        "reason": "normal_shutdown",
+        "rows": 1
+      },
+      {
+        "mode": "software",
+        "exit": 0,
+        "path": "C:\\Codex\\Zandronum-MultiThread\\build\\cpp26\\profiles\\20261003T160353Z-25176-1-software-normal.jsonl",
+        "reason": "normal_shutdown",
+        "rows": 30
+      },
+      {
+        "mode": "opengl",
+        "exit": 0,
+        "path": "C:\\Codex\\Zandronum-MultiThread\\build\\cpp26\\profiles\\20261003T160409Z-25200-1-opengl-normal.jsonl",
+        "reason": "normal_shutdown",
+        "rows": 25
+      }
+    ]
+  },
+  "limitations": [
+    "Live combat/camera/packet timing varies; not deterministic frame replay.",
+    "Rendered views per captured second includes connection/startup and is not a guaranteed minimum FPS.",
+    "Client uses windowed 1920x1080, copied INI, no autoload or sound; normal lighting and VSync preserved except explicitly labelled diagnostic.",
+    "Invalid first logging/port-conflict trials excluded."
+  ]
+}

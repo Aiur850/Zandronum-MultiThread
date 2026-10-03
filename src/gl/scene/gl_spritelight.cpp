@@ -55,6 +55,89 @@
 #include "gl/scene/gl_portal.h"
 #include "gl/shaders/gl_shader.h"
 #include "gl/textures/gl_material.h"
+#include "gl/scene/gl_lightgrid.h"
+
+namespace
+{
+	typedef FOrderedLightGrid<FLightNode *> SpriteLightGrid;
+	struct SubsectorLightCache
+	{
+		bool indexed = false;
+		SpriteLightGrid grid;
+	};
+	std::unordered_map<subsector_t *, SubsectorLightCache> SpriteLightCaches;
+	bool SpriteLightCacheActive = false;
+
+	class SpriteLightIterator
+	{
+		FLightNode *node, *second;
+		const SpriteLightGrid::List *nearby, *large;
+		size_t nearIndex, largeIndex;
+	public:
+		SpriteLightIterator(subsector_t *subsec, fixed_t x, fixed_t y, float size)
+			: node(subsec->lighthead[0]), second(subsec->lighthead[1]),
+			  nearby(nullptr), large(nullptr), nearIndex(0), largeIndex(0)
+		{
+			if (!SpriteLightCacheActive || (node == nullptr && second == nullptr)) return;
+			auto found = SpriteLightCaches.find(subsec);
+			const bool build = found == SpriteLightCaches.end();
+			if (build) found = SpriteLightCaches.emplace(subsec, SubsectorLightCache()).first;
+			SubsectorLightCache &cache = found->second;
+			if (build)
+			{
+				unsigned count = 0;
+				for (int j = 0; j < 2 && count <= 64; ++j)
+					for (FLightNode *n = subsec->lighthead[j]; n && count <= 64; n = n->nextLight) ++count;
+				cache.indexed = count > 64;
+				if (cache.indexed)
+					for (int j = 0; j < 2; ++j)
+						for (FLightNode *n = subsec->lighthead[j]; n; n = n->nextLight)
+						{
+							ADynamicLight *light = n->lightsource;
+							if (!(light->flags2 & MF2_DORMANT))
+								cache.grid.Add(n, light->x, light->y, light->GetRadius() * size);
+						}
+			}
+			if (cache.indexed)
+			{
+				node = second = nullptr;
+				nearby = cache.grid.Find(x, y);
+				large = &cache.grid.large;
+			}
+		}
+
+		FLightNode *Next()
+		{
+			if (large != nullptr)
+			{
+				const bool hasNear = nearby != nullptr && nearIndex < nearby->size();
+				const bool hasLarge = largeIndex < large->size();
+				if (hasNear && (!hasLarge || (*nearby)[nearIndex].order < (*large)[largeIndex].order))
+					return (*nearby)[nearIndex++].value;
+				return hasLarge ? (*large)[largeIndex++].value : nullptr;
+			}
+			if (node == nullptr) { node = second; second = nullptr; }
+			FLightNode *result = node;
+			if (node != nullptr) node = node->nextLight;
+			return result;
+		}
+	};
+}
+
+FScopedSpriteLightCache::FScopedSpriteLightCache() : previous(SpriteLightCacheActive)
+{
+	SpriteLightCaches.clear();
+	SpriteLightCacheActive = true;
+}
+
+FScopedSpriteLightCache::~FScopedSpriteLightCache()
+{
+	SpriteLightCaches.clear();
+	SpriteLightCacheActive = previous;
+}
+
+
+
 
 
 //==========================================================================
@@ -75,56 +158,50 @@ bool gl_GetSpriteLight(AActor *self, fixed_t x, fixed_t y, fixed_t z, subsector_
 	
 	out[0]=out[1]=out[2]=0;
 
-	for(int j=0;j<2;j++)
+	SpriteLightIterator lights(subsec, x, y, gl_lights_size);
+	for (FLightNode *node = lights.Next(); node != nullptr; node = lights.Next())
 	{
-		// Go through both light lists
-		FLightNode * node = subsec->lighthead[j];
-		while (node)
+		light=node->lightsource;
+		//if (!light->owned || light->target == NULL || light->target->IsVisibleToPlayer())
 		{
-			light=node->lightsource;
-			//if (!light->owned || light->target == NULL || light->target->IsVisibleToPlayer())
+			if (!(light->flags2&MF2_DORMANT) &&
+				(!(light->flags4&MF4_DONTLIGHTSELF) || light->target != self))
 			{
-				if (!(light->flags2&MF2_DORMANT) &&
-					(!(light->flags4&MF4_DONTLIGHTSELF) || light->target != self))
+				float dist = FVector3(FIXED2FLOAT(x - light->x), FIXED2FLOAT(y - light->y), FIXED2FLOAT(z - light->z)).Length();
+				radius = light->GetRadius() * gl_lights_size;
+
+				if (dist < radius)
 				{
-					float dist = FVector3(FIXED2FLOAT(x - light->x), FIXED2FLOAT(y - light->y), FIXED2FLOAT(z - light->z)).Length();
-					radius = light->GetRadius() * gl_lights_size;
+					frac = 1.0f - (dist / radius);
 
-					if (dist < radius)
+					if (frac > 0)
 					{
-						frac = 1.0f - (dist / radius);
-
-						if (frac > 0)
+						if (line != NULL)
 						{
-							if (line != NULL)
+							if (P_PointOnLineSide(light->x, light->y, line) != side)
 							{
-								if (P_PointOnLineSide(light->x, light->y, line) != side)
-								{
-									node = node->nextLight;
-									continue;
-								}
+								continue;
 							}
-							lr = light->GetRed() / 255.0f * gl_lights_intensity;
-							lg = light->GetGreen() / 255.0f * gl_lights_intensity;
-							lb = light->GetBlue() / 255.0f * gl_lights_intensity;
-							if (light->IsSubtractive())
-							{
-								float bright = FVector3(lr, lg, lb).Length();
-								FVector3 lightColor(lr, lg, lb);
-								lr = (bright - lr) * -1;
-								lg = (bright - lg) * -1;
-								lb = (bright - lb) * -1;
-							}
-
-							out[0] += lr * frac;
-							out[1] += lg * frac;
-							out[2] += lb * frac;
-							changed = true;
 						}
+						lr = light->GetRed() / 255.0f * gl_lights_intensity;
+						lg = light->GetGreen() / 255.0f * gl_lights_intensity;
+						lb = light->GetBlue() / 255.0f * gl_lights_intensity;
+						if (light->IsSubtractive())
+						{
+							float bright = FVector3(lr, lg, lb).Length();
+							FVector3 lightColor(lr, lg, lb);
+							lr = (bright - lr) * -1;
+							lg = (bright - lg) * -1;
+							lb = (bright - lb) * -1;
+						}
+
+						out[0] += lr * frac;
+						out[1] += lg * frac;
+						out[2] += lb * frac;
+						changed = true;
 					}
 				}
 			}
-			node = node->nextLight;
 		}
 	}
 

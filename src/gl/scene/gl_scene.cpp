@@ -39,6 +39,7 @@
 */
 
 #include "gl/system/gl_system.h"
+#include "gl/scene/gl_lightgrid.h"
 #include "gi.h"
 #include "m_png.h"
 #include "m_random.h"
@@ -885,7 +886,8 @@ void FGLRenderer::SetFixedColormap (player_t *player)
 extern bool CLIENTDEMO_IsInFreeSpectateMode(); // [AK]
 
 sector_t * FGLRenderer::RenderViewpoint (AActor * camera, GL_IRECT * bounds, float fov, float ratio, float fovratio, bool mainview, bool toscreen)
-{       
+{
+	FScopedSpriteLightCache spriteLightCache;
 	// [BB] Check if stereo rendering is supported.
 	GLboolean supportsStereo = false;
 	GLboolean supportsBuffered = false;
