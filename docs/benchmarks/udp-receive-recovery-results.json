@@ -1,0 +1,63 @@
+{
+  "baseline_commit": "d4cf8fa1afa054077cb83667e0e65ef917f8f3f9",
+  "udp_queue": [
+    "PASS: 12 buffer/query/set combinations and failed socket creation.",
+    "Before: receive_buffer=65536 bytes sent=512 received=64 lost=448",
+    "After: receive_buffer=4194304 bytes sent=512 received=512 lost=0",
+    "Before: receive_buffer=65536 bytes sent=512 received=64 lost=448",
+    "After: receive_buffer=4194304 bytes sent=512 received=512 lost=0",
+    "Before: receive_buffer=65536 bytes sent=512 received=64 lost=448",
+    "After: receive_buffer=4194304 bytes sent=512 received=512 lost=0"
+  ],
+  "packet_recovery": [
+    "PASS: 600-packet gap, 10000 ordered/duplicate packets, 1000 recovery traces, unreliable framing, and window boundary.",
+    "Gap regression: original requested 345 packets; corrected requested 1."
+  ],
+  "packet_recovery_asan_ubsan": "passed on AlmaLinux GCC C++23; Windows native tests use clang-cl C++26",
+  "network_correctness": {
+    "packets": 1000,
+    "byte_identical_in_order": true,
+    "reconfigure": true,
+    "orderly_shutdown": true,
+    "sha256": "49d2b88d56ffaf2387952783cd1500844ce64ad388e0cbda5f053a652ffa0a7c",
+    "serial": "[11:13:45] MTNETBENCH packets=1000 wall_ms=49.989 encode_send_ms=9.725 launch_owner_ms=48.773 threaded=0",
+    "threaded": "[11:13:46] MTNETBENCH packets=1000 wall_ms=13.354 encode_send_ms=10.686 launch_owner_ms=5.738 threaded=1"
+  },
+  "january_client_compatibility": [
+    {
+      "run": 0,
+      "threaded": false,
+      "evidence": [
+        "[11:14:06] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+        "[11:14:10] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+        "[11:14:10] MTBENCH sample remaining=175 think_ms=6.065 monsters_ticked=23241 targeted=23241",
+        "[11:14:12] MTBENCH sample remaining=140 think_ms=107.600 monsters_ticked=23241 targeted=23241",
+        "[11:14:14] MTBENCH sample remaining=105 think_ms=6.981 monsters_ticked=23241 targeted=23241",
+        "[11:14:16] MTBENCH sample remaining=70 think_ms=47.843 monsters_ticked=23241 targeted=23241",
+        "[11:14:18] MTBENCH sample remaining=35 think_ms=56.457 monsters_ticked=23241 targeted=23241",
+        "[11:14:19] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+        "[11:14:19] MTBENCH commands calls=0 encode_ms=0.000",
+        "[11:14:19] MTBENCH spatial checked_links=0 reference_ms=0.000",
+        "[11:14:19] MTBENCH done samples=175 mean_ms=47.716 p95_ms=106.342 max_ms=134.366"
+      ]
+    },
+    {
+      "run": 0,
+      "threaded": true,
+      "evidence": [
+        "[11:14:21] MTBENCH pending enabled=1 netstate=3 gamestate=4",
+        "[11:14:23] MTBENCH start tics=175 living=23241 activated=23241 missing=0",
+        "[11:14:23] MTBENCH sample remaining=175 think_ms=6.951 monsters_ticked=23241 targeted=23241",
+        "[11:14:26] MTBENCH sample remaining=140 think_ms=119.439 monsters_ticked=23241 targeted=23241",
+        "[11:14:27] MTBENCH sample remaining=105 think_ms=9.347 monsters_ticked=23241 targeted=23241",
+        "[11:14:29] MTBENCH sample remaining=70 think_ms=61.835 monsters_ticked=23241 targeted=23241",
+        "[11:14:31] MTBENCH sample remaining=35 think_ms=63.753 monsters_ticked=23241 targeted=23241",
+        "[11:14:33] MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+        "[11:14:33] MTBENCH commands calls=0 encode_ms=0.000",
+        "[11:14:33] MTBENCH spatial checked_links=0 reference_ms=0.000",
+        "[11:14:33] MTBENCH done samples=175 mean_ms=55.575 p95_ms=126.991 max_ms=141.036"
+      ]
+    }
+  ],
+  "timing_scope": "UDP loss and retransmission-count comparisons only; other runtime timings are smoke evidence, not paired performance results."
+}

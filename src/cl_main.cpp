@@ -484,7 +484,7 @@ static	LONG				g_lPacketSequence[PACKET_BUFFER_SIZE];
 static	LONG				g_lPacketSize[PACKET_BUFFER_SIZE];
 
 // This is the index of the incoming packet.
-static	BYTE				g_bPacketNum;
+static	unsigned int		g_bPacketNum;
 
 // This is the current position in the received packet buffer.
 static	LONG				g_lCurrentPosition;
@@ -1334,6 +1334,7 @@ void CLIENT_CheckForMissingPackets( void )
 {
 	LONG	lIdx;
 	LONG	lIdx2;
+	unsigned int missingCount = 0;
 
 	// We already told the server we're missing packets a little bit ago. No need
 	// to do it again.
@@ -1380,22 +1381,22 @@ void CLIENT_CheckForMissingPackets( void )
 
 				g_LocalBuffer.ByteStream.WriteLong( lIdx );
 				CLIENTSTATISTICS_AddToMissingPacketsRequested ( 1 );
+				++missingCount;
 
-				// [Leo] Print how many packets we missed.
-				// [AK] This should only appear after the client is fully connected.
-				if (( cl_showpacketloss ) && ( StatusBar != nullptr ) && ( CLIENT_GetConnectionState( ) == CTS_ACTIVE ))
-				{
-					FString message;
-					message.Format( "Client missed %d packets.", static_cast<int>( g_lHighestReceivedSequence - g_lLastParsedSequence ));
-
-					DHUDMessageFadeOut *msg = new DHUDMessageFadeOut( SmallFont, message, 1.5f, 0.9f, 0, 0, CR_GREEN, 2.f, 0.35f );
-					StatusBar->AttachMessage( msg, MAKE_ID( 'P', 'C', 'K', 'T' ));
-				}
 			}
 		}
 
 		// When we're done, write -1 to indicate that we're finished.
 		g_LocalBuffer.ByteStream.WriteLong( -1 );
+	}
+
+	// Count only absent packets, and replace the HUD message once per request batch.
+	if (( missingCount != 0 ) && ( cl_showpacketloss ) && ( StatusBar != nullptr ) && ( CLIENT_GetConnectionState( ) == CTS_ACTIVE ))
+	{
+		FString message;
+		message.Format( "Client missed %d packets.", static_cast<int>( missingCount ));
+		DHUDMessageFadeOut *msg = new DHUDMessageFadeOut( SmallFont, message, 1.5f, 0.9f, 0, 0, CR_GREEN, 2.f, 0.35f );
+		StatusBar->AttachMessage( msg, MAKE_ID( 'P', 'C', 'K', 'T' ));
 	}
 
 	// Don't send out a request for the missing packets for another 1/4 second.
@@ -1449,7 +1450,8 @@ bool CLIENT_ReadPacketHeader( BYTESTREAM_s *pByteStream )
 	if ( lSequence > g_lHighestReceivedSequence )
 		g_lHighestReceivedSequence = lSequence;
 
-	g_bPacketNum++;
+	// PACKET_BUFFER_SIZE may exceed the 256 slots addressable by a BYTE.
+	g_bPacketNum = ( g_bPacketNum + 1 ) % PACKET_BUFFER_SIZE;
 
 	return ( false );
 }

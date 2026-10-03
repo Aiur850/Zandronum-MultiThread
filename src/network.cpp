@@ -1955,6 +1955,25 @@ static SOCKET network_AllocateSocket( void )
 		static char network_AllocateSocket[] = "network_AllocateSocket: Couldn't create socket!";
 		network_Error( network_AllocateSocket );
 	}
+	else
+	{
+		// Rendering or simulation can delay receive calls. Keep incoming bursts
+		// queued in the OS instead of dropping them during a slow frame.
+		const int desiredReceiveBuffer = 4 * 1024 * 1024;
+		int receiveBuffer = 0;
+#ifdef __WIN32__
+		int optionLength = sizeof( receiveBuffer );
+#else
+		socklen_t optionLength = sizeof( receiveBuffer );
+#endif
+		if ( getsockopt( Socket, SOL_SOCKET, SO_RCVBUF, reinterpret_cast<char *>( &receiveBuffer ), &optionLength ) == 0
+			&& receiveBuffer < desiredReceiveBuffer )
+		{
+			// This is best effort: OS limits may clamp or reject the request.
+			// Keep a usable socket and never reduce an already larger buffer.
+			setsockopt( Socket, SOL_SOCKET, SO_RCVBUF, reinterpret_cast<const char *>( &desiredReceiveBuffer ), sizeof( desiredReceiveBuffer ));
+		}
+	}
 
 	return ( Socket );
 }
