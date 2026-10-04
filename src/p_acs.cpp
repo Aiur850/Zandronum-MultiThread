@@ -3750,7 +3750,7 @@ void DLevelScript::Serialize (FArchive &arc)
 
 	if (arc.IsLoading())
 	{
-		localvars = new SDWORD[numlocalvars];
+		localvars = static_cast<unsigned>(numlocalvars) <= LOCAL_SIZE ? inlineLocalVars : new SDWORD[numlocalvars];
 	}
 	for (i = 0; i < (DWORD)numlocalvars; i++)
 	{
@@ -3807,7 +3807,7 @@ DLevelScript::DLevelScript ()
 
 DLevelScript::~DLevelScript ()
 {
-	if (localvars != NULL)
+	if (localvars != NULL && localvars != inlineLocalVars)
 		delete[] localvars;
 	localvars = NULL;
 }
@@ -13141,7 +13141,7 @@ DLevelScript::DLevelScript (AActor *who, line_t *where, int num, const ScriptPtr
 	script = num;
 	assert(code->VarCount >= code->ArgCount);
 	numlocalvars = code->VarCount;
-	localvars = new SDWORD[code->VarCount];
+	localvars = code->VarCount <= LOCAL_SIZE ? inlineLocalVars : new SDWORD[code->VarCount];
 	memset(localvars, 0, code->VarCount * sizeof(SDWORD));
 	for (int i = 0; i < MIN<int>(argcount, code->ArgCount); ++i)
 	{
@@ -13157,7 +13157,8 @@ DLevelScript::DLevelScript (AActor *who, line_t *where, int num, const ScriptPtr
 	// [BC] Since the server doesn't have a screen, we have to save the active font some
 	// other way.
 	// [TP] We need to store this as activefontname instead.
-	activefontname = "SmallFont";
+	static const FString defaultFontName("SmallFont");
+	activefontname = defaultFontName;
 
 	// [AK] Check if this is an event script triggered by GAMEEVENT_ACTOR_DAMAGED or
 	// GAMEEVENT_ACTOR_DAMAGED_PREMOD. This is where we initialize the script's target,

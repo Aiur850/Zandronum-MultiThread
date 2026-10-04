@@ -1064,6 +1064,9 @@ protected:
 	DLevelScript	*next, *prev;
 	int				script;
 	SDWORD			*localvars;
+	// Most event scripts use the default local count. Keep their variables
+	// with the script; larger scripts retain the heap allocation fallback.
+	SDWORD			inlineLocalVars[LOCAL_SIZE];
 	int				numlocalvars;
 	int				*pc;
 	EScriptState	state;

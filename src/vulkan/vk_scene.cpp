@@ -226,6 +226,14 @@ VkDescriptorSet SceneFrame::Descriptors(const SceneBindings &bindings)
         key[2+i*2]=std::bit_cast<uint64_t>(bindings.samplers[i]->handle);
     }
     if(auto found=descriptors.find(key);found!=descriptors.end())return found->second;
+    // A descriptor layout belongs to one ScenePipeline. Retaining each unique
+    // binding here keeps its resources alive until the frame fence retires,
+    // without repeating shared ownership updates for every batch that uses it.
+    retained.push_back(bindings.pipeline);
+    for(unsigned i=0;i<bindings.pipeline->textureCount;++i)
+    {
+        retained.push_back(bindings.textures[i]);retained.push_back(bindings.samplers[i]);
+    }
     VkDescriptorSet set;
     for (;;)
     {
@@ -286,12 +294,10 @@ void SceneFrame::Draw(const DrawList &list, const std::function<SceneBindings(co
     {
         auto bindings = resolve(batch.key);
         if (!bindings.pipeline) throw std::invalid_argument("Missing scene pipeline");
-        retained.push_back(bindings.pipeline);
         for (unsigned i=0; i<bindings.pipeline->textureCount; ++i)
         {
             if (!bindings.textures[i] || !bindings.samplers[i] || bindings.textures[i] == color || bindings.textures[i] == this->resolve)
                 throw std::invalid_argument("Invalid scene texture or attachment feedback loop");
-            retained.push_back(bindings.textures[i]); retained.push_back(bindings.samplers[i]);
             if (bindings.textures[i]->layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL)
             {
                 EndRendering();

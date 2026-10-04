@@ -30,6 +30,8 @@ struct Texture
     GLint minFilter=GL_NEAREST_MIPMAP_LINEAR, magFilter=GL_LINEAR, wrapS=GL_REPEAT, wrapT=GL_REPEAT;
     float anisotropy=1;
     bool mipmap=false;
+    std::array<uint64_t,5> samplerKey{};
+    std::shared_ptr<SceneSampler> sampler;
 };
 struct Shader { GLenum stage=0; std::string source, error; };
 struct Program
@@ -102,6 +104,8 @@ public:
     using PipelineKey=std::array<uint64_t,31>;
     using SamplerKey=std::array<uint64_t,5>;
     std::map<PipelineKey,std::shared_ptr<ScenePipeline>> pipelines;
+    PipelineKey lastPipelineKey{};
+    std::shared_ptr<ScenePipeline> lastPipeline;
     std::map<SamplerKey,std::shared_ptr<SceneSampler>> samplerCache;
     std::unordered_map<uint64_t,std::shared_ptr<ScenePipeline>> pipelineIDs;
     std::unordered_map<uint64_t,std::shared_ptr<SceneSampler>> samplerIDs;
@@ -228,7 +232,9 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
     {
         ProfileScope measure(ProfilePhase::Sampler,64);
         SamplerKey k{uint64_t(texture.minFilter),uint64_t(texture.magFilter),uint64_t(texture.wrapS),uint64_t(texture.wrapT),std::bit_cast<uint32_t>(texture.anisotropy)};
-        if(auto it=samplerCache.find(k);it!=samplerCache.end())return it->second;
+        if(texture.sampler && texture.samplerKey==k)return texture.sampler;
+        if(auto it=samplerCache.find(k);it!=samplerCache.end())
+        {texture.samplerKey=k;return texture.sampler=it->second;}
         VkSamplerCreateInfo info{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
         info.magFilter=texture.magFilter==GL_NEAREST?VK_FILTER_NEAREST:VK_FILTER_LINEAR;
         info.minFilter=(texture.minFilter==GL_NEAREST || texture.minFilter==GL_NEAREST_MIPMAP_NEAREST || texture.minFilter==GL_NEAREST_MIPMAP_LINEAR)?VK_FILTER_NEAREST:VK_FILTER_LINEAR;
@@ -240,7 +246,8 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
         info.anisotropyEnable=device.samplerAnisotropy && texture.anisotropy>1;
         info.maxAnisotropy=std::clamp(texture.anisotropy,1.f,device.properties.limits.maxSamplerAnisotropy);
         auto result=std::make_shared<SceneSampler>(device,info);samplerCache.emplace(k,result);
-        samplerIDs.emplace(reinterpret_cast<uint64_t>(result.get()),result);return result;
+        samplerIDs.emplace(reinterpret_cast<uint64_t>(result.get()),result);
+        texture.samplerKey=k;return texture.sampler=result;
     }
     void Capture(GLenum mode,std::span<const Vertex> vertices)
     {
@@ -285,7 +292,13 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
         size_t keyIndex=19;
         for(auto s:{ps.stencilFront,ps.stencilBack})
             for(uint64_t value:{uint64_t(s.failOp),uint64_t(s.passOp),uint64_t(s.depthFailOp),uint64_t(s.compareOp),uint64_t(s.compareMask),uint64_t(s.writeMask)})pkey[keyIndex++]=value;
-        auto &pipeline=pipelines[pkey];if(!pipeline){pipeline=std::make_shared<ScenePipeline>(device,*program.effect,ps);pipelineIDs.emplace(reinterpret_cast<uint64_t>(pipeline.get()),pipeline);}
+        if(!lastPipeline || lastPipelineKey!=pkey)
+        {
+            auto &entry=pipelines[pkey];
+            if(!entry){entry=std::make_shared<ScenePipeline>(device,*program.effect,ps);pipelineIDs.emplace(reinterpret_cast<uint64_t>(entry.get()),entry);}
+            lastPipeline=entry;lastPipelineKey=pkey;
+        }
+        const auto &pipeline=lastPipeline;
         auto drawkey=key;drawkey.pipeline=reinterpret_cast<uint64_t>(pipeline.get());
         if(!enabled.contains(GL_SCISSOR_TEST))drawkey.scissor={0,0,int(ColorTarget()->extent.width),int(ColorTarget()->extent.height)};
         for(unsigned i=0;i<pipeline->textureCount;++i)
