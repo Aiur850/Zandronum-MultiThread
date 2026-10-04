@@ -1,0 +1,412 @@
+{
+  "date": "2026-10-04",
+  "baseline_commit": "f89298a3a273ec3887e88814ba795ab35cde4a02",
+  "cpu": "AMD Ryzen 9 7950X",
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "resolution": [
+    1920,
+    1080
+  ],
+  "renderer": "native Vulkan 1.4",
+  "seconds_per_run": 10,
+  "runs_per_build_per_case": 3,
+  "order": "old/new, new/old, old/new",
+  "audio": "enabled; Windows process output muted",
+  "vsync": false,
+  "fps_cap": false,
+  "validation": false,
+  "diagnostics": false,
+  "baseline_binary_sha256": "be984b060c612e2e42968f431b09adaea3f6c2c299fa2edc1442cb2af5d6b9e0",
+  "candidate_binary_sha256": "11d9e096357658fc3fe8007c222c0f87dd9581b13cb23f3539444d51a1c3949a",
+  "config_sha256": "9e11ef1bb6a2607d0cad295dd7503788c358d707967804519845318e2a028da3",
+  "cases": {
+    "sf227": {
+      "old": {
+        "runs": [
+          {
+            "run": 0,
+            "frames": 114,
+            "mean_ms": 88.2837,
+            "p95_ms": 170.4344,
+            "fps": 11.327,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=11325 activated=10607 missing=718",
+              "FRAMEBENCH done frames=114 mean_ms=88.2837 p95_ms=170.4344 fps=11.327",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=114 mean_ms=15.7208 p95_ms=29.4844 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=114 sort_items=401609 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          },
+          {
+            "run": 1,
+            "frames": 121,
+            "mean_ms": 82.8349,
+            "p95_ms": 146.513,
+            "fps": 12.072,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=11325 activated=10607 missing=718",
+              "FRAMEBENCH done frames=121 mean_ms=82.8349 p95_ms=146.5130 fps=12.072",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=121 mean_ms=14.3211 p95_ms=26.6076 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=121 sort_items=425608 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          },
+          {
+            "run": 2,
+            "frames": 123,
+            "mean_ms": 82.221,
+            "p95_ms": 143.3561,
+            "fps": 12.162,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=11325 activated=10607 missing=718",
+              "FRAMEBENCH done frames=123 mean_ms=82.2210 p95_ms=143.3561 fps=12.162",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=123 mean_ms=14.7204 p95_ms=25.4308 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=123 sort_items=432307 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          }
+        ],
+        "median_fps": 12.072
+      },
+      "new": {
+        "runs": [
+          {
+            "run": 0,
+            "frames": 234,
+            "mean_ms": 42.8127,
+            "p95_ms": 101.9317,
+            "fps": 23.358,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=11325 activated=10607 missing=718",
+              "FRAMEBENCH done frames=234 mean_ms=42.8127 p95_ms=101.9317 fps=23.358",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=234 mean_ms=6.8747 p95_ms=9.6110 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=234 sort_items=810731 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          },
+          {
+            "run": 1,
+            "frames": 222,
+            "mean_ms": 45.2465,
+            "p95_ms": 105.7815,
+            "fps": 22.101,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=11325 activated=10607 missing=718",
+              "FRAMEBENCH done frames=222 mean_ms=45.2465 p95_ms=105.7815 fps=22.101",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=222 mean_ms=7.0755 p95_ms=9.9486 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=222 sort_items=767963 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          },
+          {
+            "run": 2,
+            "frames": 211,
+            "mean_ms": 47.4911,
+            "p95_ms": 109.421,
+            "fps": 21.057,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=11325 activated=10607 missing=718",
+              "FRAMEBENCH done frames=211 mean_ms=47.4911 p95_ms=109.4210 fps=21.057",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=211 mean_ms=7.1143 p95_ms=10.1265 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=211 sort_items=732518 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          }
+        ],
+        "median_fps": 22.101
+      },
+      "median_fps_improvement_percent": 83.07654075546719
+    },
+    "nuts": {
+      "old": {
+        "runs": [
+          {
+            "run": 0,
+            "frames": 8,
+            "mean_ms": 1316.8816,
+            "p95_ms": 1951.0423,
+            "fps": 0.759,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=10606 activated=10606 missing=0",
+              "FRAMEBENCH done frames=8 mean_ms=1316.8816 p95_ms=1951.0423 fps=0.759",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=8 mean_ms=62.7704 p95_ms=84.7538 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=8 sort_items=230567 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          },
+          {
+            "run": 1,
+            "frames": 8,
+            "mean_ms": 1301.4007,
+            "p95_ms": 1918.729,
+            "fps": 0.768,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=10606 activated=10606 missing=0",
+              "FRAMEBENCH done frames=8 mean_ms=1301.4007 p95_ms=1918.7290 fps=0.768",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=8 mean_ms=61.9907 p95_ms=74.6353 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=8 sort_items=230168 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          },
+          {
+            "run": 2,
+            "frames": 8,
+            "mean_ms": 1298.7811,
+            "p95_ms": 1945.6811,
+            "fps": 0.77,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=10606 activated=10606 missing=0",
+              "FRAMEBENCH done frames=8 mean_ms=1298.7811 p95_ms=1945.6811 fps=0.770",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=8 mean_ms=63.0655 p95_ms=75.8090 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=8 sort_items=231325 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          }
+        ],
+        "median_fps": 0.768
+      },
+      "new": {
+        "runs": [
+          {
+            "run": 0,
+            "frames": 9,
+            "mean_ms": 1197.6512,
+            "p95_ms": 1897.1955,
+            "fps": 0.835,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=10606 activated=10606 missing=0",
+              "FRAMEBENCH done frames=9 mean_ms=1197.6512 p95_ms=1897.1955 fps=0.835",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=9 mean_ms=45.9671 p95_ms=54.9595 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=9 sort_items=258302 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          },
+          {
+            "run": 1,
+            "frames": 9,
+            "mean_ms": 1194.3491,
+            "p95_ms": 1964.3057,
+            "fps": 0.837,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=10606 activated=10606 missing=0",
+              "FRAMEBENCH done frames=9 mean_ms=1194.3491 p95_ms=1964.3057 fps=0.837",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=9 mean_ms=45.8462 p95_ms=59.5305 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=9 sort_items=258129 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          },
+          {
+            "run": 2,
+            "frames": 8,
+            "mean_ms": 1262.684,
+            "p95_ms": 1871.7856,
+            "fps": 0.792,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=10606 activated=10606 missing=0",
+              "FRAMEBENCH done frames=8 mean_ms=1262.6840 p95_ms=1871.7856 fps=0.792",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=8 mean_ms=45.7263 p95_ms=53.8055 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=8 sort_items=230857 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          }
+        ],
+        "median_fps": 0.835
+      },
+      "median_fps_improvement_percent": 8.723958333333325
+    },
+    "map01": {
+      "old": {
+        "runs": [
+          {
+            "run": 0,
+            "frames": 17463,
+            "mean_ms": 0.5727,
+            "p95_ms": 0.681,
+            "fps": 1746.142,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=19 activated=19 missing=0",
+              "FRAMEBENCH done frames=17463 mean_ms=0.5727 p95_ms=0.6810 fps=1746.142",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=17463 mean_ms=0.1065 p95_ms=0.1363 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=1286486 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          },
+          {
+            "run": 1,
+            "frames": 16896,
+            "mean_ms": 0.5919,
+            "p95_ms": 0.6614,
+            "fps": 1689.536,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=19 activated=19 missing=0",
+              "FRAMEBENCH done frames=16896 mean_ms=0.5919 p95_ms=0.6614 fps=1689.536",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=16896 mean_ms=0.1228 p95_ms=0.1483 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=1244326 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          },
+          {
+            "run": 2,
+            "frames": 17052,
+            "mean_ms": 0.5865,
+            "p95_ms": 0.66,
+            "fps": 1705.164,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=19 activated=19 missing=0",
+              "FRAMEBENCH done frames=17052 mean_ms=0.5865 p95_ms=0.6600 fps=1705.164",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=17052 mean_ms=0.1194 p95_ms=0.1527 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=1255669 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          }
+        ],
+        "median_fps": 1705.164
+      },
+      "new": {
+        "runs": [
+          {
+            "run": 0,
+            "frames": 23884,
+            "mean_ms": 0.4187,
+            "p95_ms": 0.5005,
+            "fps": 2388.344,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=19 activated=19 missing=0",
+              "FRAMEBENCH done frames=23884 mean_ms=0.4187 p95_ms=0.5005 fps=2388.344",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=23884 mean_ms=0.0824 p95_ms=0.1004 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=1759522 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          },
+          {
+            "run": 1,
+            "frames": 24173,
+            "mean_ms": 0.4137,
+            "p95_ms": 0.485,
+            "fps": 2417.254,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=19 activated=19 missing=0",
+              "FRAMEBENCH done frames=24173 mean_ms=0.4137 p95_ms=0.4850 fps=2417.254",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=24173 mean_ms=0.0817 p95_ms=0.0975 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=1780907 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          },
+          {
+            "run": 2,
+            "frames": 23815,
+            "mean_ms": 0.4199,
+            "p95_ms": 0.5136,
+            "fps": 2381.422,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=19 activated=19 missing=0",
+              "FRAMEBENCH done frames=23815 mean_ms=0.4199 p95_ms=0.5136 fps=2381.422",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=23815 mean_ms=0.0809 p95_ms=0.0987 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=1754612 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          }
+        ],
+        "median_fps": 2388.344
+      },
+      "median_fps_improvement_percent": 40.0653544175223
+    },
+    "nuts-freeze": {
+      "old": {
+        "runs": [
+          {
+            "run": 0,
+            "frames": 240,
+            "mean_ms": 41.7097,
+            "p95_ms": 43.9056,
+            "fps": 23.975,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=10606 activated=10606 missing=0",
+              "FRAMEBENCH done frames=240 mean_ms=41.7097 p95_ms=43.9056 fps=23.975",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=1 frames=240 mean_ms=24.4431 p95_ms=26.1066 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=240 sort_items=5454480 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          },
+          {
+            "run": 1,
+            "frames": 237,
+            "mean_ms": 42.2867,
+            "p95_ms": 45.1053,
+            "fps": 23.648,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=10606 activated=10606 missing=0",
+              "FRAMEBENCH done frames=237 mean_ms=42.2867 p95_ms=45.1053 fps=23.648",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=1 frames=237 mean_ms=25.0150 p95_ms=27.1856 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=237 sort_items=5386299 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          },
+          {
+            "run": 2,
+            "frames": 237,
+            "mean_ms": 42.2291,
+            "p95_ms": 44.4788,
+            "fps": 23.68,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=10606 activated=10606 missing=0",
+              "FRAMEBENCH done frames=237 mean_ms=42.2291 p95_ms=44.4788 fps=23.680",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=1 frames=237 mean_ms=24.8119 p95_ms=26.5090 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=237 sort_items=5502903 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          }
+        ],
+        "median_fps": 23.68
+      },
+      "new": {
+        "runs": [
+          {
+            "run": 0,
+            "frames": 351,
+            "mean_ms": 28.5044,
+            "p95_ms": 31.0942,
+            "fps": 35.082,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=10606 activated=10606 missing=0",
+              "FRAMEBENCH done frames=351 mean_ms=28.5044 p95_ms=31.0942 fps=35.082",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=1 frames=351 mean_ms=19.8353 p95_ms=21.5793 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=351 sort_items=7706205 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          },
+          {
+            "run": 1,
+            "frames": 331,
+            "mean_ms": 30.2174,
+            "p95_ms": 32.0261,
+            "fps": 33.093,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=10606 activated=10606 missing=0",
+              "FRAMEBENCH done frames=331 mean_ms=30.2174 p95_ms=32.0261 fps=33.093",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=1 frames=331 mean_ms=20.7968 p95_ms=21.8482 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=331 sort_items=7685489 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          },
+          {
+            "run": 2,
+            "frames": 341,
+            "mean_ms": 29.3587,
+            "p95_ms": 30.7305,
+            "fps": 34.061,
+            "evidence": [
+              "Native Vulkan 1.4 renderer: NVIDIA GeForce RTX 4090",
+              "Resolution: 1920 x 1080",
+              "MTBENCH start tics=21000 living=10606 activated=10606 missing=0",
+              "FRAMEBENCH done frames=341 mean_ms=29.3587 p95_ms=30.7305 fps=34.061",
+              "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=1 frames=341 mean_ms=20.3190 p95_ms=21.2104 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=341 sort_items=7626806 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+            ]
+          }
+        ],
+        "median_fps": 34.061
+      },
+      "median_fps_improvement_percent": 43.83868243243243
+    }
+  }
+}

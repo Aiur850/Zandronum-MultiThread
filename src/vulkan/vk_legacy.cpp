@@ -7,6 +7,7 @@
 #include "vk_scene.h"
 #include "vk_swapchain.h"
 #include "vk_matrix.h"
+#include "vk_profile.h"
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -98,8 +99,10 @@ public:
     std::map<GLuint,std::vector<std::byte>> buffers;
     std::map<GLuint,Target> targets;
     std::map<GLuint,std::shared_ptr<Image>> renderbuffers;
-    std::map<std::vector<uint64_t>,std::shared_ptr<ScenePipeline>> pipelines;
-    std::map<std::vector<uint64_t>,std::shared_ptr<SceneSampler>> samplerCache;
+    using PipelineKey=std::array<uint64_t,31>;
+    using SamplerKey=std::array<uint64_t,5>;
+    std::map<PipelineKey,std::shared_ptr<ScenePipeline>> pipelines;
+    std::map<SamplerKey,std::shared_ptr<SceneSampler>> samplerCache;
     std::unordered_map<uint64_t,std::shared_ptr<ScenePipeline>> pipelineIDs;
     std::unordered_map<uint64_t,std::shared_ptr<SceneSampler>> samplerIDs;
     GLuint nextID=1,programID=0,arrayBuffer=0,indexBuffer=0,targetID=0,renderbufferID=0;
@@ -176,6 +179,7 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
     }
     ~LegacyContext()
     {
+        sceneProfile.Report();
         // No command can reference a destroyed texture, descriptor or pipeline.
         try { Flush();Scene().EndRendering();Frame().Submit();device.WaitIdle(); } catch(...) { device.DeviceWaitIdle(device.device); }
         frames={};scenes={};swapchain.reset();
@@ -222,7 +226,8 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
     }
     std::shared_ptr<SceneSampler> Sampler(Texture &texture)
     {
-        std::vector<uint64_t> k{uint64_t(texture.minFilter),uint64_t(texture.magFilter),uint64_t(texture.wrapS),uint64_t(texture.wrapT),std::bit_cast<uint32_t>(texture.anisotropy)};
+        ProfileScope measure(ProfilePhase::Sampler,64);
+        SamplerKey k{uint64_t(texture.minFilter),uint64_t(texture.magFilter),uint64_t(texture.wrapS),uint64_t(texture.wrapT),std::bit_cast<uint32_t>(texture.anisotropy)};
         if(auto it=samplerCache.find(k);it!=samplerCache.end())return it->second;
         VkSamplerCreateInfo info{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
         info.magFilter=texture.magFilter==GL_NEAREST?VK_FILTER_NEAREST:VK_FILTER_LINEAR;
@@ -239,6 +244,7 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
     }
     void Capture(GLenum mode,std::span<const Vertex> vertices)
     {
+        ProfileScope measure(ProfilePhase::Capture,64);
         auto &program=programs.at(programID);
         if(!program.effect)throw std::runtime_error("Drawing with an unlinked native effect");
         effectState.modelView=modelView.values.back();effectState.projection=projection.values.back();
@@ -275,8 +281,10 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
         ps.depthBias=enabled.contains(GL_POLYGON_OFFSET_FILL);
         const auto targetDepth=targetID?(targets.at(targetID).depthImage!=nullptr):true;
         ps.depth=ps.stencil=targetDepth?VK_FORMAT_D32_SFLOAT_S8_UINT:VK_FORMAT_UNDEFINED;
-        std::vector<uint64_t> pkey{programID,uint64_t(ps.samples),uint64_t(ps.topology),ps.cull,uint64_t(ps.front),ps.depthTest,ps.depthWrite,ps.depthClamp,uint64_t(ps.depthCompare),ps.stencilTest,ps.blend,uint64_t(ps.sourceBlend),uint64_t(ps.destinationBlend),uint64_t(ps.blendOperation),ps.colorMask,ps.depthBias,std::bit_cast<uint32_t>(ps.biasConstant),std::bit_cast<uint32_t>(ps.biasSlope),uint64_t(ps.depth)};
-        for(auto s:{ps.stencilFront,ps.stencilBack}) { pkey.insert(pkey.end(),{uint64_t(s.failOp),uint64_t(s.passOp),uint64_t(s.depthFailOp),uint64_t(s.compareOp),s.compareMask,s.writeMask}); }
+        PipelineKey pkey{programID,uint64_t(ps.samples),uint64_t(ps.topology),ps.cull,uint64_t(ps.front),ps.depthTest,ps.depthWrite,ps.depthClamp,uint64_t(ps.depthCompare),ps.stencilTest,ps.blend,uint64_t(ps.sourceBlend),uint64_t(ps.destinationBlend),uint64_t(ps.blendOperation),ps.colorMask,ps.depthBias,std::bit_cast<uint32_t>(ps.biasConstant),std::bit_cast<uint32_t>(ps.biasSlope),uint64_t(ps.depth)};
+        size_t keyIndex=19;
+        for(auto s:{ps.stencilFront,ps.stencilBack})
+            for(uint64_t value:{uint64_t(s.failOp),uint64_t(s.passOp),uint64_t(s.depthFailOp),uint64_t(s.compareOp),uint64_t(s.compareMask),uint64_t(s.writeMask)})pkey[keyIndex++]=value;
         auto &pipeline=pipelines[pkey];if(!pipeline){pipeline=std::make_shared<ScenePipeline>(device,*program.effect,ps);pipelineIDs.emplace(reinterpret_cast<uint64_t>(pipeline.get()),pipeline);}
         auto drawkey=key;drawkey.pipeline=reinterpret_cast<uint64_t>(pipeline.get());
         if(!enabled.contains(GL_SCISSOR_TEST))drawkey.scissor={0,0,int(ColorTarget()->extent.width),int(ColorTarget()->extent.height)};
@@ -294,12 +302,18 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
     }
     void Swap()
     {
+        {
+        ProfileScope measure(ProfilePhase::Present);
         Flush();Scene().EndRendering();
         screenColor->Barrier(Frame().command,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
             VK_ACCESS_2_MEMORY_WRITE_BIT|VK_ACCESS_2_MEMORY_READ_BIT,VK_PIPELINE_STAGE_2_BLIT_BIT,VK_ACCESS_2_TRANSFER_READ_BIT);
         Frame().Submit();
         if(swapchain->Begin())swapchain->Present(*screenColor);
-        frameIndex=(frameIndex+1)%2;Scene().Reset(Frame().Begin());BindTarget();
+        frameIndex=(frameIndex+1)%2;
+        { ProfileScope wait(ProfilePhase::ReuseWait);Scene().Reset(Frame().Begin()); }
+        BindTarget();
+        }
+        sceneProfile.EndFrame();
     }
 };
 std::unique_ptr<LegacyContext> context;

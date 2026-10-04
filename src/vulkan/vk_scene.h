@@ -60,6 +60,8 @@ public:
     void Copy(std::shared_ptr<Image> source, std::shared_ptr<Image> destination, const VkImageCopy &region);
     void Blit(std::shared_ptr<Image> source, std::shared_ptr<Image> destination, const VkImageBlit &region);
     uint64_t DrawCalls() const { return drawCalls; }
+    uint64_t UploadAllocations() const { return uploadAllocations; }
+    uint64_t DescriptorAllocations() const { return descriptorAllocations; }
 private:
     void BeginRendering();
     std::shared_ptr<Buffer> UploadBuffer(const void *source, size_t bytes, VkBufferUsageFlags usage);
@@ -71,11 +73,24 @@ private:
     bool windowOrientation = true;
     std::shared_ptr<Image> color, depth, resolve;
     std::vector<std::shared_ptr<void>> retained;
-    struct UploadSlot { std::shared_ptr<Buffer> buffer; size_t capacity; VkBufferUsageFlags usage; };
-    std::vector<UploadSlot> uploads;
-    size_t uploadIndex = 0;
+    struct UploadSlot { std::shared_ptr<Buffer> buffer; size_t capacity=0; };
+    struct UploadPool { std::vector<UploadSlot> slots; size_t index=0; };
+    std::unordered_map<VkBufferUsageFlags,UploadPool> uploads;
     std::vector<VkDescriptorPool> pools;
+    using DescriptorKey=std::array<uint64_t,5>;
+    struct DescriptorHash
+    {
+        size_t operator()(const DescriptorKey &key) const noexcept
+        {
+            size_t hash=0;
+            for(auto value:key)hash^=std::hash<uint64_t>{}(value)+0x9e3779b97f4a7c15ull+(hash<<6)+(hash>>2);
+            return hash;
+        }
+    };
+    std::unordered_map<DescriptorKey,VkDescriptorSet,DescriptorHash> descriptors;
     size_t poolIndex = 0;
     uint64_t drawCalls = 0;
+    uint64_t uploadAllocations = 0;
+    uint64_t descriptorAllocations = 0;
 };
 }

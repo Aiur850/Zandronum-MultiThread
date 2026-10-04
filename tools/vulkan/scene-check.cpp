@@ -96,6 +96,40 @@ int main(int argc, char **argv)
                 Require(!std::memcmp(b+p,expectedStencil.data(),4),"Stencil pixel mismatch");
             }
             Require(scene.DrawCalls()==3,"Unexpected scene draw count");
+            Require(scene.DescriptorAllocations()==2,"Identical scene bindings did not reuse their descriptor");
+        }
+        {
+            const auto usage=VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+            auto color=std::make_shared<zanvk::Image>(device,8,8,VK_FORMAT_R8G8B8A8_UNORM,usage);
+            auto texture=std::make_shared<zanvk::Image>(device,1,1,VK_FORMAT_R8G8B8A8_UNORM,usage);
+            VkSamplerCreateInfo info{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
+            auto sampler=std::make_shared<zanvk::SceneSampler>(device,info);
+            auto pipeline=std::make_shared<zanvk::ScenePipeline>(device,effect,zanvk::PipelineState{});
+            zanvk::EffectState state;state.control[2]=8;
+            auto parameters=effect.Parameters(state);
+            const float range[3]{1,1,1};effect.SetUniform(parameters,effect.FindUniform("colormaprange"),1,3,false,range);
+            std::array<zanvk::Vertex,4> quad;
+            quad[0].position={-1,-1,0,1};quad[1].position={1,-1,0,1};quad[2].position={1,1,0,1};quad[3].position={-1,1,0,1};
+            zanvk::DrawKey key;key.viewport={0,0,8,8,0,1};key.scissor={0,0,8,8};
+            zanvk::DrawList list;list.Append(key,zanvk::Primitive::Quads,quad,parameters);
+            zanvk::SceneFrame scene(device);zanvk::CommandFrame frame(device);
+            const std::array<uint8_t,4> white{255,255,255,255},red{255,0,0,255};
+            uint64_t allocations=0;
+            for(unsigned cycle=0;cycle<4;++cycle)
+            {
+                scene.Reset(frame.Begin());scene.Target(color);
+                if(!(cycle&1))scene.Upload(texture,std::as_bytes(std::span(white)));
+                scene.Clear(VK_IMAGE_ASPECT_COLOR_BIT,{0,0,0,0},1,0,{{0,0},{8,8}});
+                scene.Draw(list,[&](const auto &){return zanvk::SceneBindings{pipeline,{texture,{}},{sampler,{}}};});
+                // A changing transfer/draw order must not churn buffer allocations
+                // or let a later upload overwrite an earlier pending draw.
+                if(cycle&1)scene.Upload(texture,std::as_bytes(std::span(red)));
+                auto pixels=scene.Readback(color);frame.Submit();frame.Wait();
+                for(unsigned i=0;i<8*8*4;++i)Require(static_cast<const uint8_t *>(pixels->mapped)[i]==255,"Upload ordering changed pixels");
+                if(cycle==0)allocations=scene.UploadAllocations();
+                else Require(scene.UploadAllocations()==allocations,"Upload order recreated reusable buffers");
+                Require(scene.DescriptorAllocations()==cycle+1,"Descriptor cache survived a retired frame reset");
+            }
         }
         Require(device.ValidationErrors()==0,"Vulkan validation reported errors");
         std::cout<<"3072 exact scene pixels passed: engine effect, texture upload, alpha, depth, stencil, orientation, copy and retained lifetime\n";

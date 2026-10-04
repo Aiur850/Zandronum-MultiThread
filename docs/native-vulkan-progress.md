@@ -42,6 +42,11 @@ fixed-function shading are outside the implemented engine subset. Existing engin
 calls use full/zero clear masks, width-one lines and smooth shading. Arbitrary
 external OpenGL extensions are not a compatibility target.
 
+## Performance update (2026-10-04)
+
+[Repeated heavy-scene measurements and Vulkan CPU optimizations](native-vulkan-performance-2026-10-04.md).
+The measurements below are historical results from the initial integration.
+
 ## Verification (2026-10-03)
 
 Built x64 Release with Clang 23.1.2, C++26 mode (`-std:c++latest`), `/O2`,

@@ -1,5 +1,7 @@
 #include "vk_scene.h"
+#include "vk_profile.h"
 #include <algorithm>
+#include <bit>
 #include <cstring>
 #include <stdexcept>
 
@@ -45,9 +47,11 @@ void SceneFrame::Reset(VkCommandBuffer next)
 {
     device.RequireOwner();
     if (rendering) throw std::logic_error("End scene rendering before resetting frame storage");
+    descriptors.clear();
     for (auto pool : pools) Check(device.ResetDescriptorPool(device.device, pool, 0), "Reset scene descriptors");
     retained.clear(); color.reset(); depth.reset(); resolve.reset();
-    poolIndex = 0; uploadIndex = 0; drawCalls = 0; command = next;
+    for(auto &[usage,pool]:uploads)pool.index=0;
+    poolIndex = 0; drawCalls = 0; command = next;
 }
 
 void SceneFrame::Transition(Image &image, VkImageLayout layout, VkPipelineStageFlags2 stage, VkAccessFlags2 access)
@@ -137,17 +141,21 @@ void SceneFrame::Clear(VkImageAspectFlags aspects, const std::array<float, 4> &r
 
 std::shared_ptr<Buffer> SceneFrame::UploadBuffer(const void *source, size_t bytes, VkBufferUsageFlags usage)
 {
+    ProfileScope measure(ProfilePhase::Upload);
     if (!bytes) throw std::invalid_argument("Empty scene buffer upload");
     // Reset is reached only after this frame's fence. Each upload within a frame
     // gets a distinct slot, so later CPU copies never overwrite pending GPU reads.
-    if (uploadIndex == uploads.size()) uploads.push_back({{}, 0, 0});
-    auto &slot = uploads[uploadIndex++];
-    if (slot.capacity < bytes || slot.usage != usage)
+    // Texture uploads can appear between any two draws. Separate usage pools
+    // keep that ordering from replacing vertex/index/parameter buffers each frame.
+    auto &pool=uploads[usage];
+    if (pool.index == pool.slots.size()) pool.slots.emplace_back();
+    auto &slot = pool.slots[pool.index++];
+    if (slot.capacity < bytes)
     {
         slot.capacity = std::max(bytes, size_t(65536));
-        slot.usage = usage;
         slot.buffer = std::make_shared<Buffer>(device, slot.capacity, usage,
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+        ++uploadAllocations;
     }
     std::memcpy(slot.buffer->mapped, source, bytes); return slot.buffer;
 }
@@ -210,6 +218,14 @@ void SceneFrame::Upload(std::shared_ptr<Image> image, std::span<const std::byte>
 
 VkDescriptorSet SceneFrame::Descriptors(const SceneBindings &bindings)
 {
+    ProfileScope measure(ProfilePhase::Descriptors,64);
+    DescriptorKey key{std::bit_cast<uint64_t>(bindings.pipeline->descriptorLayout)};
+    for(unsigned i=0;i<bindings.pipeline->textureCount;++i)
+    {
+        key[1+i*2]=std::bit_cast<uint64_t>(bindings.textures[i]->view);
+        key[2+i*2]=std::bit_cast<uint64_t>(bindings.samplers[i]->handle);
+    }
+    if(auto found=descriptors.find(key);found!=descriptors.end())return found->second;
     VkDescriptorSet set;
     for (;;)
     {
@@ -238,6 +254,8 @@ VkDescriptorSet SceneFrame::Descriptors(const SceneBindings &bindings)
         writes[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER; writes[i].pImageInfo = &images[i];
     }
     device.UpdateDescriptorSets(device.device, bindings.pipeline->textureCount, writes.data(), 0, nullptr);
+    ++descriptorAllocations;
+    descriptors.emplace(key,set);
     return set;
 }
 
@@ -245,9 +263,25 @@ void SceneFrame::Draw(const DrawList &list, const std::function<SceneBindings(co
 {
     device.RequireOwner();
     if (list.Batches().empty()) return;
+    ProfileScope measure(ProfilePhase::Record);
+    if(sceneProfile.enabled)
+    {
+        sceneProfile.batches+=list.Batches().size();
+        sceneProfile.vertices+=list.Vertices().size();
+        sceneProfile.parameterBytes+=list.Parameters().size();
+    }
     auto vertices = UploadBuffer(list.Vertices().data(), list.Vertices().size()*sizeof(Vertex), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
     auto indices = UploadBuffer(list.Indices().data(), list.Indices().size()*sizeof(uint32_t), VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
     auto parameters = UploadBuffer(list.Parameters().data(), list.Parameters().size(), VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT);
+    VkDeviceSize offset=0;
+    device.CmdBindVertexBuffers(command,0,1,&vertices->handle,&offset);
+    device.CmdBindIndexBuffer(command,indices->handle,0,VK_INDEX_TYPE_UINT32);
+    VkPipeline lastPipeline=VK_NULL_HANDLE;
+    VkDescriptorSet lastDescriptor=VK_NULL_HANDLE;
+    std::array<float,6> lastViewport{};
+    std::array<int32_t,4> lastScissor{};
+    uint32_t lastStencil=0;
+    bool hasDynamicState=false;
     for (const auto &batch : list.Batches())
     {
         auto bindings = resolve(batch.key);
@@ -280,15 +314,24 @@ void SceneFrame::Draw(const DrawList &list, const std::function<SceneBindings(co
         VkRect2D scissor{{left, int32_t(color->extent.height)-top}, {uint32_t(right-left), uint32_t(top-bottom)}};
         if (!windowOrientation) scissor.offset.y=bottom;
         auto &pipeline = *bindings.pipeline->graphics;
-        device.CmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.handle);
-        device.CmdBindDescriptorSets(command, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.layout, 0, 1, &descriptor, 0, nullptr);
-        device.CmdPushConstants(command, pipeline.layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
-            0, sizeof(parameters->address), &parameters->address);
-        VkDeviceSize offset = 0;
-        device.CmdBindVertexBuffers(command, 0, 1, &vertices->handle, &offset);
-        device.CmdBindIndexBuffer(command, indices->handle, 0, VK_INDEX_TYPE_UINT32);
-        device.CmdSetViewport(command, 0, 1, &viewport); device.CmdSetScissor(command, 0, 1, &scissor);
-        device.CmdSetStencilReference(command, VK_STENCIL_FACE_FRONT_AND_BACK, key.stencilReference);
+        const bool pipelineChanged=lastPipeline!=pipeline.handle;
+        if(pipelineChanged)
+        {
+            device.CmdBindPipeline(command,VK_PIPELINE_BIND_POINT_GRAPHICS,pipeline.handle);
+            device.CmdPushConstants(command,pipeline.layout,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,
+                0,sizeof(parameters->address),&parameters->address);
+            lastPipeline=pipeline.handle;
+        }
+        if(pipelineChanged || descriptor!=lastDescriptor)
+        {
+            device.CmdBindDescriptorSets(command,VK_PIPELINE_BIND_POINT_GRAPHICS,pipeline.layout,0,1,&descriptor,0,nullptr);
+            lastDescriptor=descriptor;
+        }
+        if(!hasDynamicState || lastViewport!=key.viewport){device.CmdSetViewport(command,0,1,&viewport);lastViewport=key.viewport;}
+        if(!hasDynamicState || lastScissor!=key.scissor){device.CmdSetScissor(command,0,1,&scissor);lastScissor=key.scissor;}
+        if(!hasDynamicState || lastStencil!=key.stencilReference)
+        {device.CmdSetStencilReference(command,VK_STENCIL_FACE_FRONT_AND_BACK,key.stencilReference);lastStencil=key.stencilReference;}
+        hasDynamicState=true;
         device.CmdDrawIndexed(command, batch.indexCount, 1, batch.firstIndex, 0, 0); ++drawCalls;
     }
 }
