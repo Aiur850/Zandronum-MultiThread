@@ -317,26 +317,32 @@ static AActor *SelectTeleDest (int tid, int tag)
 
 	if (tag != 0)
 	{
-		int secnum = -1;
+		const int firstSector = P_FindSectorFromTag (tag, -1);
+		if (firstSector < 0)
+			return NULL;
 
-		while ((secnum = P_FindSectorFromTag (tag, secnum)) >= 0)
+		// Tag chains are in ascending sector order. Preserve that priority and
+		// the first thinker within a sector, without rescanning all thinkers
+		// for each empty tagged sector. TeleportDests can have MF_NOSECTOR.
+		AActor *destination = NULL;
+		int bestSector = numsectors;
+		TThinkerIterator<AActor> it2(NAME_TeleportDest);
+		while ((searcher = it2.Next()) != NULL)
 		{
-			// Scanning the snext links of things in the sector will not work, because
-			// TeleportDests have MF_NOSECTOR set. So you have to search *everything*.
-			// If there is more than one sector with a matching tag, then the destination
-			// in the lowest-numbered sector is returned, rather than the earliest placed
-			// teleport destination. This means if 50 sectors have a matching tag and
-			// only the last one has a destination, *every* actor is scanned at least 49
-			// times. Yuck.
-			TThinkerIterator<AActor> it2(NAME_TeleportDest);
-			while ((searcher = it2.Next()) != NULL)
+			sector_t *sector = searcher->Sector;
+			if (sector == sectors + firstSector)
+				return searcher;
+			if (sector != NULL && sector->tag == tag)
 			{
-				if (searcher->Sector == sectors + secnum)
+				const int secnum = int(sector - sectors);
+				if (secnum < bestSector)
 				{
-					return searcher;
+					bestSector = secnum;
+					destination = searcher;
 				}
 			}
 		}
+		return destination;
 	}
 
 	return NULL;

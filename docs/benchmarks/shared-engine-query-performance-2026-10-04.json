@@ -1,0 +1,957 @@
+{
+  "baseline_commit": "663e646021c55ea868a5915337b4b5742c6bcd77",
+  "resolution": [
+    1920,
+    1080
+  ],
+  "audio": "enabled; test process output muted",
+  "rng_seed": 12345,
+  "source_sha256": {
+    "src/p_teleport.cpp": "cce300332e65d44c8274350135e78bfa3762eaae3c311e06981b590a91371517"
+  },
+  "ini_sha256": "02678dcac7ee87f10604e09973ddfe534464581fbb3a64a91f8edff7f375776f",
+  "experiments": {
+    "acs-nuts": {
+      "runs": [
+        {
+          "pair": 0,
+          "label": "baseline",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=10606 activated=10606 missing=0",
+            "MTBENCH sample remaining=350 think_ms=38.858 monsters_ticked=10606 targeted=10606",
+            "MTBENCH sample remaining=315 think_ms=24.142 monsters_ticked=10591 targeted=10587",
+            "MTBENCH sample remaining=280 think_ms=37.003 monsters_ticked=10437 targeted=10413",
+            "MTBENCH sample remaining=245 think_ms=56.854 monsters_ticked=10172 targeted=10126",
+            "MTBENCH sample remaining=210 think_ms=31.468 monsters_ticked=9869 targeted=9826",
+            "MTBENCH sample remaining=175 think_ms=28.275 monsters_ticked=9582 targeted=9527",
+            "MTBENCH sample remaining=140 think_ms=27.913 monsters_ticked=9366 targeted=9310",
+            "MTBENCH sample remaining=105 think_ms=42.030 monsters_ticked=9191 targeted=9157",
+            "MTBENCH sample remaining=70 think_ms=16.269 monsters_ticked=9033 targeted=8981",
+            "MTBENCH sample remaining=35 think_ms=20.065 monsters_ticked=8905 targeted=8873",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=30.002 p95_ms=53.896 max_ms=60.473"
+          ]
+        },
+        {
+          "pair": 0,
+          "label": "candidate",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=10606 activated=10606 missing=0",
+            "MTBENCH sample remaining=350 think_ms=32.787 monsters_ticked=10606 targeted=10606",
+            "MTBENCH sample remaining=315 think_ms=23.558 monsters_ticked=10591 targeted=10587",
+            "MTBENCH sample remaining=280 think_ms=54.669 monsters_ticked=10437 targeted=10413",
+            "MTBENCH sample remaining=245 think_ms=43.759 monsters_ticked=10172 targeted=10126",
+            "MTBENCH sample remaining=210 think_ms=30.485 monsters_ticked=9869 targeted=9826",
+            "MTBENCH sample remaining=175 think_ms=45.502 monsters_ticked=9582 targeted=9527",
+            "MTBENCH sample remaining=140 think_ms=26.302 monsters_ticked=9366 targeted=9310",
+            "MTBENCH sample remaining=105 think_ms=22.656 monsters_ticked=9191 targeted=9157",
+            "MTBENCH sample remaining=70 think_ms=16.789 monsters_ticked=9033 targeted=8981",
+            "MTBENCH sample remaining=35 think_ms=33.903 monsters_ticked=8905 targeted=8873",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=30.038 p95_ms=54.931 max_ms=62.002"
+          ]
+        },
+        {
+          "pair": 1,
+          "label": "candidate",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=10606 activated=10606 missing=0",
+            "MTBENCH sample remaining=350 think_ms=38.554 monsters_ticked=10606 targeted=10606",
+            "MTBENCH sample remaining=315 think_ms=23.815 monsters_ticked=10591 targeted=10587",
+            "MTBENCH sample remaining=280 think_ms=56.933 monsters_ticked=10437 targeted=10413",
+            "MTBENCH sample remaining=245 think_ms=46.296 monsters_ticked=10172 targeted=10126",
+            "MTBENCH sample remaining=210 think_ms=31.427 monsters_ticked=9869 targeted=9826",
+            "MTBENCH sample remaining=175 think_ms=44.132 monsters_ticked=9582 targeted=9527",
+            "MTBENCH sample remaining=140 think_ms=26.439 monsters_ticked=9366 targeted=9310",
+            "MTBENCH sample remaining=105 think_ms=22.845 monsters_ticked=9191 targeted=9157",
+            "MTBENCH sample remaining=70 think_ms=16.750 monsters_ticked=9033 targeted=8981",
+            "MTBENCH sample remaining=35 think_ms=33.247 monsters_ticked=8905 targeted=8873",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=30.147 p95_ms=55.558 max_ms=62.637"
+          ]
+        },
+        {
+          "pair": 1,
+          "label": "baseline",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=10606 activated=10606 missing=0",
+            "MTBENCH sample remaining=350 think_ms=38.654 monsters_ticked=10606 targeted=10606",
+            "MTBENCH sample remaining=315 think_ms=22.437 monsters_ticked=10591 targeted=10587",
+            "MTBENCH sample remaining=280 think_ms=54.240 monsters_ticked=10437 targeted=10413",
+            "MTBENCH sample remaining=245 think_ms=43.269 monsters_ticked=10172 targeted=10126",
+            "MTBENCH sample remaining=210 think_ms=29.778 monsters_ticked=9869 targeted=9826",
+            "MTBENCH sample remaining=175 think_ms=44.094 monsters_ticked=9582 targeted=9527",
+            "MTBENCH sample remaining=140 think_ms=25.800 monsters_ticked=9366 targeted=9310",
+            "MTBENCH sample remaining=105 think_ms=22.552 monsters_ticked=9191 targeted=9157",
+            "MTBENCH sample remaining=70 think_ms=17.348 monsters_ticked=9033 targeted=8981",
+            "MTBENCH sample remaining=35 think_ms=33.022 monsters_ticked=8905 targeted=8873",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=29.607 p95_ms=54.294 max_ms=60.307"
+          ]
+        },
+        {
+          "pair": 2,
+          "label": "baseline",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=10606 activated=10606 missing=0",
+            "MTBENCH sample remaining=350 think_ms=33.693 monsters_ticked=10606 targeted=10606",
+            "MTBENCH sample remaining=315 think_ms=23.613 monsters_ticked=10591 targeted=10587",
+            "MTBENCH sample remaining=280 think_ms=55.294 monsters_ticked=10437 targeted=10413",
+            "MTBENCH sample remaining=245 think_ms=44.011 monsters_ticked=10172 targeted=10126",
+            "MTBENCH sample remaining=210 think_ms=29.483 monsters_ticked=9869 targeted=9826",
+            "MTBENCH sample remaining=175 think_ms=43.522 monsters_ticked=9582 targeted=9527",
+            "MTBENCH sample remaining=140 think_ms=26.326 monsters_ticked=9366 targeted=9310",
+            "MTBENCH sample remaining=105 think_ms=22.825 monsters_ticked=9191 targeted=9157",
+            "MTBENCH sample remaining=70 think_ms=16.622 monsters_ticked=9033 targeted=8981",
+            "MTBENCH sample remaining=35 think_ms=32.889 monsters_ticked=8905 targeted=8873",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=29.741 p95_ms=55.293 max_ms=60.934"
+          ]
+        },
+        {
+          "pair": 2,
+          "label": "candidate",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=10606 activated=10606 missing=0",
+            "MTBENCH sample remaining=350 think_ms=39.027 monsters_ticked=10606 targeted=10606",
+            "MTBENCH sample remaining=315 think_ms=24.697 monsters_ticked=10591 targeted=10587",
+            "MTBENCH sample remaining=280 think_ms=55.335 monsters_ticked=10437 targeted=10413",
+            "MTBENCH sample remaining=245 think_ms=43.615 monsters_ticked=10172 targeted=10126",
+            "MTBENCH sample remaining=210 think_ms=29.981 monsters_ticked=9869 targeted=9826",
+            "MTBENCH sample remaining=175 think_ms=46.290 monsters_ticked=9582 targeted=9527",
+            "MTBENCH sample remaining=140 think_ms=26.356 monsters_ticked=9366 targeted=9310",
+            "MTBENCH sample remaining=105 think_ms=22.418 monsters_ticked=9191 targeted=9157",
+            "MTBENCH sample remaining=70 think_ms=18.899 monsters_ticked=9033 targeted=8981",
+            "MTBENCH sample remaining=35 think_ms=36.591 monsters_ticked=8905 targeted=8873",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=30.311 p95_ms=55.020 max_ms=60.767"
+          ]
+        }
+      ],
+      "mean_ms": {
+        "baseline": [
+          30.002,
+          29.607,
+          29.741
+        ],
+        "candidate": [
+          30.038,
+          30.147,
+          30.311
+        ]
+      },
+      "median_reduction_percent": -1.3651188594868913
+    },
+    "acs-sf227": {
+      "runs": [
+        {
+          "pair": 0,
+          "label": "baseline",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=11325 activated=10607 missing=718",
+            "MTBENCH sample remaining=350 think_ms=39.495 monsters_ticked=11327 targeted=10607",
+            "MTBENCH sample remaining=315 think_ms=105.526 monsters_ticked=11325 targeted=10605",
+            "MTBENCH sample remaining=280 think_ms=9.207 monsters_ticked=11311 targeted=10590",
+            "MTBENCH sample remaining=245 think_ms=20.433 monsters_ticked=11309 targeted=10588",
+            "MTBENCH sample remaining=210 think_ms=16.603 monsters_ticked=11304 targeted=10584",
+            "MTBENCH sample remaining=175 think_ms=15.728 monsters_ticked=11294 targeted=10573",
+            "MTBENCH sample remaining=140 think_ms=7.726 monsters_ticked=11284 targeted=10562",
+            "MTBENCH sample remaining=105 think_ms=23.669 monsters_ticked=11282 targeted=10557",
+            "MTBENCH sample remaining=70 think_ms=9.873 monsters_ticked=11271 targeted=10549",
+            "MTBENCH sample remaining=35 think_ms=14.947 monsters_ticked=11255 targeted=10526",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=20.432 p95_ms=73.429 max_ms=107.045"
+          ]
+        },
+        {
+          "pair": 0,
+          "label": "candidate",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=11325 activated=10607 missing=718",
+            "MTBENCH sample remaining=350 think_ms=37.653 monsters_ticked=11327 targeted=10607",
+            "MTBENCH sample remaining=315 think_ms=108.154 monsters_ticked=11325 targeted=10605",
+            "MTBENCH sample remaining=280 think_ms=9.290 monsters_ticked=11311 targeted=10590",
+            "MTBENCH sample remaining=245 think_ms=20.864 monsters_ticked=11309 targeted=10588",
+            "MTBENCH sample remaining=210 think_ms=16.500 monsters_ticked=11304 targeted=10584",
+            "MTBENCH sample remaining=175 think_ms=17.439 monsters_ticked=11294 targeted=10573",
+            "MTBENCH sample remaining=140 think_ms=7.540 monsters_ticked=11284 targeted=10562",
+            "MTBENCH sample remaining=105 think_ms=23.294 monsters_ticked=11282 targeted=10557",
+            "MTBENCH sample remaining=70 think_ms=8.120 monsters_ticked=11271 targeted=10549",
+            "MTBENCH sample remaining=35 think_ms=14.013 monsters_ticked=11255 targeted=10526",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=20.073 p95_ms=72.067 max_ms=108.154"
+          ]
+        },
+        {
+          "pair": 1,
+          "label": "candidate",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=11325 activated=10607 missing=718",
+            "MTBENCH sample remaining=350 think_ms=38.002 monsters_ticked=11327 targeted=10607",
+            "MTBENCH sample remaining=315 think_ms=104.656 monsters_ticked=11325 targeted=10605",
+            "MTBENCH sample remaining=280 think_ms=9.354 monsters_ticked=11311 targeted=10590",
+            "MTBENCH sample remaining=245 think_ms=21.012 monsters_ticked=11309 targeted=10588",
+            "MTBENCH sample remaining=210 think_ms=16.875 monsters_ticked=11304 targeted=10584",
+            "MTBENCH sample remaining=175 think_ms=16.980 monsters_ticked=11294 targeted=10573",
+            "MTBENCH sample remaining=140 think_ms=7.620 monsters_ticked=11284 targeted=10562",
+            "MTBENCH sample remaining=105 think_ms=23.736 monsters_ticked=11282 targeted=10557",
+            "MTBENCH sample remaining=70 think_ms=7.952 monsters_ticked=11271 targeted=10549",
+            "MTBENCH sample remaining=35 think_ms=13.601 monsters_ticked=11255 targeted=10526",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=19.951 p95_ms=71.209 max_ms=104.656"
+          ]
+        },
+        {
+          "pair": 1,
+          "label": "baseline",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=11325 activated=10607 missing=718",
+            "MTBENCH sample remaining=350 think_ms=37.943 monsters_ticked=11327 targeted=10607",
+            "MTBENCH sample remaining=315 think_ms=104.806 monsters_ticked=11325 targeted=10605",
+            "MTBENCH sample remaining=280 think_ms=9.656 monsters_ticked=11311 targeted=10590",
+            "MTBENCH sample remaining=245 think_ms=20.683 monsters_ticked=11309 targeted=10588",
+            "MTBENCH sample remaining=210 think_ms=17.273 monsters_ticked=11304 targeted=10584",
+            "MTBENCH sample remaining=175 think_ms=15.851 monsters_ticked=11294 targeted=10573",
+            "MTBENCH sample remaining=140 think_ms=6.992 monsters_ticked=11284 targeted=10562",
+            "MTBENCH sample remaining=105 think_ms=24.159 monsters_ticked=11282 targeted=10557",
+            "MTBENCH sample remaining=70 think_ms=8.478 monsters_ticked=11271 targeted=10549",
+            "MTBENCH sample remaining=35 think_ms=14.220 monsters_ticked=11255 targeted=10526",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=20.138 p95_ms=72.534 max_ms=106.644"
+          ]
+        },
+        {
+          "pair": 2,
+          "label": "baseline",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=11325 activated=10607 missing=718",
+            "MTBENCH sample remaining=350 think_ms=37.538 monsters_ticked=11327 targeted=10607",
+            "MTBENCH sample remaining=315 think_ms=108.807 monsters_ticked=11325 targeted=10605",
+            "MTBENCH sample remaining=280 think_ms=9.805 monsters_ticked=11311 targeted=10590",
+            "MTBENCH sample remaining=245 think_ms=22.421 monsters_ticked=11309 targeted=10588",
+            "MTBENCH sample remaining=210 think_ms=16.109 monsters_ticked=11304 targeted=10584",
+            "MTBENCH sample remaining=175 think_ms=16.541 monsters_ticked=11294 targeted=10573",
+            "MTBENCH sample remaining=140 think_ms=7.043 monsters_ticked=11284 targeted=10562",
+            "MTBENCH sample remaining=105 think_ms=23.542 monsters_ticked=11282 targeted=10557",
+            "MTBENCH sample remaining=70 think_ms=8.072 monsters_ticked=11271 targeted=10549",
+            "MTBENCH sample remaining=35 think_ms=14.304 monsters_ticked=11255 targeted=10526",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=20.246 p95_ms=75.677 max_ms=108.807"
+          ]
+        },
+        {
+          "pair": 2,
+          "label": "candidate",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=11325 activated=10607 missing=718",
+            "MTBENCH sample remaining=350 think_ms=37.008 monsters_ticked=11327 targeted=10607",
+            "MTBENCH sample remaining=315 think_ms=105.893 monsters_ticked=11325 targeted=10605",
+            "MTBENCH sample remaining=280 think_ms=9.696 monsters_ticked=11311 targeted=10590",
+            "MTBENCH sample remaining=245 think_ms=19.274 monsters_ticked=11309 targeted=10588",
+            "MTBENCH sample remaining=210 think_ms=17.111 monsters_ticked=11304 targeted=10584",
+            "MTBENCH sample remaining=175 think_ms=16.527 monsters_ticked=11294 targeted=10573",
+            "MTBENCH sample remaining=140 think_ms=7.905 monsters_ticked=11284 targeted=10562",
+            "MTBENCH sample remaining=105 think_ms=23.768 monsters_ticked=11282 targeted=10557",
+            "MTBENCH sample remaining=70 think_ms=7.995 monsters_ticked=11271 targeted=10549",
+            "MTBENCH sample remaining=35 think_ms=14.246 monsters_ticked=11255 targeted=10526",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=20.152 p95_ms=74.554 max_ms=130.480"
+          ]
+        }
+      ],
+      "mean_ms": {
+        "baseline": [
+          20.432,
+          20.138,
+          20.246
+        ],
+        "candidate": [
+          20.073,
+          19.951,
+          20.152
+        ]
+      },
+      "median_reduction_percent": 0.8544897757581604
+    },
+    "teleport-sf227": {
+      "runs": [
+        {
+          "pair": 0,
+          "label": "baseline",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=11325 activated=10607 missing=718",
+            "MTBENCH sample remaining=350 think_ms=32.914 monsters_ticked=11327 targeted=10607",
+            "MTBENCH sample remaining=315 think_ms=104.838 monsters_ticked=11325 targeted=10605",
+            "MTBENCH sample remaining=280 think_ms=9.947 monsters_ticked=11311 targeted=10590",
+            "MTBENCH sample remaining=245 think_ms=20.295 monsters_ticked=11309 targeted=10588",
+            "MTBENCH sample remaining=210 think_ms=16.854 monsters_ticked=11304 targeted=10584",
+            "MTBENCH sample remaining=175 think_ms=16.556 monsters_ticked=11294 targeted=10573",
+            "MTBENCH sample remaining=140 think_ms=8.310 monsters_ticked=11284 targeted=10562",
+            "MTBENCH sample remaining=105 think_ms=26.063 monsters_ticked=11282 targeted=10557",
+            "MTBENCH sample remaining=70 think_ms=9.584 monsters_ticked=11271 targeted=10549",
+            "MTBENCH sample remaining=35 think_ms=14.640 monsters_ticked=11255 targeted=10526",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=20.897 p95_ms=76.134 max_ms=109.695"
+          ]
+        },
+        {
+          "pair": 0,
+          "label": "candidate",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=11325 activated=10607 missing=718",
+            "MTBENCH sample remaining=350 think_ms=38.810 monsters_ticked=11327 targeted=10607",
+            "MTBENCH sample remaining=315 think_ms=106.688 monsters_ticked=11325 targeted=10605",
+            "MTBENCH sample remaining=280 think_ms=9.749 monsters_ticked=11311 targeted=10590",
+            "MTBENCH sample remaining=245 think_ms=18.845 monsters_ticked=11309 targeted=10588",
+            "MTBENCH sample remaining=210 think_ms=16.921 monsters_ticked=11304 targeted=10584",
+            "MTBENCH sample remaining=175 think_ms=17.858 monsters_ticked=11294 targeted=10573",
+            "MTBENCH sample remaining=140 think_ms=7.951 monsters_ticked=11284 targeted=10562",
+            "MTBENCH sample remaining=105 think_ms=23.092 monsters_ticked=11282 targeted=10557",
+            "MTBENCH sample remaining=70 think_ms=8.044 monsters_ticked=11271 targeted=10549",
+            "MTBENCH sample remaining=35 think_ms=14.344 monsters_ticked=11255 targeted=10526",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=20.137 p95_ms=73.820 max_ms=106.688"
+          ]
+        },
+        {
+          "pair": 1,
+          "label": "candidate",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=11325 activated=10607 missing=718",
+            "MTBENCH sample remaining=350 think_ms=32.956 monsters_ticked=11327 targeted=10607",
+            "MTBENCH sample remaining=315 think_ms=117.981 monsters_ticked=11325 targeted=10605",
+            "MTBENCH sample remaining=280 think_ms=10.159 monsters_ticked=11311 targeted=10590",
+            "MTBENCH sample remaining=245 think_ms=19.754 monsters_ticked=11309 targeted=10588",
+            "MTBENCH sample remaining=210 think_ms=17.445 monsters_ticked=11304 targeted=10584",
+            "MTBENCH sample remaining=175 think_ms=19.133 monsters_ticked=11294 targeted=10573",
+            "MTBENCH sample remaining=140 think_ms=6.941 monsters_ticked=11284 targeted=10562",
+            "MTBENCH sample remaining=105 think_ms=28.041 monsters_ticked=11282 targeted=10557",
+            "MTBENCH sample remaining=70 think_ms=9.422 monsters_ticked=11271 targeted=10549",
+            "MTBENCH sample remaining=35 think_ms=14.646 monsters_ticked=11255 targeted=10526",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=22.591 p95_ms=81.293 max_ms=191.387"
+          ]
+        },
+        {
+          "pair": 1,
+          "label": "baseline",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=11325 activated=10607 missing=718",
+            "MTBENCH sample remaining=350 think_ms=38.151 monsters_ticked=11327 targeted=10607",
+            "MTBENCH sample remaining=315 think_ms=105.024 monsters_ticked=11325 targeted=10605",
+            "MTBENCH sample remaining=280 think_ms=10.037 monsters_ticked=11311 targeted=10590",
+            "MTBENCH sample remaining=245 think_ms=24.175 monsters_ticked=11309 targeted=10588",
+            "MTBENCH sample remaining=210 think_ms=17.524 monsters_ticked=11304 targeted=10584",
+            "MTBENCH sample remaining=175 think_ms=17.733 monsters_ticked=11294 targeted=10573",
+            "MTBENCH sample remaining=140 think_ms=8.275 monsters_ticked=11284 targeted=10562",
+            "MTBENCH sample remaining=105 think_ms=23.637 monsters_ticked=11282 targeted=10557",
+            "MTBENCH sample remaining=70 think_ms=8.791 monsters_ticked=11271 targeted=10549",
+            "MTBENCH sample remaining=35 think_ms=14.206 monsters_ticked=11255 targeted=10526",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=20.421 p95_ms=72.508 max_ms=108.406"
+          ]
+        },
+        {
+          "pair": 2,
+          "label": "baseline",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=11325 activated=10607 missing=718",
+            "MTBENCH sample remaining=350 think_ms=38.878 monsters_ticked=11327 targeted=10607",
+            "MTBENCH sample remaining=315 think_ms=105.619 monsters_ticked=11325 targeted=10605",
+            "MTBENCH sample remaining=280 think_ms=9.559 monsters_ticked=11311 targeted=10590",
+            "MTBENCH sample remaining=245 think_ms=19.907 monsters_ticked=11309 targeted=10588",
+            "MTBENCH sample remaining=210 think_ms=17.250 monsters_ticked=11304 targeted=10584",
+            "MTBENCH sample remaining=175 think_ms=15.833 monsters_ticked=11294 targeted=10573",
+            "MTBENCH sample remaining=140 think_ms=7.485 monsters_ticked=11284 targeted=10562",
+            "MTBENCH sample remaining=105 think_ms=23.798 monsters_ticked=11282 targeted=10557",
+            "MTBENCH sample remaining=70 think_ms=10.299 monsters_ticked=11271 targeted=10549",
+            "MTBENCH sample remaining=35 think_ms=13.721 monsters_ticked=11255 targeted=10526",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=20.238 p95_ms=72.029 max_ms=105.619"
+          ]
+        },
+        {
+          "pair": 2,
+          "label": "candidate",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=11325 activated=10607 missing=718",
+            "MTBENCH sample remaining=350 think_ms=45.585 monsters_ticked=11327 targeted=10607",
+            "MTBENCH sample remaining=315 think_ms=102.343 monsters_ticked=11325 targeted=10605",
+            "MTBENCH sample remaining=280 think_ms=9.556 monsters_ticked=11311 targeted=10590",
+            "MTBENCH sample remaining=245 think_ms=20.424 monsters_ticked=11309 targeted=10588",
+            "MTBENCH sample remaining=210 think_ms=16.383 monsters_ticked=11304 targeted=10584",
+            "MTBENCH sample remaining=175 think_ms=16.194 monsters_ticked=11294 targeted=10573",
+            "MTBENCH sample remaining=140 think_ms=8.107 monsters_ticked=11284 targeted=10562",
+            "MTBENCH sample remaining=105 think_ms=24.604 monsters_ticked=11282 targeted=10557",
+            "MTBENCH sample remaining=70 think_ms=8.217 monsters_ticked=11271 targeted=10549",
+            "MTBENCH sample remaining=35 think_ms=13.740 monsters_ticked=11255 targeted=10526",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=20.259 p95_ms=71.919 max_ms=108.884"
+          ]
+        }
+      ],
+      "mean_ms": {
+        "baseline": [
+          20.897,
+          20.421,
+          20.238
+        ],
+        "candidate": [
+          20.137,
+          22.591,
+          20.259
+        ]
+      },
+      "median_reduction_percent": 0.7933010136624064
+    },
+    "bsp-nuts": {
+      "runs": [
+        {
+          "pair": 0,
+          "label": "baseline",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=10606 activated=10606 missing=0",
+            "MTBENCH sample remaining=350 think_ms=35.282 monsters_ticked=10606 targeted=10606",
+            "MTBENCH sample remaining=315 think_ms=23.609 monsters_ticked=10591 targeted=10587",
+            "MTBENCH sample remaining=280 think_ms=55.571 monsters_ticked=10437 targeted=10413",
+            "MTBENCH sample remaining=245 think_ms=44.047 monsters_ticked=10172 targeted=10126",
+            "MTBENCH sample remaining=210 think_ms=33.952 monsters_ticked=9869 targeted=9826",
+            "MTBENCH sample remaining=175 think_ms=44.406 monsters_ticked=9582 targeted=9527",
+            "MTBENCH sample remaining=140 think_ms=25.180 monsters_ticked=9366 targeted=9310",
+            "MTBENCH sample remaining=105 think_ms=22.371 monsters_ticked=9191 targeted=9157",
+            "MTBENCH sample remaining=70 think_ms=15.805 monsters_ticked=9033 targeted=8981",
+            "MTBENCH sample remaining=35 think_ms=32.745 monsters_ticked=8905 targeted=8873",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=29.769 p95_ms=54.985 max_ms=62.481"
+          ]
+        },
+        {
+          "pair": 0,
+          "label": "candidate",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=10606 activated=10606 missing=0",
+            "MTBENCH sample remaining=350 think_ms=39.179 monsters_ticked=10606 targeted=10606",
+            "MTBENCH sample remaining=315 think_ms=23.235 monsters_ticked=10591 targeted=10587",
+            "MTBENCH sample remaining=280 think_ms=37.533 monsters_ticked=10437 targeted=10413",
+            "MTBENCH sample remaining=245 think_ms=58.551 monsters_ticked=10172 targeted=10126",
+            "MTBENCH sample remaining=210 think_ms=31.812 monsters_ticked=9869 targeted=9826",
+            "MTBENCH sample remaining=175 think_ms=28.050 monsters_ticked=9582 targeted=9527",
+            "MTBENCH sample remaining=140 think_ms=23.444 monsters_ticked=9366 targeted=9310",
+            "MTBENCH sample remaining=105 think_ms=37.850 monsters_ticked=9191 targeted=9157",
+            "MTBENCH sample remaining=70 think_ms=16.775 monsters_ticked=9033 targeted=8981",
+            "MTBENCH sample remaining=35 think_ms=20.232 monsters_ticked=8905 targeted=8873",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=29.778 p95_ms=55.954 max_ms=60.417"
+          ]
+        },
+        {
+          "pair": 1,
+          "label": "candidate",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=10606 activated=10606 missing=0",
+            "MTBENCH sample remaining=350 think_ms=38.970 monsters_ticked=10606 targeted=10606",
+            "MTBENCH sample remaining=315 think_ms=23.757 monsters_ticked=10591 targeted=10587",
+            "MTBENCH sample remaining=280 think_ms=37.101 monsters_ticked=10437 targeted=10413",
+            "MTBENCH sample remaining=245 think_ms=56.772 monsters_ticked=10172 targeted=10126",
+            "MTBENCH sample remaining=210 think_ms=32.841 monsters_ticked=9869 targeted=9826",
+            "MTBENCH sample remaining=175 think_ms=28.260 monsters_ticked=9582 targeted=9527",
+            "MTBENCH sample remaining=140 think_ms=24.063 monsters_ticked=9366 targeted=9310",
+            "MTBENCH sample remaining=105 think_ms=36.913 monsters_ticked=9191 targeted=9157",
+            "MTBENCH sample remaining=70 think_ms=16.362 monsters_ticked=9033 targeted=8981",
+            "MTBENCH sample remaining=35 think_ms=19.819 monsters_ticked=8905 targeted=8873",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=29.768 p95_ms=54.541 max_ms=59.263"
+          ]
+        },
+        {
+          "pair": 1,
+          "label": "baseline",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=10606 activated=10606 missing=0",
+            "MTBENCH sample remaining=350 think_ms=39.401 monsters_ticked=10606 targeted=10606",
+            "MTBENCH sample remaining=315 think_ms=23.692 monsters_ticked=10591 targeted=10587",
+            "MTBENCH sample remaining=280 think_ms=53.655 monsters_ticked=10437 targeted=10413",
+            "MTBENCH sample remaining=245 think_ms=44.487 monsters_ticked=10172 targeted=10126",
+            "MTBENCH sample remaining=210 think_ms=29.170 monsters_ticked=9869 targeted=9826",
+            "MTBENCH sample remaining=175 think_ms=44.488 monsters_ticked=9582 targeted=9527",
+            "MTBENCH sample remaining=140 think_ms=24.819 monsters_ticked=9366 targeted=9310",
+            "MTBENCH sample remaining=105 think_ms=22.848 monsters_ticked=9191 targeted=9157",
+            "MTBENCH sample remaining=70 think_ms=16.212 monsters_ticked=9033 targeted=8981",
+            "MTBENCH sample remaining=35 think_ms=33.294 monsters_ticked=8905 targeted=8873",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=29.360 p95_ms=53.479 max_ms=59.347"
+          ]
+        }
+      ],
+      "mean_ms": {
+        "baseline": [
+          29.769,
+          29.36
+        ],
+        "candidate": [
+          29.778,
+          29.768
+        ]
+      },
+      "median_reduction_percent": -0.7052377006206756
+    },
+    "bsp-sf227": {
+      "runs": [
+        {
+          "pair": 0,
+          "label": "baseline",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=11325 activated=10607 missing=718",
+            "MTBENCH sample remaining=350 think_ms=36.388 monsters_ticked=11327 targeted=10607",
+            "MTBENCH sample remaining=315 think_ms=103.799 monsters_ticked=11325 targeted=10605",
+            "MTBENCH sample remaining=280 think_ms=9.586 monsters_ticked=11311 targeted=10590",
+            "MTBENCH sample remaining=245 think_ms=21.402 monsters_ticked=11309 targeted=10588",
+            "MTBENCH sample remaining=210 think_ms=15.968 monsters_ticked=11304 targeted=10584",
+            "MTBENCH sample remaining=175 think_ms=21.184 monsters_ticked=11294 targeted=10573",
+            "MTBENCH sample remaining=140 think_ms=7.672 monsters_ticked=11284 targeted=10562",
+            "MTBENCH sample remaining=105 think_ms=24.206 monsters_ticked=11282 targeted=10557",
+            "MTBENCH sample remaining=70 think_ms=9.071 monsters_ticked=11271 targeted=10549",
+            "MTBENCH sample remaining=35 think_ms=13.798 monsters_ticked=11255 targeted=10526",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=20.326 p95_ms=76.864 max_ms=106.434"
+          ]
+        },
+        {
+          "pair": 0,
+          "label": "candidate",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=11325 activated=10607 missing=718",
+            "MTBENCH sample remaining=350 think_ms=38.276 monsters_ticked=11327 targeted=10607",
+            "MTBENCH sample remaining=315 think_ms=105.939 monsters_ticked=11325 targeted=10605",
+            "MTBENCH sample remaining=280 think_ms=9.559 monsters_ticked=11311 targeted=10590",
+            "MTBENCH sample remaining=245 think_ms=22.470 monsters_ticked=11309 targeted=10588",
+            "MTBENCH sample remaining=210 think_ms=16.203 monsters_ticked=11304 targeted=10584",
+            "MTBENCH sample remaining=175 think_ms=16.951 monsters_ticked=11294 targeted=10573",
+            "MTBENCH sample remaining=140 think_ms=7.039 monsters_ticked=11284 targeted=10562",
+            "MTBENCH sample remaining=105 think_ms=23.432 monsters_ticked=11282 targeted=10557",
+            "MTBENCH sample remaining=70 think_ms=8.921 monsters_ticked=11271 targeted=10549",
+            "MTBENCH sample remaining=35 think_ms=13.746 monsters_ticked=11255 targeted=10526",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=20.028 p95_ms=73.519 max_ms=123.254"
+          ]
+        },
+        {
+          "pair": 1,
+          "label": "candidate",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=11325 activated=10607 missing=718",
+            "MTBENCH sample remaining=350 think_ms=31.745 monsters_ticked=11327 targeted=10607",
+            "MTBENCH sample remaining=315 think_ms=105.183 monsters_ticked=11325 targeted=10605",
+            "MTBENCH sample remaining=280 think_ms=9.210 monsters_ticked=11311 targeted=10590",
+            "MTBENCH sample remaining=245 think_ms=21.032 monsters_ticked=11309 targeted=10588",
+            "MTBENCH sample remaining=210 think_ms=16.990 monsters_ticked=11304 targeted=10584",
+            "MTBENCH sample remaining=175 think_ms=16.880 monsters_ticked=11294 targeted=10573",
+            "MTBENCH sample remaining=140 think_ms=6.656 monsters_ticked=11284 targeted=10562",
+            "MTBENCH sample remaining=105 think_ms=25.470 monsters_ticked=11282 targeted=10557",
+            "MTBENCH sample remaining=70 think_ms=9.630 monsters_ticked=11271 targeted=10549",
+            "MTBENCH sample remaining=35 think_ms=17.954 monsters_ticked=11255 targeted=10526",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=20.553 p95_ms=76.394 max_ms=107.460"
+          ]
+        },
+        {
+          "pair": 1,
+          "label": "baseline",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=350 living=11325 activated=10607 missing=718",
+            "MTBENCH sample remaining=350 think_ms=37.532 monsters_ticked=11327 targeted=10607",
+            "MTBENCH sample remaining=315 think_ms=106.890 monsters_ticked=11325 targeted=10605",
+            "MTBENCH sample remaining=280 think_ms=9.630 monsters_ticked=11311 targeted=10590",
+            "MTBENCH sample remaining=245 think_ms=21.170 monsters_ticked=11309 targeted=10588",
+            "MTBENCH sample remaining=210 think_ms=17.265 monsters_ticked=11304 targeted=10584",
+            "MTBENCH sample remaining=175 think_ms=15.401 monsters_ticked=11294 targeted=10573",
+            "MTBENCH sample remaining=140 think_ms=7.817 monsters_ticked=11284 targeted=10562",
+            "MTBENCH sample remaining=105 think_ms=25.078 monsters_ticked=11282 targeted=10557",
+            "MTBENCH sample remaining=70 think_ms=10.448 monsters_ticked=11271 targeted=10549",
+            "MTBENCH sample remaining=35 think_ms=13.696 monsters_ticked=11255 targeted=10526",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=350 mean_ms=20.461 p95_ms=74.980 max_ms=107.254"
+          ]
+        }
+      ],
+      "mean_ms": {
+        "baseline": [
+          20.326,
+          20.461
+        ],
+        "candidate": [
+          20.028,
+          20.553
+        ]
+      },
+      "median_reduction_percent": 0.5050628876847929
+    },
+    "teleport-fixture": {
+      "runs": [
+        {
+          "pair": 0,
+          "label": "baseline",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=140 living=0 activated=0 missing=0",
+            "MTBENCH sample remaining=140 think_ms=28.895 monsters_ticked=0 targeted=0",
+            "MTBENCH sample remaining=105 think_ms=28.524 monsters_ticked=0 targeted=0",
+            "MTBENCH sample remaining=70 think_ms=28.949 monsters_ticked=0 targeted=0",
+            "MTBENCH sample remaining=35 think_ms=28.535 monsters_ticked=0 targeted=0",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=140 mean_ms=28.495 p95_ms=28.894 max_ms=29.280"
+          ]
+        },
+        {
+          "pair": 0,
+          "label": "candidate",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=140 living=0 activated=0 missing=0",
+            "MTBENCH sample remaining=140 think_ms=1.279 monsters_ticked=0 targeted=0",
+            "MTBENCH sample remaining=105 think_ms=1.384 monsters_ticked=0 targeted=0",
+            "MTBENCH sample remaining=70 think_ms=1.381 monsters_ticked=0 targeted=0",
+            "MTBENCH sample remaining=35 think_ms=1.377 monsters_ticked=0 targeted=0",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=140 mean_ms=1.462 p95_ms=1.732 max_ms=2.127"
+          ]
+        },
+        {
+          "pair": 1,
+          "label": "candidate",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=140 living=0 activated=0 missing=0",
+            "MTBENCH sample remaining=140 think_ms=1.431 monsters_ticked=0 targeted=0",
+            "MTBENCH sample remaining=105 think_ms=1.567 monsters_ticked=0 targeted=0",
+            "MTBENCH sample remaining=70 think_ms=1.332 monsters_ticked=0 targeted=0",
+            "MTBENCH sample remaining=35 think_ms=1.506 monsters_ticked=0 targeted=0",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=140 mean_ms=1.549 p95_ms=1.841 max_ms=2.135"
+          ]
+        },
+        {
+          "pair": 1,
+          "label": "baseline",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=140 living=0 activated=0 missing=0",
+            "MTBENCH sample remaining=140 think_ms=28.339 monsters_ticked=0 targeted=0",
+            "MTBENCH sample remaining=105 think_ms=28.328 monsters_ticked=0 targeted=0",
+            "MTBENCH sample remaining=70 think_ms=28.773 monsters_ticked=0 targeted=0",
+            "MTBENCH sample remaining=35 think_ms=27.965 monsters_ticked=0 targeted=0",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=140 mean_ms=28.248 p95_ms=28.982 max_ms=30.064"
+          ]
+        },
+        {
+          "pair": 2,
+          "label": "baseline",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=140 living=0 activated=0 missing=0",
+            "MTBENCH sample remaining=140 think_ms=28.095 monsters_ticked=0 targeted=0",
+            "MTBENCH sample remaining=105 think_ms=28.070 monsters_ticked=0 targeted=0",
+            "MTBENCH sample remaining=70 think_ms=28.138 monsters_ticked=0 targeted=0",
+            "MTBENCH sample remaining=35 think_ms=29.395 monsters_ticked=0 targeted=0",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=140 mean_ms=28.568 p95_ms=29.551 max_ms=30.148"
+          ]
+        },
+        {
+          "pair": 2,
+          "label": "candidate",
+          "muted": true,
+          "evidence": [
+            "MTBENCH pending enabled=1 netstate=0 gamestate=4",
+            "MTBENCH start tics=140 living=0 activated=0 missing=0",
+            "MTBENCH sample remaining=140 think_ms=1.456 monsters_ticked=0 targeted=0",
+            "MTBENCH sample remaining=105 think_ms=1.504 monsters_ticked=0 targeted=0",
+            "MTBENCH sample remaining=70 think_ms=1.605 monsters_ticked=0 targeted=0",
+            "MTBENCH sample remaining=35 think_ms=1.378 monsters_ticked=0 targeted=0",
+            "MTBENCH profile collision_calls=0 collision_ms=0.000 sight_calls=0 sight_ms=0.000 hash_entries=0 hash_overflow=0 hash_probes=0",
+            "MTBENCH commands calls=0 encode_ms=0.000",
+            "MTBENCH spatial checked_links=0 reference_ms=0.000",
+            "MTBENCH done samples=140 mean_ms=1.498 p95_ms=1.806 max_ms=1.962"
+          ]
+        }
+      ],
+      "mean_ms": {
+        "baseline": [
+          28.495,
+          28.248,
+          28.568
+        ],
+        "candidate": [
+          1.462,
+          1.549,
+          1.498
+        ]
+      },
+      "median_reduction_percent": 94.74293735743113
+    }
+  },
+  "decisions": {
+    "acs-name-cache": "removed: no useful repeatable overall benefit",
+    "bsp-exact-point-cache": "removed: no useful repeatable benefit",
+    "teleport-sector-scan": "retain: substantial measured gain in controlled multi-sector teleport workload; no demonstrated general NUTS/SF227 FPS improvement"
+  },
+  "isolated_checks": {
+    "teleport_randomized_cases": 52000,
+    "tid_rng_prefix_byte_identical": true,
+    "null_sector_regression": "UBSan failure before guard; final fixture passes ASan and UBSan",
+    "log": "52000 teleport differential cases; unchanged TID/RNG prefix\nteleport tagged=1 candidate=0 ns_per_query=13482 visits_per_query=10000\nteleport tagged=1 candidate=1 ns_per_query=12791 visits_per_query=10000\nteleport tagged=1 candidate=1 ns_per_query=13112 visits_per_query=10000\nteleport tagged=1 candidate=0 ns_per_query=12824 visits_per_query=10000\nteleport tagged=1 candidate=0 ns_per_query=12963 visits_per_query=10000\nteleport tagged=1 candidate=1 ns_per_query=12832 visits_per_query=10000\nteleport tagged=8 candidate=0 ns_per_query=103435 visits_per_query=80000\nteleport tagged=8 candidate=1 ns_per_query=12765 visits_per_query=10000\nteleport tagged=8 candidate=1 ns_per_query=13027 visits_per_query=10000\nteleport tagged=8 candidate=0 ns_per_query=103622 visits_per_query=80000\nteleport tagged=8 candidate=0 ns_per_query=102837 visits_per_query=80000\nteleport tagged=8 candidate=1 ns_per_query=13106 visits_per_query=10000\nteleport tagged=50 candidate=0 ns_per_query=644431 visits_per_query=500000\nteleport tagged=50 candidate=1 ns_per_query=13003 visits_per_query=10000\nteleport tagged=50 candidate=1 ns_per_query=12678 visits_per_query=10000\nteleport tagged=50 candidate=0 ns_per_query=645754 visits_per_query=500000\nteleport tagged=50 candidate=0 ns_per_query=643785 visits_per_query=500000\nteleport tagged=50 candidate=1 ns_per_query=12933 visits_per_query=10000\n52000 teleport differential cases; unchanged TID/RNG prefix\nteleport tagged=1 candidate=0 ns_per_query=3633 visits_per_query=10000\nteleport tagged=1 candidate=1 ns_per_query=3648 visits_per_query=10000\nteleport tagged=1 candidate=1 ns_per_query=3631 visits_per_query=10000\nteleport tagged=1 candidate=0 ns_per_query=3618 visits_per_query=10000\nteleport tagged=1 candidate=0 ns_per_query=3619 visits_per_query=10000\nteleport tagged=1 candidate=1 ns_per_query=3627 visits_per_query=10000\nteleport tagged=8 candidate=0 ns_per_query=29903 visits_per_query=80000\nteleport tagged=8 candidate=1 ns_per_query=3987 visits_per_query=10000\nteleport tagged=8 candidate=1 ns_per_query=3985 visits_per_query=10000\nteleport tagged=8 candidate=0 ns_per_query=29907 visits_per_query=80000\nteleport tagged=8 candidate=0 ns_per_query=29432 visits_per_query=80000\nteleport tagged=8 candidate=1 ns_per_query=3653 visits_per_query=10000\nteleport tagged=50 candidate=0 ns_per_query=184489 visits_per_query=500000\nteleport tagged=50 candidate=1 ns_per_query=3599 visits_per_query=10000\nteleport tagged=50 candidate=1 ns_per_query=3855 visits_per_query=10000\nteleport tagged=50 candidate=0 ns_per_query=182824 visits_per_query=500000\nteleport tagged=50 candidate=0 ns_per_query=183033 visits_per_query=500000\nteleport tagged=50 candidate=1 ns_per_query=3585 visits_per_query=10000\n"
+  },
+  "deterministic_checks": {
+    "nuts": {
+      "checkpoints": 350,
+      "identical": true,
+      "trace_sha256": "93af4c00e02bfb56bb34716035465a7c40fa9325551aa9c89a461e8ecb0f8bb8"
+    },
+    "sf227": {
+      "checkpoints": 350,
+      "identical": true,
+      "trace_sha256": "c6c078f0111a330b522bd8004fa34ca3025fbd1efe08040be568cb94d7bdc6ad"
+    }
+  },
+  "compatibility": [
+    {
+      "new_server": true,
+      "renderer": 0,
+      "authenticated": true,
+      "snapshot_received": true,
+      "evidence": [
+        "Resolution: 1920 x 1080",
+        "Level authenticated!",
+        "Snapshot received."
+      ]
+    },
+    {
+      "new_server": false,
+      "renderer": 0,
+      "authenticated": true,
+      "snapshot_received": true,
+      "evidence": [
+        "Resolution: 1920 x 1080",
+        "Level authenticated!",
+        "Snapshot received.",
+        "RENDERBENCH done renderer=0 threaded=1 width=1920 height=1080 frozen=0 frames=100 mean_ms=2.7375 p95_ms=2.9343 plane_jobs=200 plane_pixels=48193300 checked_pixels=48193300 sort_jobs=0 sort_items=0 checked_items=0 wall_jobs=400 wall_pixels=93000900 slope_jobs=0 slope_pixels=0 raster_checked=93000900"
+      ]
+    },
+    {
+      "new_server": false,
+      "renderer": 1,
+      "authenticated": true,
+      "snapshot_received": true,
+      "evidence": [
+        "Resolution: 1920 x 1080",
+        "Level authenticated!",
+        "Snapshot received.",
+        "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=0 frames=100 mean_ms=0.3186 p95_ms=0.4493 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=7200 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      ]
+    },
+    {
+      "new_server": false,
+      "renderer": 2,
+      "authenticated": true,
+      "snapshot_received": true,
+      "evidence": [
+        "Resolution: 1920 x 1080",
+        "Level authenticated!",
+        "Snapshot received.",
+        "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=100 mean_ms=0.1057 p95_ms=0.1954 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=7200 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      ]
+    }
+  ],
+  "network": {
+    "packets": 1000,
+    "byte_identical_in_order": true,
+    "reconfigure": true,
+    "orderly_shutdown": true,
+    "sha256": "49d2b88d56ffaf2387952783cd1500844ce64ad388e0cbda5f053a652ffa0a7c",
+    "serial": "[10:08:32] MTNETBENCH packets=1000 wall_ms=9.957 encode_send_ms=8.588 launch_owner_ms=9.058 threaded=0",
+    "threaded": "[10:08:32] MTNETBENCH packets=1000 wall_ms=10.723 encode_send_ms=8.810 launch_owner_ms=4.922 threaded=1"
+  },
+  "renderer_smoke": [
+    {
+      "label": "baseline",
+      "renderer": 0,
+      "exit_code": 0,
+      "muted": true,
+      "evidence": [
+        "FRAMEBENCH done frames=3602 mean_ms=1.3882 p95_ms=1.5722 fps=720.380",
+        "RENDERBENCH done renderer=0 threaded=1 width=1920 height=1080 frozen=0 frames=3602 mean_ms=0.7716 p95_ms=0.8648 plane_jobs=7204 plane_pixels=1735922666 checked_pixels=0 sort_jobs=0 sort_items=0 checked_items=0 wall_jobs=14408 wall_pixels=3349892418 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      ]
+    },
+    {
+      "label": "selected",
+      "renderer": 0,
+      "exit_code": 0,
+      "muted": true,
+      "evidence": [
+        "FRAMEBENCH done frames=3592 mean_ms=1.3923 p95_ms=1.6352 fps=718.228",
+        "RENDERBENCH done renderer=0 threaded=1 width=1920 height=1080 frozen=0 frames=3592 mean_ms=0.7697 p95_ms=0.8647 plane_jobs=7184 plane_pixels=1731103336 checked_pixels=0 sort_jobs=0 sort_items=0 checked_items=0 wall_jobs=14368 wall_pixels=3340592328 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      ]
+    },
+    {
+      "label": "selected",
+      "renderer": 1,
+      "exit_code": 0,
+      "muted": true,
+      "evidence": [
+        "FRAMEBENCH done frames=8135 mean_ms=0.6146 p95_ms=1.0977 fps=1626.976",
+        "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=0 frames=8135 mean_ms=0.1002 p95_ms=0.1228 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=588960 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      ]
+    },
+    {
+      "label": "baseline",
+      "renderer": 1,
+      "exit_code": 0,
+      "muted": true,
+      "evidence": [
+        "FRAMEBENCH done frames=8286 mean_ms=0.6034 p95_ms=1.0712 fps=1657.166",
+        "RENDERBENCH done renderer=1 threaded=1 width=1920 height=1080 frozen=0 frames=8286 mean_ms=0.0983 p95_ms=0.1233 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=599757 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      ]
+    },
+    {
+      "label": "baseline",
+      "renderer": 2,
+      "exit_code": 0,
+      "muted": true,
+      "evidence": [
+        "FRAMEBENCH done frames=12187 mean_ms=0.4103 p95_ms=0.5005 fps=2437.250",
+        "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=12187 mean_ms=0.0741 p95_ms=0.0842 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=882567 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      ]
+    },
+    {
+      "label": "selected",
+      "renderer": 2,
+      "exit_code": 0,
+      "muted": true,
+      "evidence": [
+        "FRAMEBENCH done frames=12140 mean_ms=0.4119 p95_ms=0.4995 fps=2427.905",
+        "RENDERBENCH done renderer=2 threaded=1 width=1920 height=1080 frozen=0 frames=12140 mean_ms=0.0756 p95_ms=0.0849 plane_jobs=0 plane_pixels=0 checked_pixels=0 sort_jobs=0 sort_items=879145 checked_items=0 wall_jobs=0 wall_pixels=0 slope_jobs=0 slope_pixels=0 raster_checked=0"
+      ]
+    }
+  ],
+  "renderer_smoke_limitation": "Single five-second MAP01 pair per renderer, no performance claim. Original screenshot-enabled software benchmark fails after capture on baseline and selected: Framebuffer must have exactly 1 lock to be updated. All six no-capture runs exited normally."
+}
