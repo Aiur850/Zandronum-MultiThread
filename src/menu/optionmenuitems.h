@@ -36,6 +36,9 @@
 
 void M_DrawConText (int color, int x, int y, const char *str);
 void M_SetVideoMode();
+#ifdef _WIN32
+bool I_IsBorderlessActive();
+#endif
 
 
 
@@ -723,6 +726,16 @@ class FOptionMenuSliderCVar : public FOptionMenuSliderBase
 {
 	FBaseCVar *mCVar;
 public:
+	bool Selectable() override
+	{
+#ifdef _WIN32
+		if (I_IsBorderlessActive() &&
+			(mAction == FName("Gamma") || mAction == FName("vid_brightness") || mAction == FName("vid_contrast")))
+			return false;
+#endif
+		return FOptionMenuSliderBase::Selectable();
+	}
+
 	FOptionMenuSliderCVar(const char *label, const char *menu, double min, double max, double step, int showval)
 		: FOptionMenuSliderBase(label, min, max, step, showval, menu) // [TP] Added menu parameter
 	{
@@ -743,7 +756,7 @@ public:
 
 	void SetSliderValue(double val)
 	{
-		if (mCVar != NULL)
+		if (mCVar != NULL && Selectable())
 		{
 			UCVarValue value;
 			value.Float = (float)val;

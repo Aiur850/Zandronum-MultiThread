@@ -52,6 +52,8 @@
 EXTERN_CVAR (Bool, ticker)
 EXTERN_CVAR (Bool, fullscreen)
 EXTERN_CVAR (Float, vid_winscale)
+EXTERN_CVAR (Bool, vid_borderless)
+EXTERN_CVAR (Int, vid_displaymode)
 
 CVAR(Int, win_x, -1, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 CVAR(Int, win_y, -1, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
@@ -59,6 +61,11 @@ CVAR(Int, win_y, -1, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 extern HWND Window;
 
 bool ForceWindowed;
+static bool UpdatingDisplayMode;
+static bool LastModeBorderless;
+static int PreviousModeWidth, PreviousModeHeight;
+extern int NewWidth, NewHeight, NewBits, DisplayBits;
+extern bool VidResizing;
 
 IVideo *Video;
 
@@ -187,8 +194,76 @@ void I_CreateRenderer()
 
 // VIDEO WRAPPERS ---------------------------------------------------------
 
+bool I_BorderlessRequested()
+{
+	return fullscreen && vid_borderless && !ForceWindowed;
+}
+
+bool I_IsBorderlessActive()
+{
+	return screen && screen->IsKindOf(RUNTIME_CLASS(BaseWinFB)) &&
+		static_cast<BaseWinFB *>(screen)->IsBorderless();
+}
+
+static RECT BorderlessMonitorRect()
+{
+	HMONITOR monitor = Video ? static_cast<HMONITOR>(Video->GetFullscreenMonitor()) : NULL;
+	if (!monitor) monitor = MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+	MONITORINFO info = {};
+	info.cbSize = sizeof(info);
+	if (!GetMonitorInfo(monitor, &info))
+		I_FatalError("Could not get borderless monitor bounds");
+	return info.rcMonitor;
+}
+
+void I_ApplyBorderlessWindow()
+{
+	const RECT rect = BorderlessMonitorRect();
+	const bool resizing = VidResizing;
+	VidResizing = true;
+	SetWindowLong(Window, GWL_STYLE, WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_SYSMENU);
+	SetWindowLong(Window, GWL_EXSTYLE, WS_EX_APPWINDOW);
+	SetWindowPos(Window, HWND_NOTOPMOST, rect.left, rect.top,
+		rect.right - rect.left, rect.bottom - rect.top, SWP_FRAMECHANGED | SWP_NOACTIVATE);
+	VidResizing = resizing;
+}
+
+static void SyncDisplayMode()
+{
+	UpdatingDisplayMode = true;
+	vid_displaymode = !fullscreen ? 0 : (vid_borderless ? 2 : 1);
+	UpdatingDisplayMode = false;
+}
+
+void I_QueueDisplayChange()
+{
+	if (UpdatingDisplayMode) return;
+	SyncDisplayMode();
+	if (!screen || NETWORK_GetState() == NETSTATE_SERVER) return;
+	NewWidth = LastModeBorderless && !I_BorderlessRequested() && PreviousModeWidth > 0
+		? PreviousModeWidth : screen->GetWidth();
+	NewHeight = LastModeBorderless && !I_BorderlessRequested() && PreviousModeHeight > 0
+		? PreviousModeHeight : screen->GetHeight();
+	NewBits = DisplayBits;
+	setmodeneeded = true;
+}
+
 DFrameBuffer *I_SetMode (int &width, int &height, DFrameBuffer *old)
 {
+	// Command-line CVAR assignments happen before callbacks are enabled.
+	static bool initializedDisplayMode = false;
+	if (!initializedDisplayMode)
+	{
+		initializedDisplayMode = true;
+		if (vid_displaymode >= 0 && vid_displaymode <= 2)
+		{
+			UpdatingDisplayMode = true;
+			if (vid_displaymode != 0) vid_borderless = vid_displaymode == 2;
+			fullscreen = vid_displaymode != 0;
+			UpdatingDisplayMode = false;
+		}
+	}
+	SyncDisplayMode();
 	bool fs = false;
 	switch (Video->GetDisplayType ())
 	{
@@ -209,7 +284,46 @@ DFrameBuffer *I_SetMode (int &width, int &height, DFrameBuffer *old)
 		}
 		break;
 	}
+	const bool borderless = I_BorderlessRequested();
+	if (borderless)
+	{
+		if (!LastModeBorderless)
+		{
+			PreviousModeWidth = width;
+			PreviousModeHeight = height;
+		}
+		// Release exclusive presentation before reading the restored desktop bounds.
+		if (old && old->IsFullscreen())
+		{
+			if (old == screen) screen = NULL;
+			old->ObjectFlags |= OF_YesReallyDelete;
+			delete old;
+			old = NULL;
+		}
+		const RECT rect = BorderlessMonitorRect();
+		width = rect.right - rect.left;
+		height = rect.bottom - rect.top;
+		fs = false;
+	}
 	DFrameBuffer *res = Video->CreateFrameBuffer (width, height, fs, old);
+	if (LastModeBorderless && !borderless && !fs && res)
+	{
+		// Use the actual frame margins when returning to a window on a scaled desktop.
+		RECT client, window;
+		if (GetClientRect(Window, &client) && GetWindowRect(Window, &window))
+		{
+			const bool resizing = VidResizing;
+			VidResizing = true;
+			SetWindowPos(Window, NULL, 0, 0,
+				window.right - window.left + res->GetWidth() - (client.right - client.left),
+				window.bottom - window.top + res->GetHeight() - (client.bottom - client.top),
+				SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+			VidResizing = resizing;
+		}
+	}
+	LastModeBorderless = borderless;
+	width = res ? res->GetWidth() : width;
+	height = res ? res->GetHeight() : height;
 
 	//* Right now, CreateFrameBuffer cannot return NULL
 	if (res == NULL)
@@ -377,14 +491,24 @@ extern int NewWidth, NewHeight, NewBits, DisplayBits;
 
 CUSTOM_CVAR (Bool, fullscreen, true, CVAR_ARCHIVE|CVAR_GLOBALCONFIG|CVAR_NOINITCALL)
 {
-	// [BB] The server doesn't have a screen.
-	if ( NETWORK_GetState( ) == NETSTATE_SERVER )
-		return;
+	I_QueueDisplayChange();
+}
 
-	NewWidth = screen->GetWidth();
-	NewHeight = screen->GetHeight();
-	NewBits = DisplayBits;
-	setmodeneeded = true;
+CUSTOM_CVAR (Bool, vid_borderless, false, CVAR_ARCHIVE|CVAR_GLOBALCONFIG|CVAR_NOINITCALL)
+{
+	I_QueueDisplayChange();
+}
+
+// Menu/console view of the two archived settings; old INIs keep their meaning.
+CUSTOM_CVAR (Int, vid_displaymode, -1, CVAR_NOINITCALL)
+{
+	if (UpdatingDisplayMode) return;
+	if (self < 0 || self > 2) { SyncDisplayMode(); return; }
+	UpdatingDisplayMode = true;
+	if (self != 0) vid_borderless = self == 2;
+	fullscreen = self != 0;
+	UpdatingDisplayMode = false;
+	I_QueueDisplayChange();
 }
 
 CUSTOM_CVAR (Float, vid_winscale, 1.f, CVAR_ARCHIVE|CVAR_GLOBALCONFIG)

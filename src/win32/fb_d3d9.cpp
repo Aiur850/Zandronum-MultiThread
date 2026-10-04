@@ -497,7 +497,11 @@ void D3DFB::FillPresentParameters (D3DPRESENT_PARAMETERS *pp, bool fullscreen, b
 bool D3DFB::CreateResources()
 {
 	Packs = NULL;
-	if (!Windowed)
+	if (Borderless)
+	{
+		I_ApplyBorderlessWindow();
+	}
+	else if (!Windowed)
 	{
 		// Remove the window border in fullscreen mode
 		SetWindowLong (Window, GWL_STYLE, WS_POPUP|WS_VISIBLE|WS_SYSMENU);
@@ -1634,7 +1638,7 @@ void D3DFB::UpdatePalette ()
 bool D3DFB::SetGamma (float gamma)
 {
 	LOG1 ("SetGamma %g\n", gamma);
-	Gamma = gamma;
+	Gamma = Borderless ? 1.f : gamma;
 	NeedGammaUpdate = true;
 	return true;
 }

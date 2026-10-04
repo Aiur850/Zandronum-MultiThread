@@ -527,6 +527,7 @@ LRESULT CALLBACK WndProc (HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		break;
 
 	case WM_DISPLAYCHANGE:
+		if (I_IsBorderlessActive()) I_QueueDisplayChange();
 		if (SpawnEAXWindow)
 		{
 			SpawnEAXWindow = false;
@@ -535,7 +536,7 @@ LRESULT CALLBACK WndProc (HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		break;
 
 	case WM_GETMINMAXINFO:
-		if (screen && !VidResizing)
+		if (screen && !VidResizing && !I_IsBorderlessActive())
 		{
 			LPMINMAXINFO mmi = (LPMINMAXINFO)lParam;
 			mmi->ptMinTrackSize.x = SCREENWIDTH + GetSystemMetrics (SM_CXSIZEFRAME) * 2;

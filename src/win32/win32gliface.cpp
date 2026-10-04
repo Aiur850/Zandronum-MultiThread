@@ -302,6 +302,7 @@ void Win32GLVideo::FreeModes()
 
 bool Win32GLVideo::GoFullscreen(bool yes)
 {
+	const bool wasFullscreen = m_IsFullscreen;
 	m_IsFullscreen = yes;
 
 	m_trueHeight = m_DisplayHeight;
@@ -323,7 +324,7 @@ bool Win32GLVideo::GoFullscreen(bool yes)
 	{
 		SetFullscreen(m_DisplayDeviceName, m_DisplayWidth, m_trueHeight, m_DisplayBits, m_DisplayHz);
 	}
-	else
+	else if (wasFullscreen)
 	{
 		SetFullscreen(m_DisplayDeviceName, 0,0,0,0);
 	}
@@ -370,7 +371,7 @@ DFrameBuffer *Win32GLVideo::CreateFrameBuffer(int width, int height, bool fs, DF
 			fb->m_Height == m_DisplayHeight &&
 			fb->m_Bits == m_DisplayBits &&
 			fb->m_RefreshHz == m_DisplayHz &&
-			fb->m_Fullscreen == fs)
+			fb->m_Fullscreen == fs && fb->IsBorderless() == I_BorderlessRequested())
 		{
 			return old;
 		}
@@ -902,7 +903,7 @@ Win32GLFrameBuffer::Win32GLFrameBuffer(void *hMonitor, int width, int height, in
 	style = WS_VISIBLE | WS_CLIPSIBLINGS;
 	exStyle = 0;
 
-	if (fullscreen)
+	if (fullscreen || Borderless)
 		style |= WS_POPUP;
 	else
 	{
@@ -914,7 +915,11 @@ Win32GLFrameBuffer::Win32GLFrameBuffer(void *hMonitor, int width, int height, in
 	SetWindowLong(Window, GWL_EXSTYLE, exStyle);
 	SetWindowPos(Window, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
 
-	if (fullscreen)
+	if (Borderless)
+	{
+		I_ApplyBorderlessWindow();
+	}
+	else if (fullscreen)
 	{
 		MoveWindow(Window, monX, monY, width, GetTrueHeight(), FALSE);
 
@@ -940,7 +945,7 @@ Win32GLFrameBuffer::Win32GLFrameBuffer(void *hMonitor, int width, int height, in
 		vsyncfunc = (PFNWGLSWAPINTERVALEXTPROC)wglGetProcAddress("wglSwapIntervalEXT");
 
 	HDC hDC = GetDC(Window);
-	m_supportsGamma = !!GetDeviceGammaRamp(hDC, (void *)m_origGamma);
+	m_supportsGamma = !Borderless && !!GetDeviceGammaRamp(hDC, (void *)m_origGamma);
 	ReleaseDC(Window, hDC);
 }
 
@@ -960,7 +965,8 @@ Win32GLFrameBuffer::~Win32GLFrameBuffer()
 	}
 	I_SaveWindowedPos();
 
-	static_cast<Win32GLVideo *>(Video)->SetFullscreen(m_displayDeviceName, 0,0,0,0);
+	if (m_Fullscreen)
+		static_cast<Win32GLVideo *>(Video)->SetFullscreen(m_displayDeviceName, 0,0,0,0);
 
 	ShowWindow (Window, SW_SHOW);
 	SetWindowLong(Window, GWL_STYLE, WS_VISIBLE | WS_CLIPSIBLINGS | WS_OVERLAPPEDWINDOW);
@@ -1003,6 +1009,7 @@ bool Win32GLFrameBuffer::CanUpdate()
 
 void Win32GLFrameBuffer::SetGammaTable(WORD *tbl)
 {
+	if (Borderless) return;
 	HDC hDC = GetDC(Window);
 	SetDeviceGammaRamp(hDC, (void *)tbl);
 	ReleaseDC(Window, hDC);

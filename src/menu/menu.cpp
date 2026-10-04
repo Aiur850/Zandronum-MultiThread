@@ -67,6 +67,9 @@
 #include "cl_commands.h"
 #include "network/cl_auth.h"
 
+#define NO_IMP
+#include "optionmenuitems.h"
+
 //
 // Todo: Move these elsewhere
 //
@@ -904,6 +907,33 @@ void M_ClearMenus ()
 void M_Init (void) 
 {
 	M_ParseMenuDefs();
+#ifdef _WIN32
+	FOptionValues *displayModes = new FOptionValues;
+	const char *modeNames[] = { "Windowed", "Fullscreen", "Borderless fullscreen" };
+	for (int i = 0; i < 3; ++i)
+	{
+		FOptionValues::Pair value;
+		value.Value = i;
+		value.Text = modeNames[i];
+		displayModes->mValues.Push(value);
+	}
+	OptionValues.Insert("WindowsDisplayModes", displayModes);
+	FMenuDescriptor **videoMenu = MenuDescriptors.CheckKey(NAME_VideoModeMenu);
+	if (videoMenu && (*videoMenu)->mType == MDESC_OptionsMenu)
+	{
+		FOptionMenuDescriptor *menu = static_cast<FOptionMenuDescriptor *>(*videoMenu);
+		FOptionMenuItem *oldItem = menu->GetItem("fullscreen");
+		for (unsigned i = 0; i < menu->mItems.Size(); ++i)
+		{
+			if (menu->mItems[i] == oldItem)
+			{
+				delete oldItem;
+				menu->mItems[i] = new FOptionMenuItemOption("Display mode", "vid_displaymode", "WindowsDisplayModes", NULL, 0);
+				break;
+			}
+		}
+	}
+#endif
 #ifdef ZAN_HAS_VULKAN
 	if (FOptionValues **values = OptionValues.CheckKey("Renderers"))
 	{

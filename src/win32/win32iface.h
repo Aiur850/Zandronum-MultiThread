@@ -79,6 +79,7 @@ class Win32Video : public IVideo
 	void BlankForGDI ();
 
 	void DumpAdapters ();
+	void *GetFullscreenMonitor() override;
 
  private:
 	struct ModeInfo
@@ -121,9 +122,10 @@ class BaseWinFB : public DFrameBuffer
 {
 	DECLARE_ABSTRACT_CLASS(BaseWinFB, DFrameBuffer)
 public:
-	BaseWinFB (int width, int height) : DFrameBuffer (width, height), Windowed (true) {}
+	BaseWinFB (int width, int height) : DFrameBuffer (width, height), Windowed (true), Borderless (I_BorderlessRequested()) {}
 
 	bool IsFullscreen () { return !Windowed; }
+	bool IsBorderless() const { return Borderless; }
 	virtual void Blank () = 0;
 	virtual bool PaintToWindow () = 0;
 	virtual HRESULT GetHR () = 0;
@@ -133,6 +135,7 @@ protected:
 	virtual void ReleaseResources () = 0;
 
 	bool Windowed;
+	bool Borderless = false;
 
 	friend int I_PlayMovie (const char *name);
 	friend class Win32Video;

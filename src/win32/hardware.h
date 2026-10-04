@@ -53,6 +53,7 @@ class IVideo
 	virtual bool SetResolution (int width, int height, int bits);
 
 	virtual void DumpAdapters();
+	virtual void *GetFullscreenMonitor() { return NULL; }
 };
 
 void I_InitGraphics ();
@@ -61,6 +62,10 @@ void I_CreateRenderer();
 
 void I_SaveWindowedPos ();
 void I_RestoreWindowedPos ();
+bool I_BorderlessRequested();
+bool I_IsBorderlessActive();
+void I_ApplyBorderlessWindow();
+void I_QueueDisplayChange();
 
 void I_SetFPSLimit(int limit);
 

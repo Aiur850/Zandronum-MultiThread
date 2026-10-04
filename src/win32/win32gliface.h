@@ -42,6 +42,7 @@ public:
 	DFrameBuffer *CreateFrameBuffer (int width, int height, bool fs, DFrameBuffer *old);
 	virtual bool SetResolution (int width, int height, int bits);
 	void DumpAdapters();
+	void *GetFullscreenMonitor() override { return m_hMonitor; }
 	bool InitHardware (HWND Window, bool allowsoftware, int multisample);
 	void Shutdown();
 	bool SetFullscreen(const char *devicename, int w, int h, int bits, int hz);

@@ -320,7 +320,8 @@ bool DDrawFB::CreateResources ()
 		{
 			LOG1 ("SetWindowPos failed because %08lx\n", GetLastError());
 		}
-		I_RestoreWindowedPos ();
+		if (Borderless) I_ApplyBorderlessWindow();
+		else I_RestoreWindowedPos ();
 		VidResizing = false;
 
 		// Create the clipper
@@ -1271,7 +1272,7 @@ void DDrawFB::UpdatePalette ()
 bool DDrawFB::SetGamma (float gamma)
 {
 	LOG1 ("SetGamma %g\n", gamma);
-	Gamma = gamma;
+	Gamma = Borderless ? 1.f : gamma;
 	NeedGammaUpdate = true;
 	return true;
 }

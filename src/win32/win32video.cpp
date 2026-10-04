@@ -625,6 +625,11 @@ bool Win32Video::NextMode (int *width, int *height, bool *letterbox)
 	return false;
 }
 
+void *Win32Video::GetFullscreenMonitor()
+{
+	return D3D ? D3D->GetAdapterMonitor(m_Adapter) : NULL;
+}
+
 DFrameBuffer *Win32Video::CreateFrameBuffer (int width, int height, bool fullscreen, DFrameBuffer *old)
 {
 	static int retry = 0;
@@ -641,7 +646,7 @@ DFrameBuffer *Win32Video::CreateFrameBuffer (int width, int height, bool fullscr
 		BaseWinFB *fb = static_cast<BaseWinFB *> (old);
 		if (fb->Width == width &&
 			fb->Height == height &&
-			fb->Windowed == !fullscreen)
+			fb->Windowed == !fullscreen && fb->IsBorderless() == I_BorderlessRequested())
 		{
 			return old;
 		}
@@ -708,6 +713,8 @@ DFrameBuffer *Win32Video::CreateFrameBuffer (int width, int height, bool fullscr
 			break;
 
 		case 1:
+			if (I_BorderlessRequested())
+				I_FatalError("Could not create borderless framebuffer (%d x %d): %08lx", owidth, oheight, hr);
 			// Try changing fullscreen mode. Maybe that will work.
 			width = owidth;
 			height = oheight;
