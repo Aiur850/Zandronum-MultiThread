@@ -48,6 +48,8 @@ public:
     uint32_t queueFamily = 0;
     VkPhysicalDeviceProperties properties{};
     VkPhysicalDeviceMemoryProperties memoryProperties{};
+    PFN_vkGetPhysicalDeviceFormatProperties GetFormatProperties = nullptr;
+    bool samplerAnisotropy = false;
 
 #define ZAN_VK_DEVICE_FUNCTIONS(X) \
     X(DestroyDevice) X(DeviceWaitIdle) X(GetDeviceQueue) \
@@ -121,7 +123,8 @@ class Image
 {
 public:
     Image(VulkanDevice &owner, uint32_t width, uint32_t height, VkFormat format,
-          VkImageUsageFlags usage, VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT);
+          VkImageUsageFlags usage, VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT,
+          uint32_t mipLevels = 1, VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT);
     ~Image();
     Image(const Image &) = delete;
     Image &operator=(const Image &) = delete;
@@ -130,11 +133,14 @@ public:
                  VkPipelineStageFlags2 destinationStage, VkAccessFlags2 destinationAccess);
     VkImage handle = VK_NULL_HANDLE;
     VkImageView view = VK_NULL_HANDLE;
+    VkImageView attachmentView = VK_NULL_HANDLE;
     VkDeviceMemory memory = VK_NULL_HANDLE;
     VkFormat format;
     VkExtent2D extent;
     VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
     VkImageAspectFlags aspect;
+    uint32_t mipLevels;
+    VkSampleCountFlagBits samples;
 private:
     VulkanDevice &owner;
     void Release() noexcept;

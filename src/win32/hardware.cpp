@@ -75,6 +75,7 @@ CUSTOM_CVAR (Int, vid_renderer, 1, CVAR_ARCHIVE | CVAR_GLOBALCONFIG | CVAR_NOINI
 {
 	// 0: Software renderer
 	// 1: OpenGL renderer
+	// 2: Native Vulkan renderer (when compiled in)
 
 	if (self != currentrenderer)
 	{
@@ -86,6 +87,11 @@ CUSTOM_CVAR (Int, vid_renderer, 1, CVAR_ARCHIVE | CVAR_GLOBALCONFIG | CVAR_NOINI
 		case 1:
 			Printf("Switching to OpenGL renderer...\n");
 			break;
+#ifdef ZAN_HAS_VULKAN
+		case 2:
+			Printf("Switching to Vulkan renderer...\n");
+			break;
+#endif
 		default:
 			Printf("Unknown renderer (%d).  Falling back to software renderer...\n", *vid_renderer);
 			self = 0; // make sure to actually switch to the software renderer
@@ -142,7 +148,7 @@ void I_InitGraphics ()
 
 	//currentrenderer = vid_renderer;
 #ifndef NO_GL
-	if (currentrenderer==1) Video = gl_CreateVideo();
+	if (currentrenderer==1 || currentrenderer==2) Video = gl_CreateVideo();
 	else Video = new Win32Video (0);
 #else
 	Video = new Win32Video (0);
@@ -163,10 +169,15 @@ static void I_DeleteRenderer()
 
 void I_CreateRenderer()
 {
+#ifdef ZAN_HAS_VULKAN
+	if (Args->CheckParm("-vulkan")) vid_renderer = 2;
+#else
+	if (vid_renderer == 2) vid_renderer = 1;
+#endif
 	currentrenderer = vid_renderer;
 	if (Renderer == NULL)
 	{
-		if (currentrenderer==1) Renderer = gl_CreateInterface();
+		if (currentrenderer==1 || currentrenderer==2) Renderer = gl_CreateInterface();
 		else Renderer = new FSoftwareRenderer;
 		atterm(I_DeleteRenderer);
 	}

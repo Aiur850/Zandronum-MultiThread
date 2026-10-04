@@ -21,6 +21,7 @@
 
 void gl_CalculateCPUSpeed();
 extern int NewWidth, NewHeight, NewBits, DisplayBits;
+extern int currentrenderer;
 
 CUSTOM_CVAR(Int, gl_vid_multisample, 0, CVAR_ARCHIVE | CVAR_GLOBALCONFIG | CVAR_NOINITCALL )
 {
@@ -53,7 +54,12 @@ Win32GLVideo::Win32GLVideo(int parm) : m_Modes(NULL), m_IsFullscreen(false)
 
 	GetDisplayDeviceName();
 	MakeModesList();
-	SetPixelFormat();
+	m_hDC = NULL;
+	m_hRC = NULL;
+#ifdef ZAN_HAS_VULKAN
+	if (currentrenderer != 2)
+#endif
+		SetPixelFormat();
 
 }
 
@@ -737,6 +743,22 @@ bool Win32GLVideo::SetupPixelFormat(bool allowsoftware, int multisample)
 bool Win32GLVideo::InitHardware (HWND Window, bool allowsoftware, int multisample)
 {
 	m_Window=Window;
+#ifdef ZAN_HAS_VULKAN
+	if (currentrenderer == 2)
+	{
+		try
+		{
+            zanvk::Initialize(Window, m_DisplayWidth, GetTrueHeight(), gl_debug,
+                [](const char *message) { I_FatalError("Native Vulkan rendering failed: %s", message); },
+                multisample > 1 ? unsigned(multisample) : 1);
+			return true;
+		}
+		catch (const std::exception &error)
+		{
+			I_FatalError("Native Vulkan initialization failed: %s", error.what());
+		}
+	}
+#endif
 	m_hDC = GetDC(Window);
 
 	if (!SetupPixelFormat(allowsoftware, multisample))
@@ -781,6 +803,9 @@ bool Win32GLVideo::InitHardware (HWND Window, bool allowsoftware, int multisampl
 
 void Win32GLVideo::Shutdown()
 {
+#ifdef ZAN_HAS_VULKAN
+	if (zanvk::Active()) zanvk::Shutdown();
+#endif
 	if (m_hRC)
 	{
 		wglMakeCurrent(0, 0);
@@ -908,7 +933,11 @@ Win32GLFrameBuffer::Win32GLFrameBuffer(void *hMonitor, int width, int height, in
 		return;
 	}
 
-	vsyncfunc = (PFNWGLSWAPINTERVALEXTPROC)wglGetProcAddress("wglSwapIntervalEXT");
+	vsyncfunc = NULL;
+#ifdef ZAN_HAS_VULKAN
+	if (!zanvk::Active())
+#endif
+		vsyncfunc = (PFNWGLSWAPINTERVALEXTPROC)wglGetProcAddress("wglSwapIntervalEXT");
 
 	HDC hDC = GetDC(Window);
 	m_supportsGamma = !!GetDeviceGammaRamp(hDC, (void *)m_origGamma);
@@ -1058,6 +1087,9 @@ void Win32GLFrameBuffer::ReleaseResources ()
 
 void Win32GLFrameBuffer::SetVSync (bool vsync)
 {
+#ifdef ZAN_HAS_VULKAN
+	if (zanvk::Active()) { zanvk::SetVSync(vsync); return; }
+#endif
 	if (vsyncfunc != NULL) vsyncfunc(vsync);
 }
 
@@ -1068,7 +1100,11 @@ void Win32GLFrameBuffer::SwapBuffers()
 	{
 		WaitForSingleObject(FPSLimitEvent, 1000);
 	}
-	::SwapBuffers(static_cast<Win32GLVideo *>(Video)->m_hDC);
+#ifdef ZAN_HAS_VULKAN
+	if (zanvk::Active()) zanvk::Present();
+	else
+#endif
+		::SwapBuffers(static_cast<Win32GLVideo *>(Video)->m_hDC);
 }
 
 //==========================================================================

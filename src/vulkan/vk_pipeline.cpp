@@ -28,18 +28,20 @@ GraphicsPipeline::GraphicsPipeline(VulkanDevice &device, const ShaderCode &code,
         stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT; stages[0].module = vertex;
         stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT; stages[1].module = fragment;
         VkVertexInputBindingDescription binding{0, sizeof(Vertex), VK_VERTEX_INPUT_RATE_VERTEX};
-        std::array<VkVertexInputAttributeDescription, 7> attributes{{
+        std::array<VkVertexInputAttributeDescription, 9> attributes{{
             {0, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(Vertex, position)},
             {1, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(Vertex, uv)},
             {2, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(Vertex, color)},
             {3, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(Vertex, fog)},
             {4, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(Vertex, glow)},
             {5, 0, VK_FORMAT_R32_SFLOAT, offsetof(Vertex, light)},
-            {6, 0, VK_FORMAT_R32_UINT, offsetof(Vertex, parameters)}
+            {6, 0, VK_FORMAT_R32_UINT, offsetof(Vertex, parameters)},
+            {7, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(Vertex, normal)},
+            {8, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(Vertex, uv1)}
         }};
         VkPipelineVertexInputStateCreateInfo input{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
         input.vertexBindingDescriptionCount = 1; input.pVertexBindingDescriptions = &binding;
-        input.vertexAttributeDescriptionCount = 7; input.pVertexAttributeDescriptions = attributes.data();
+        input.vertexAttributeDescriptionCount = static_cast<uint32_t>(attributes.size()); input.pVertexAttributeDescriptions = attributes.data();
         VkPipelineInputAssemblyStateCreateInfo assembly{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
         assembly.topology = state.topology;
         VkPipelineViewportStateCreateInfo viewport{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
@@ -49,7 +51,7 @@ GraphicsPipeline::GraphicsPipeline(VulkanDevice &device, const ShaderCode &code,
         raster.cullMode = state.cull; raster.frontFace = state.front; raster.depthClampEnable = state.depthClamp;
         raster.depthBiasEnable = state.depthBias; raster.depthBiasConstantFactor = state.biasConstant; raster.depthBiasSlopeFactor = state.biasSlope;
         VkPipelineMultisampleStateCreateInfo samples{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
-        samples.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+        samples.rasterizationSamples = state.samples;
         VkPipelineDepthStencilStateCreateInfo depth{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
         depth.depthTestEnable = state.depthTest; depth.depthWriteEnable = state.depthWrite; depth.depthCompareOp = state.depthCompare;
         depth.stencilTestEnable = state.stencilTest; depth.front = state.stencilFront; depth.back = state.stencilBack;

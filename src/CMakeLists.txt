@@ -1457,6 +1457,14 @@ endif(${CMAKE_SYSTEM_NAME} STREQUAL "SunOS")
 
 # [BB] Added GeoIP, huffman & sqlite
 target_link_libraries( zdoom ${ZDOOM_LIBS} gdtoa dumb lzma GeoIP sqlite3 )
+if(WIN32 AND NOT NO_GL)
+	option(ZAN_NATIVE_VULKAN "Build the optional native Vulkan renderer" ON)
+	if(ZAN_NATIVE_VULKAN)
+		add_subdirectory(vulkan)
+		target_link_libraries(zdoom zan_vulkan_legacy)
+		target_compile_definitions(zdoom PRIVATE ZAN_HAS_VULKAN=1)
+	endif()
+endif()
 include_directories( .
 	g_doom
 	g_heretic

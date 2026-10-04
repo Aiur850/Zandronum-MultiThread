@@ -19,6 +19,8 @@ struct Vertex
     std::array<float, 2> glow{};
     float light = 0;
     uint32_t parameters = 0; // Byte offset in immutable, device-addressable frame data.
+    std::array<float, 3> normal{0, 0, 1};
+    std::array<float, 2> uv1{};
 };
 
 struct DrawKey

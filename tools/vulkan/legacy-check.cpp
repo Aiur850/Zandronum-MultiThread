@@ -1,0 +1,96 @@
+#include "vk_legacy.h"
+#include <GL/gl.h>
+#include "../gl/api/glext.h"
+#include "../gl/api/gl_api.h"
+#include "vk_dispatch.h"
+#include <array>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <cstring>
+
+int main(int argc, char **argv)
+{
+    HWND window=CreateWindowExW(0,L"STATIC",L"Native scene adapter check",WS_OVERLAPPEDWINDOW,0,0,128,128,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+    try
+    {
+        if(!window)throw std::runtime_error("Cannot create test window");
+        const unsigned samples=argc==2 && !std::strcmp(argv[1],"--msaa")?4:1;
+        zanvk::Initialize(window,32,32,true,nullptr,samples);zanvk::InstallDispatch();
+        if(wglGetCurrentContext())throw std::runtime_error("Native adapter created an OpenGL context");
+        glViewport(0,0,32,32);glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,32,0,32,-1,1);
+        glMatrixMode(GL_MODELVIEW);glLoadIdentity();
+        for(int frame=0;frame<6;++frame)
+        {
+            glClearColor(0,0,1,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT|GL_STENCIL_BUFFER_BIT);
+            glColor4f(1,0,0,1);glBegin(GL_QUADS);glVertex2f(0,0);glVertex2f(16,0);glVertex2f(16,32);glVertex2f(0,32);glEnd();
+            std::array<unsigned char,32*32*4> pixels{};glReadPixels(0,0,32,32,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+            for(unsigned y=0;y<32;++y)for(unsigned x=0;x<32;++x)
+            {auto p=(y*32+x)*4;if(pixels[p]!=(x<16?255:0) || pixels[p+1]!=0 || pixels[p+2]!=(x<16?0:255) || pixels[p+3]!=255)throw std::runtime_error("Legacy scene pixel mismatch");}
+            zanvk::Present();
+        }
+        auto quad=[](){glBegin(GL_QUADS);glTexCoord2f(0,0);glVertex2f(0,0);glTexCoord2f(1,0);glVertex2f(32,0);glTexCoord2f(1,1);glVertex2f(32,32);glTexCoord2f(0,1);glVertex2f(0,32);glEnd();};
+        auto check=[](bool split){
+            std::array<unsigned char,32*32*4> pixels{};glReadPixels(0,0,32,32,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+            for(unsigned y=0;y<32;++y)for(unsigned x=0;x<32;++x){auto p=(y*32+x)*4;bool red=!split || y<16;
+                if(pixels[p]!=(red?255:0) || pixels[p+1]!=0 || pixels[p+2]!=(red?0:255) || pixels[p+3]!=255)
+                    throw std::runtime_error("Camera/copy/culling pixel mismatch at "+std::to_string(x)+","+std::to_string(y));}
+        };
+        glClearColor(0,0,1,1);glClear(GL_COLOR_BUFFER_BIT);glColor4f(1,0,0,1);
+        const GLdouble clip[]{1,0,0,-16};glClipPlane(GL_CLIP_PLANE0,clip);glEnable(GL_CLIP_PLANE0);quad();
+        std::array<unsigned char,4> clipped{},visible{};
+        glReadPixels(8,8,1,1,GL_RGBA,GL_UNSIGNED_BYTE,clipped.data());
+        glReadPixels(24,8,1,1,GL_RGBA,GL_UNSIGNED_BYTE,visible.data());
+        if(clipped[0]!=0 || clipped[2]!=255 || visible[0]!=255 || visible[2]!=0)throw std::runtime_error("User clip plane mismatch");
+        glDisable(GL_CLIP_PLANE0);
+        glClearColor(0,0,1,1);glClear(GL_COLOR_BUFFER_BIT);glEnable(GL_CULL_FACE);glFrontFace(GL_CCW);
+        glColor4f(1,0,0,1);quad();check(false);glDisable(GL_CULL_FACE);
+        GLuint texture,framebuffer;glGenTextures(1,&texture);glBindTexture(GL_TEXTURE_2D,texture);
+        glTexParameteri(GL_TEXTURE_2D,GL_GENERATE_MIPMAP,GL_TRUE);
+        std::array<unsigned char,32*32*4> red{};for(unsigned i=0;i<32*32;++i){red[i*4]=red[i*4+3]=255;}
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,32,32,0,GL_RGBA,GL_UNSIGNED_BYTE,red.data());
+        glEnable(GL_TEXTURE_2D);glColor4f(1,1,1,1);quad();check(false);glDisable(GL_TEXTURE_2D);
+        glGenFramebuffers(1,&framebuffer);glBindFramebuffer(GL_FRAMEBUFFER,framebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,texture,0);
+        glClear(GL_COLOR_BUFFER_BIT);glEnable(GL_CULL_FACE);glColor4f(1,0,0,1);quad();check(false);glDisable(GL_CULL_FACE);
+        glClear(GL_COLOR_BUFFER_BIT);glEnable(GL_SCISSOR_TEST);glScissor(0,0,32,16);
+        glClearColor(1,0,0,1);glClear(GL_COLOR_BUFFER_BIT);glDisable(GL_SCISSOR_TEST);check(true);
+        glBindFramebuffer(GL_FRAMEBUFFER,0);glEnable(GL_TEXTURE_2D);glColor4f(1,1,1,1);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+        quad();check(true);
+        GLuint copy;glGenTextures(1,&copy);glBindTexture(GL_TEXTURE_2D,copy);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,32,32,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+        glCopyTexSubImage2D(GL_TEXTURE_2D,0,0,0,0,0,32,32);glClearColor(0,1,0,1);glClear(GL_COLOR_BUFFER_BIT);quad();check(true);
+        glDeleteFramebuffers(1,&framebuffer);
+        glBindTexture(GL_TEXTURE_2D,copy);
+        const std::array<unsigned char,4> mask{255,255,255,128};
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,1,1,0,GL_RGBA,GL_UNSIGNED_BYTE,mask.data());
+        glActiveTexture(GL_TEXTURE1);glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,texture);
+        const std::array<unsigned char,4> second{255,0,0,255};
+        glTexParameteri(GL_TEXTURE_2D,GL_GENERATE_MIPMAP,GL_FALSE);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,1,1,0,GL_RGBA,GL_UNSIGNED_BYTE,second.data());
+        glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_COMBINE);
+        glTexEnvi(GL_TEXTURE_ENV,GL_COMBINE_RGB,GL_REPLACE);glTexEnvi(GL_TEXTURE_ENV,GL_SOURCE0_RGB,GL_TEXTURE1);
+        glTexEnvi(GL_TEXTURE_ENV,GL_COMBINE_ALPHA,GL_REPLACE);glTexEnvi(GL_TEXTURE_ENV,GL_SOURCE0_ALPHA,GL_PREVIOUS);
+        glMultiTexCoord2f(GL_TEXTURE1,.5f,.5f);glActiveTexture(GL_TEXTURE0);
+        glClearColor(0,0,1,1);glClear(GL_COLOR_BUFFER_BIT);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);quad();
+        std::array<unsigned char,4> burn{};glReadPixels(16,16,1,1,GL_RGBA,GL_UNSIGNED_BYTE,burn.data());
+        if(burn[0]!=128 || burn[1]!=0 || burn[2]!=127)throw std::runtime_error("Two-texture burn blend mismatch");
+        GLuint orphanTexture,orphanTarget;
+        glGenTextures(1,&orphanTexture);glBindTexture(GL_TEXTURE_2D,orphanTexture);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,32,32,0,GL_RGBA,GL_UNSIGNED_BYTE,red.data());
+        glGenFramebuffers(1,&orphanTarget);glBindFramebuffer(GL_FRAMEBUFFER,orphanTarget);
+        glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,orphanTexture,0);
+        glBindFramebuffer(GL_FRAMEBUFFER,0);glDeleteTextures(1,&orphanTexture);
+        // An unbound framebuffer retains its attachment after the texture name is deleted.
+        glBindFramebuffer(GL_FRAMEBUFFER,orphanTarget);check(false);
+        glBindFramebuffer(GL_FRAMEBUFFER,0);glDeleteFramebuffers(1,&orphanTarget);
+        glDeleteTextures(1,&texture);glDeleteTextures(1,&copy);
+        glFinish();
+        if(zanvk::ValidationErrors())throw std::runtime_error("Native adapter reported validation errors");
+        zanvk::Shutdown();DestroyWindow(window);
+        std::cout<<"Adapter pixels, six presentations, mip upload, camera orientation, culling, screen copy and two-texture burn passed; no WGL context\n";
+    }
+    catch(const std::exception &e){std::cerr<<e.what()<<'\n';if(zanvk::Active())zanvk::Shutdown();if(window)DestroyWindow(window);return 1;}
+}

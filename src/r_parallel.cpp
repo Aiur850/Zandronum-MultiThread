@@ -2,6 +2,7 @@
 #include "render_span.h"
 #include "render_column.h"
 #include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <numeric>
 #include "r_local.h"
@@ -10,6 +11,7 @@
 #include "v_video.h"
 #include "c_cvars.h"
 #include "c_console.h"
+#include "c_dispatch.h"
 #include "m_argv.h"
 #include "m_misc.h"
 #include "i_system.h"
@@ -34,6 +36,8 @@ bool validateSpans;
 uint64_t planeJobs = 0, planePixels = 0, checkedPixels = 0;
 uint64_t sortJobs = 0, sortItems = 0, checkedItems = 0;
 Clock::time_point measureStart;
+Clock::time_point previousFrame;
+double frameInterval = 0;
 bool measuring = false;
 uint64_t wallJobs = 0, wallPixels = 0, slopeJobs = 0, slopePixels = 0, rasterChecked = 0;
 
@@ -129,10 +133,30 @@ void R_RecordRenderSort(unsigned items, bool parallel, unsigned validated)
 void R_BeginRenderMeasure()
 {
     measuring = mt_render_frames > 0 && Args->CheckParm("-mtrenderbench");
+    static bool setupDone = false;
+    if (measuring && !setupDone && NETWORK_GetState() == NETSTATE_SINGLE)
+    {
+        setupDone = true;
+        if (const char *setup = Args->CheckValue("-renderbench-setup"))
+        {
+            FString command(setup);
+            AddCommandString(command.LockBuffer());
+            command.UnlockBuffer();
+        }
+    }
+    if (const char *warmup = Args->CheckValue("-renderbench-warmup-tics"))
+        measuring = measuring && level.time >= std::max(0, std::atoi(warmup));
     // Explicit isolated benchmark only: freeze after map startup has completed.
     if (measuring && Args->CheckParm("-renderbench-freeze") && NETWORK_GetState() == NETSTATE_SINGLE)
         level.flags2 |= LEVEL2_FROZEN;
-    if (measuring) measureStart = Clock::now();
+    if (measuring)
+    {
+        measureStart = Clock::now();
+        frameInterval = previousFrame == Clock::time_point{} ? 0 :
+            std::chrono::duration<double, std::milli>(measureStart - previousFrame).count();
+        previousFrame = measureStart;
+    }
+    else previousFrame = {};
 }
 
 void R_EndRenderMeasure()
@@ -141,16 +165,30 @@ void R_EndRenderMeasure()
     const double ms = std::chrono::duration<double, std::milli>(Clock::now() - measureStart).count();
     static unsigned warmup = 0;
     static std::vector<double> samples;
-    if (++warmup <= 60)
+    static std::vector<double> frameSamples;
+    static double measuredMilliseconds = 0;
+    const char *warmupFrames = Args->CheckValue("-renderbench-warmup-frames");
+    if (++warmup <= unsigned(warmupFrames ? std::clamp(std::atoi(warmupFrames), 1, 10000) : 60))
     {
         planeJobs = planePixels = checkedPixels = sortJobs = sortItems = checkedItems = 0;
         wallJobs = wallPixels = slopeJobs = slopePixels = rasterChecked = 0;
         return;
     }
     samples.push_back(ms);
-    if (samples.size() < size_t(std::min<int>(mt_render_frames, 10000))) return;
+    frameSamples.push_back(frameInterval);
+    measuredMilliseconds += frameInterval;
+    if (const char *seconds = Args->CheckValue("-renderbench-seconds"))
+    {
+        if (measuredMilliseconds < std::clamp(std::atof(seconds), 1.0, 300.0)*1000) return;
+    }
+    else if (samples.size() < size_t(std::min<int>(mt_render_frames, 10000))) return;
     const double sum = std::accumulate(samples.begin(), samples.end(), 0.0);
     std::sort(samples.begin(), samples.end());
+    const double frameMean = std::accumulate(frameSamples.begin(), frameSamples.end(), 0.0) / frameSamples.size();
+    std::sort(frameSamples.begin(), frameSamples.end());
+    // Begin-to-begin includes presentation, deferred submission and intervening simulation.
+    Printf("FRAMEBENCH done frames=%u mean_ms=%.4f p95_ms=%.4f fps=%.3f\n",
+        unsigned(frameSamples.size()), frameMean, frameSamples[frameSamples.size()*95/100], 1000.0/frameMean);
     Printf("RENDERBENCH done renderer=%d threaded=%d width=%d height=%d frozen=%d frames=%u mean_ms=%.4f p95_ms=%.4f "
         "plane_jobs=%llu plane_pixels=%llu checked_pixels=%llu sort_jobs=%llu sort_items=%llu checked_items=%llu wall_jobs=%llu wall_pixels=%llu slope_jobs=%llu slope_pixels=%llu raster_checked=%llu\n",
         int(vid_renderer), int(r_threaded_render), screen->GetWidth(), screen->GetHeight(),
@@ -161,11 +199,18 @@ void R_EndRenderMeasure()
         (unsigned long long)wallJobs, (unsigned long long)wallPixels, (unsigned long long)slopeJobs,
         (unsigned long long)slopePixels, (unsigned long long)rasterChecked);
     samples.clear();
+    frameSamples.clear();
+    measuredMilliseconds = 0;
     warmup = 0;
     mt_render_frames = 0;
     // Explicit benchmark capture after the measured view is complete.
     if (const char *capture = Args->CheckValue("-renderbench-capture"))
         M_ScreenShot(capture);
+    if (Args->CheckParm("-renderbench-quit"))
+    {
+        char command[] = "wait 1; quit";
+        AddCommandString(command);
+    }
 }
 
 void R_RecordRasterBatch(bool slope, unsigned pixels, unsigned checked)

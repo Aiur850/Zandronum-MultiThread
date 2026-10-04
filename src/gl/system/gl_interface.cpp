@@ -147,6 +147,19 @@ static void InitContext()
 void gl_LoadExtensions()
 {
 	InitContext();
+#ifdef ZAN_HAS_VULKAN
+	if (zanvk::Active())
+	{
+		zanvk::InstallDispatch();
+		gl.flags = RFL_NPOT_TEXTURE | RFL_VBO | RFL_MAP_BUFFER_RANGE | RFL_FRAMEBUFFER;
+		gl.shadermodel = 4;
+		gl.maxuniforms = 2048;
+		gl.max_texturesize = zanvk::MaxTextureSize();
+		gl.vendorstring = const_cast<char *>(zanvk::DeviceName());
+		glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+		return;
+	}
+#endif
 	CollectExtensions();
 
 	const char *version = (const char*)glGetString(GL_VERSION);
@@ -351,6 +364,13 @@ void gl_LoadExtensions()
 
 void gl_PrintStartupLog()
 {
+#ifdef ZAN_HAS_VULKAN
+	if (zanvk::Active())
+	{
+		Printf("Native Vulkan 1.4 renderer: %s\n", zanvk::DeviceName());
+		return;
+	}
+#endif
 	Printf ("GL_VENDOR: %s\n", glGetString(GL_VENDOR));
 	Printf ("GL_RENDERER: %s\n", glGetString(GL_RENDERER));
 	Printf ("GL_VERSION: %s\n", glGetString(GL_VERSION));

@@ -10,6 +10,7 @@ struct PipelineState
     VkFormat color = VK_FORMAT_R8G8B8A8_UNORM;
     VkFormat depth = VK_FORMAT_UNDEFINED;
     VkFormat stencil = VK_FORMAT_UNDEFINED;
+    VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
     VkPrimitiveTopology topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
     VkCullModeFlags cull = VK_CULL_MODE_NONE;
     VkFrontFace front = VK_FRONT_FACE_COUNTER_CLOCKWISE;

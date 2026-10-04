@@ -904,6 +904,21 @@ void M_ClearMenus ()
 void M_Init (void) 
 {
 	M_ParseMenuDefs();
+#ifdef ZAN_HAS_VULKAN
+	if (FOptionValues **values = OptionValues.CheckKey("Renderers"))
+	{
+		bool found = false;
+		for (unsigned i = 0; i < (*values)->mValues.Size(); ++i)
+			found |= (*values)->mValues[i].Value == 2.0;
+		if (!found)
+		{
+			FOptionValues::Pair value;
+			value.Value = 2.0;
+			value.Text = "Vulkan";
+			(*values)->mValues.Push(value);
+		}
+	}
+#endif
 	M_CreateMenus();
 }
 

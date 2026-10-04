@@ -79,6 +79,10 @@
 #include "gl/api/glext.h"
 #endif
 #include "gl/api/gl_api.h"
+#if defined(_WIN32) && defined(ZAN_HAS_VULKAN)
+#include "vulkan/vk_dispatch.h"
+#include "vulkan/vk_legacy.h"
+#endif
 
 #ifdef _WIN32
 #define DWORD WINDOWS_DWORD	// I don't want to depend on this throughout the GL code!

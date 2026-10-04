@@ -15,6 +15,7 @@ struct Compiler
     Compiler() { if (!glslang_initialize_process()) throw std::runtime_error("Cannot initialize glslang"); }
     ~Compiler() { glslang_finalize_process(); }
 };
+Compiler &GetCompiler() { static Compiler compiler; return compiler; }
 using Shader = std::unique_ptr<glslang_shader_t, decltype(&glslang_shader_delete)>;
 using Program = std::unique_ptr<glslang_program_t, decltype(&glslang_program_delete)>;
 
@@ -45,7 +46,7 @@ Shader Parse(const std::string &name, const std::string &source, glslang_stage_t
 
 ShaderCode CompileShaderPair(const std::string &name, const std::string &vertex, const std::string &fragment)
 {
-    static Compiler compiler;
+    auto &compiler = GetCompiler();
     // Compilation happens on load/pipeline creation, never during draw recording.
     std::lock_guard lock(compiler.mutex);
     auto vs = Parse(name + " vertex", vertex, GLSLANG_STAGE_VERTEX);
@@ -67,5 +68,23 @@ ShaderCode CompileShaderPair(const std::string &name, const std::string &vertex,
         return result;
     };
     return {generate(GLSLANG_STAGE_VERTEX), generate(GLSLANG_STAGE_FRAGMENT)};
+}
+
+std::string PreprocessLegacyShader(const std::string &name, const std::string &source, bool vertex)
+{
+    std::lock_guard lock(GetCompiler().mutex);
+    glslang_input_t input{};
+    input.language = GLSLANG_SOURCE_GLSL;
+    input.stage = vertex ? GLSLANG_STAGE_VERTEX : GLSLANG_STAGE_FRAGMENT;
+    input.client = GLSLANG_CLIENT_NONE;
+    input.target_language = GLSLANG_TARGET_NONE;
+    input.code = source.c_str();
+    input.default_version = 120;
+    input.default_profile = GLSLANG_NO_PROFILE;
+    input.resource = glslang_default_resource();
+    Shader shader(glslang_shader_create(&input), glslang_shader_delete);
+    if (!shader || !glslang_shader_preprocess(shader.get(), &input))
+        throw std::runtime_error(name + ": " + (shader ? glslang_shader_get_info_log(shader.get()) : "Cannot allocate shader"));
+    return glslang_shader_get_preprocessed_code(shader.get());
 }
 }

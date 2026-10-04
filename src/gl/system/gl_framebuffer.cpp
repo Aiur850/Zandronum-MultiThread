@@ -227,6 +227,9 @@ void OpenGLFrameBuffer::Swap()
 {
 	Finish.Reset();
 	Finish.Clock();
+#ifdef ZAN_HAS_VULKAN
+	if (!zanvk::Active())
+#endif
 	glFinish();
 	if (needsetgamma) 
 	{

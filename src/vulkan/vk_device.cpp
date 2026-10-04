@@ -106,6 +106,7 @@ void VulkanDevice::Initialize(const Options &options)
     }
     auto enumerate = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(load("vkEnumeratePhysicalDevices"));
     auto getProperties = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(load("vkGetPhysicalDeviceProperties"));
+    GetFormatProperties = reinterpret_cast<PFN_vkGetPhysicalDeviceFormatProperties>(load("vkGetPhysicalDeviceFormatProperties"));
     auto getFeatures = reinterpret_cast<PFN_vkGetPhysicalDeviceFeatures2>(load("vkGetPhysicalDeviceFeatures2"));
     auto getQueues = reinterpret_cast<PFN_vkGetPhysicalDeviceQueueFamilyProperties>(load("vkGetPhysicalDeviceQueueFamilyProperties"));
     uint32_t count = 0;
@@ -124,7 +125,7 @@ void VulkanDevice::Initialize(const Options &options)
         VkPhysicalDeviceFeatures2 f{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
         f.pNext = &f12;
         getFeatures(candidate, &f);
-        if (!f13.dynamicRendering || !f13.synchronization2 || !f12.bufferDeviceAddress || !f.features.shaderInt64 || !f.features.shaderClipDistance || !f.features.depthClamp) continue;
+        if (!f13.dynamicRendering || !f13.synchronization2 || !f13.shaderDemoteToHelperInvocation || !f12.bufferDeviceAddress || !f.features.shaderInt64 || !f.features.shaderClipDistance || !f.features.depthClamp) continue;
         uint32_t queuesCount = 0;
         getQueues(candidate, &queuesCount, nullptr);
         std::vector<VkQueueFamilyProperties> queues(queuesCount);
@@ -146,10 +147,14 @@ void VulkanDevice::Initialize(const Options &options)
     VkDeviceQueueCreateInfo queueInfo{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
     queueInfo.queueFamilyIndex = queueFamily; queueInfo.queueCount = 1; queueInfo.pQueuePriorities = &priority;
     VkPhysicalDeviceVulkan13Features f13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
-    f13.dynamicRendering = VK_TRUE; f13.synchronization2 = VK_TRUE;
+    f13.dynamicRendering = VK_TRUE; f13.synchronization2 = VK_TRUE; f13.shaderDemoteToHelperInvocation = VK_TRUE;
     VkPhysicalDeviceVulkan12Features f12{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
     f12.pNext = &f13; f12.bufferDeviceAddress = VK_TRUE;
     VkPhysicalDeviceFeatures features{};
+    VkPhysicalDeviceFeatures2 available{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+    getFeatures(physical, &available);
+    samplerAnisotropy = available.features.samplerAnisotropy != 0;
+    features.samplerAnisotropy = available.features.samplerAnisotropy;
     features.shaderInt64 = features.shaderClipDistance = features.depthClamp = VK_TRUE;
     const char *swapchainExtension = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
     VkDeviceCreateInfo deviceInfo{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
@@ -240,8 +245,8 @@ void Buffer::Release() noexcept
 }
 Buffer::~Buffer() { Release(); }
 
-Image::Image(VulkanDevice &owner, uint32_t width, uint32_t height, VkFormat format, VkImageUsageFlags usage, VkImageAspectFlags aspect)
-    : format(format), extent{width, height}, aspect(aspect), owner(owner)
+Image::Image(VulkanDevice &owner, uint32_t width, uint32_t height, VkFormat format, VkImageUsageFlags usage, VkImageAspectFlags aspect, uint32_t mipLevels, VkSampleCountFlagBits samples)
+    : format(format), extent{width, height}, aspect(aspect), mipLevels(mipLevels), samples(samples), owner(owner)
 {
     owner.RequireOwner();
     if (!width || !height) throw std::invalid_argument("Vulkan image dimensions must be nonzero");
@@ -249,7 +254,7 @@ Image::Image(VulkanDevice &owner, uint32_t width, uint32_t height, VkFormat form
     {
         VkImageCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
         info.imageType = VK_IMAGE_TYPE_2D; info.format = format; info.extent = {width, height, 1};
-        info.mipLevels = info.arrayLayers = 1; info.samples = VK_SAMPLE_COUNT_1_BIT;
+        info.mipLevels = mipLevels; info.arrayLayers = 1; info.samples = samples;
         info.tiling = VK_IMAGE_TILING_OPTIMAL; info.usage = usage;
         Check(owner.CreateImage(owner.device, &info, nullptr, &handle), "CreateImage");
         VkMemoryRequirements req{};
@@ -261,8 +266,14 @@ Image::Image(VulkanDevice &owner, uint32_t width, uint32_t height, VkFormat form
         Check(owner.BindImageMemory(owner.device, handle, memory, 0), "BindImageMemory");
         VkImageViewCreateInfo viewInfo{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
         viewInfo.image = handle; viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D; viewInfo.format = format;
-        viewInfo.subresourceRange = {aspect, 0, 1, 0, 1};
+        viewInfo.subresourceRange = {aspect, 0, mipLevels, 0, 1};
         Check(owner.CreateImageView(owner.device, &viewInfo, nullptr, &view), "CreateImageView");
+        if (mipLevels > 1)
+        {
+            viewInfo.subresourceRange.levelCount = 1;
+            Check(owner.CreateImageView(owner.device, &viewInfo, nullptr, &attachmentView), "CreateImageAttachmentView");
+        }
+        else attachmentView = view;
     }
     catch (...) { Release(); throw; }
 }
@@ -276,7 +287,7 @@ void Image::Barrier(VkCommandBuffer command, VkImageLayout next, VkPipelineStage
     barrier.dstStageMask = destinationStage; barrier.dstAccessMask = destinationAccess;
     barrier.oldLayout = layout; barrier.newLayout = next;
     barrier.srcQueueFamilyIndex = barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.image = handle; barrier.subresourceRange = {aspect, 0, 1, 0, 1};
+    barrier.image = handle; barrier.subresourceRange = {aspect, 0, mipLevels, 0, 1};
     VkDependencyInfo info{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
     info.imageMemoryBarrierCount = 1; info.pImageMemoryBarriers = &barrier;
     owner.CmdPipelineBarrier2(command, &info);
@@ -285,6 +296,7 @@ void Image::Barrier(VkCommandBuffer command, VkImageLayout next, VkPipelineStage
 
 void Image::Release() noexcept
 {
+    if (attachmentView && attachmentView != view) owner.DestroyImageView(owner.device, attachmentView, nullptr);
     if (view) owner.DestroyImageView(owner.device, view, nullptr);
     if (handle) owner.DestroyImage(owner.device, handle, nullptr);
     if (memory) owner.FreeMemory(owner.device, memory, nullptr);
