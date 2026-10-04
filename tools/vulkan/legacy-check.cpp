@@ -30,6 +30,17 @@ int main(int argc, char **argv)
             zanvk::Present();
         }
         auto quad=[](){glBegin(GL_QUADS);glTexCoord2f(0,0);glVertex2f(0,0);glTexCoord2f(1,0);glVertex2f(32,0);glTexCoord2f(1,1);glVertex2f(32,32);glTexCoord2f(0,1);glVertex2f(0,32);glEnd();};
+        // STYLEOP_None reaches the legacy frontend as equation zero. OpenGL
+        // rejects the enum without changing the previous blend equation.
+        glEnable(GL_BLEND);glBlendFunc(GL_ONE,GL_ONE);
+        glBlendEquation(GL_FUNC_REVERSE_SUBTRACT);glBlendEquation(0);
+        glClearColor(0,0,1,1);glClear(GL_COLOR_BUFFER_BIT);
+        glColor4f(1,0,0,0);quad();
+        std::array<unsigned char,4> retainedBlend{};
+        glReadPixels(8,8,1,1,GL_RGBA,GL_UNSIGNED_BYTE,retainedBlend.data());
+        if(retainedBlend!=std::array<unsigned char,4>{0,0,255,255})
+            throw std::runtime_error("Invalid blend enum changed the retained equation");
+        glBlendEquation(GL_FUNC_ADD);glDisable(GL_BLEND);
         auto check=[](bool split){
             std::array<unsigned char,32*32*4> pixels{};glReadPixels(0,0,32,32,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
             for(unsigned y=0;y<32;++y)for(unsigned x=0;x<32;++x){auto p=(y*32+x)*4;bool red=!split || y<16;

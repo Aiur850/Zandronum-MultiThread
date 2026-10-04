@@ -332,7 +332,20 @@ void APIENTRY Disable(GLenum cap){auto &c=C();if(cap==GL_TEXTURE_2D){c.textureEn
 GLboolean APIENTRY IsEnabled(GLenum cap){auto &c=C();return (cap==GL_TEXTURE_2D?c.textureEnabled[c.activeTexture]:c.enabled.contains(cap))?GL_TRUE:GL_FALSE;}
 void APIENTRY AlphaFunc(GLenum func,GLclampf ref){Compare(func);C().alphaFunction=func;C().alphaReference=std::clamp(ref,0.f,1.f);}
 void APIENTRY BlendFunc(GLenum source,GLenum destination){C().state.sourceBlend=Blend(source);C().state.destinationBlend=Blend(destination);}
-void APIENTRY BlendEquation(GLenum equation){auto &s=C().state;switch(equation){case GL_FUNC_ADD:s.blendOperation=VK_BLEND_OP_ADD;break;case GL_FUNC_SUBTRACT:s.blendOperation=VK_BLEND_OP_SUBTRACT;break;case GL_FUNC_REVERSE_SUBTRACT:s.blendOperation=VK_BLEND_OP_REVERSE_SUBTRACT;break;default:throw std::invalid_argument("Unsupported blend equation");}}
+void APIENTRY BlendEquation(GLenum equation)
+{
+    auto &s=C().state;
+    switch(equation)
+    {
+    // gl_GetRenderStyle maps STYLEOP_None to zero. OpenGL rejects that enum
+    // without changing its blend state; preserve the same state here.
+    case 0:break;
+    case GL_FUNC_ADD:s.blendOperation=VK_BLEND_OP_ADD;break;
+    case GL_FUNC_SUBTRACT:s.blendOperation=VK_BLEND_OP_SUBTRACT;break;
+    case GL_FUNC_REVERSE_SUBTRACT:s.blendOperation=VK_BLEND_OP_REVERSE_SUBTRACT;break;
+    default:throw std::invalid_argument("Unsupported blend equation: "+std::to_string(equation));
+    }
+}
 void APIENTRY ColorMask(GLboolean r,GLboolean g,GLboolean b,GLboolean a){C().state.colorMask=(r?1:0)|(g?2:0)|(b?4:0)|(a?8:0);}
 void APIENTRY DepthFunc(GLenum func){C().state.depthCompare=Compare(func);}
 void APIENTRY DepthMask(GLboolean enabled){C().state.depthWrite=enabled!=0;}
