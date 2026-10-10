@@ -2095,25 +2095,21 @@ void SERVERCONSOLE_SetCurrentMapname( const char *pszString )
 //
 void SERVERCONSOLE_SetupColumns( void )
 {
-	LVCOLUMN	ColumnData;
+	// Only replace the heading; querying it would require a writable text buffer.
+	LVCOLUMN ColumnData = {};
+	ColumnData.mask = LVCF_TEXT;
 
-	if ( SendDlgItemMessage( g_hDlg, IDC_PLAYERLIST, LVM_GETCOLUMN, SERVERCONSOLE_COLUMN_FRAGS, (LPARAM)&ColumnData ))
-	{
-		ColumnData.mask = LVCF_TEXT;
-
-		if ( GAMEMODE_GetCurrentFlags() & GMF_PLAYERSEARNWINS )
-			ColumnData.pszText = "Wins";
-		else if (( GAMEMODE_GetCurrentFlags() & GMF_PLAYERSEARNFRAGS ) || ( domination ))
-			ColumnData.pszText = "Frags";
-		else if (( GAMEMODE_GetCurrentFlags() & GMF_PLAYERSEARNPOINTS ) || (( GAMEMODE_GetCurrentFlags() & GMF_PLAYERSEARNKILLS ) && ( zadmflags & ZADF_AWARD_DAMAGE_INSTEAD_KILLS )))
-			ColumnData.pszText = "Points";
-		else
-			ColumnData.pszText = "Kills";
-
-		SendDlgItemMessage( g_hDlg, IDC_PLAYERLIST, LVM_SETCOLUMN, SERVERCONSOLE_COLUMN_FRAGS, (LPARAM)&ColumnData );
-	}
+	if ( GAMEMODE_GetCurrentFlags() & GMF_PLAYERSEARNWINS )
+		ColumnData.pszText = "Wins";
+	else if (( GAMEMODE_GetCurrentFlags() & GMF_PLAYERSEARNFRAGS ) || ( domination ))
+		ColumnData.pszText = "Frags";
+	else if (( GAMEMODE_GetCurrentFlags() & GMF_PLAYERSEARNPOINTS ) || (( GAMEMODE_GetCurrentFlags() & GMF_PLAYERSEARNKILLS ) && ( zadmflags & ZADF_AWARD_DAMAGE_INSTEAD_KILLS )))
+		ColumnData.pszText = "Points";
 	else
-		Printf( "SERVERCONSOLE_SetupColumns: Couldn't get column!\n" );
+		ColumnData.pszText = "Kills";
+
+	if ( !SendDlgItemMessage( g_hDlg, IDC_PLAYERLIST, LVM_SETCOLUMN, SERVERCONSOLE_COLUMN_FRAGS, (LPARAM)&ColumnData ))
+		Printf( "SERVERCONSOLE_SetupColumns: Couldn't set column!\n" );
 }
 
 //*****************************************************************************
