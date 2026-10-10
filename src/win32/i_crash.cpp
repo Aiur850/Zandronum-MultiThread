@@ -74,6 +74,10 @@
 #include "c_cvars.h"
 #include "cmdlib.h"
 
+#ifndef PLAYPROFILE_SOURCE_REV
+#define PLAYPROFILE_SOURCE_REV "unknown"
+#endif
+
 // [BB]
 CVAR(Int, crashlogs, 1, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 CVAR(String, crashlog_dir, "", CVAR_ARCHIVE|CVAR_GLOBALCONFIG);
@@ -633,6 +637,118 @@ HANDLE WriteLogFile(HWND edit)
 //
 //==========================================================================
 
+namespace
+{
+	// Used only on failure. No file is opened and no logging runs during gameplay.
+	wchar_t AutomaticCrashPath[32768];
+	LONG AutomaticCrashStarted;
+
+	void CrashTextWrite(HANDLE file, const char *text, DWORD length)
+	{
+		while (length)
+		{
+			DWORD written = 0;
+			if (!WriteFile(file, text, length, &written, NULL) || !written) break;
+			text += written;
+			length -= written;
+		}
+	}
+
+	void CrashTextPrint(HANDLE file, const char *format, ...)
+	{
+		char buffer[1024];
+		va_list args;
+		va_start(args, format);
+		int length = vsnprintf(buffer, sizeof(buffer), format, args);
+		va_end(args);
+		if (length > 0)
+			CrashTextWrite(file, buffer, min((DWORD)length, (DWORD)sizeof(buffer) - 1));
+	}
+
+	void AppendAutomaticCrashDetails(HANDLE report)
+	{
+		if (InterlockedCompareExchange(&AutomaticCrashStarted, 0, 0) != (LONG)GetCurrentThreadId()) return;
+		if (!AutomaticCrashPath[0] || report == INVALID_HANDLE_VALUE) return;
+		HANDLE file = CreateFileW(AutomaticCrashPath, FILE_APPEND_DATA, FILE_SHARE_READ,
+			NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+		if (file == INVALID_HANDLE_VALUE) return;
+		LARGE_INTEGER zero = {}, previous;
+		if (SetFilePointerEx(report, zero, &previous, FILE_CURRENT) &&
+			SetFilePointerEx(report, zero, NULL, FILE_BEGIN))
+		{
+			CrashTextPrint(file, "\r\nDetailed Windows crash report:\r\n");
+			char buffer[4096];
+			DWORD read;
+			while (ReadFile(report, buffer, sizeof(buffer), &read, NULL) && read)
+				CrashTextWrite(file, buffer, read);
+			SetFilePointerEx(report, previous, NULL, FILE_BEGIN);
+		}
+		FlushFileBuffers(file);
+		CloseHandle(file);
+	}
+}
+
+void WriteAutomaticCrashText(EXCEPTION_POINTERS *info, const char *message)
+{
+	// The first failing thread owns the report; never wait on another dying thread.
+	if (InterlockedCompareExchange(&AutomaticCrashStarted, (LONG)GetCurrentThreadId(), 0)) return;
+	DWORD length = GetModuleFileNameW(NULL, AutomaticCrashPath, countof(AutomaticCrashPath));
+	if (!length || length >= countof(AutomaticCrashPath)) { AutomaticCrashPath[0] = 0; return; }
+	wchar_t *name = wcsrchr(AutomaticCrashPath, L'\\');
+	if (!name || countof(AutomaticCrashPath) - (++name - AutomaticCrashPath) < 128)
+		{ AutomaticCrashPath[0] = 0; return; }
+	SYSTEMTIME now;
+	GetSystemTime(&now);
+	HANDLE file = INVALID_HANDLE_VALUE;
+	for (unsigned attempt = 0; attempt < 100; ++attempt)
+	{
+		swprintf(name, 128, L"zandronum-crash-%04u%02u%02u-%02u%02u%02u-%lu-%u.txt",
+			now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond,
+			GetCurrentProcessId(), attempt);
+		file = CreateFileW(AutomaticCrashPath, GENERIC_WRITE, FILE_SHARE_READ, NULL,
+			CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+		if (file != INVALID_HANDLE_VALUE || GetLastError() != ERROR_FILE_EXISTS) break;
+	}
+	if (file == INVALID_HANDLE_VALUE)
+	{
+		OutputDebugStringW(L"Zandronum: unable to write crash text beside executable.\n");
+		AutomaticCrashPath[0] = 0;
+		return;
+	}
+	CrashTextPrint(file, "Zandronum automatic crash report\r\nUTC: %04u-%02u-%02u %02u:%02u:%02u\r\n"
+		"Process: %lu  Thread: %lu  Pointer size: %u bits\r\nVersion: %s\r\nBuild: %s\r\nCompiled: " __DATE__ " " __TIME__ "\r\nExecutable base: %p\r\n",
+		now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond,
+		GetCurrentProcessId(), GetCurrentThreadId(), unsigned(sizeof(void *) * 8),
+		GetVersionStringRev(), PLAYPROFILE_SOURCE_REV, GetModuleHandleW(NULL));
+	if (message)
+	{
+		CrashTextPrint(file, "Fatal engine error:\r\n");
+		CrashTextWrite(file, message, (DWORD)strlen(message));
+		CrashTextPrint(file, "\r\n");
+	}
+	if (info && info->ExceptionRecord)
+	{
+		const EXCEPTION_RECORD &exception = *info->ExceptionRecord;
+		CrashTextPrint(file, "Exception: 0x%08lX  Flags: 0x%08lX  Address: %p\r\n",
+			exception.ExceptionCode, exception.ExceptionFlags, exception.ExceptionAddress);
+		for (DWORD i = 0; i < exception.NumberParameters && i < EXCEPTION_MAXIMUM_PARAMETERS; ++i)
+			CrashTextPrint(file, "Exception parameter %lu: %p\r\n", i, (void *)exception.ExceptionInformation[i]);
+		MEMORY_BASIC_INFORMATION memory;
+		if (VirtualQuery(exception.ExceptionAddress, &memory, sizeof(memory)))
+			CrashTextPrint(file, "Fault allocation base: %p  Offset: 0x%llX\r\n", memory.AllocationBase,
+				(unsigned long long)((uintptr_t)exception.ExceptionAddress - (uintptr_t)memory.AllocationBase));
+#ifdef _M_X64
+		if (info->ContextRecord)
+			CrashTextPrint(file, "RIP: %016llX  RSP: %016llX  RBP: %016llX\r\n",
+				info->ContextRecord->Rip, info->ContextRecord->Rsp, info->ContextRecord->Rbp);
+#endif
+		CrashTextPrint(file, "Further details are best effort; an incomplete report still identifies this failure.\r\n");
+	}
+	// Preserve the basic report even if old crash collection or cleanup fails next.
+	FlushFileBuffers(file);
+	CloseHandle(file);
+}
+
 void CreateCrashLog (char *custominfo, DWORD customsize, HWND richlog)
 {
 	// Do not collect information more than once.
@@ -648,7 +764,9 @@ void CreateCrashLog (char *custominfo, DWORD customsize, HWND richlog)
 	CrashCode = CrashPointers.ExceptionRecord->ExceptionCode;
 	CrashAddress = CrashPointers.ExceptionRecord->ExceptionAddress;
 
-	AddFile (WriteTextReport(), "report.txt");
+	HANDLE textReport = WriteTextReport();
+	AppendAutomaticCrashDetails(textReport);
+	AddFile (textReport, "report.txt");
 	AddFile (WriteMyMiniDump(), "minidump.mdmp");
 
 	// Copy app-specific information out of the crashing process's memory

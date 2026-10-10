@@ -110,6 +110,7 @@
 LRESULT CALLBACK WndProc (HWND, UINT, WPARAM, LPARAM);
 void CreateCrashLog (char *custominfo, DWORD customsize, HWND richedit);
 void DisplayCrashLog ();
+void WriteAutomaticCrashText(EXCEPTION_POINTERS *info, const char *message);
 extern BYTE *ST_Util_BitsForBitmap (BITMAPINFO *bitmap_info);
 void I_FlushBufferedConsoleStuff();
 
@@ -1050,6 +1051,7 @@ void DoMain (HINSTANCE hInstance)
 	}
 	catch (class CDoomError &error)
 	{
+		WriteAutomaticCrashText(NULL, error.GetMessage());
 		I_ShutdownGraphics ();
 		RestoreConView ();
 		if (error.GetMessage ())
@@ -1230,16 +1232,15 @@ LONG WINAPI CatchAllExceptions (LPEXCEPTION_POINTERS info)
 	}
 #endif
 
-	static bool caughtsomething = false;
-
-	if (caughtsomething) return EXCEPTION_EXECUTE_HANDLER;
-	caughtsomething = true;
+	static LONG caughtsomething = 0;
+	if (InterlockedCompareExchange(&caughtsomething, 1, 0)) return EXCEPTION_EXECUTE_HANDLER;
+	WriteAutomaticCrashText(info, NULL);
 
 	char *custominfo = (char *)HeapAlloc (GetProcessHeap(), 0, 16384);
 
 	CrashPointers = *info;
-	DoomSpecificInfo (custominfo, 16384);
-	CreateCrashLog (custominfo, (DWORD)strlen(custominfo), ConWindow);
+	if (custominfo) DoomSpecificInfo (custominfo, 16384);
+	CreateCrashLog (custominfo, custominfo ? (DWORD)strlen(custominfo) : 0, ConWindow);
 
 	// If the main thread crashed, then make it clean up after itself.
 	// Otherwise, put the crashing thread to sleep and signal the main thread to clean up.
@@ -1411,6 +1412,7 @@ DWORD WINAPI MainDoomThread( LPVOID )
 	}
 	catch (class CDoomError &error)
 	{
+		WriteAutomaticCrashText(NULL, error.GetMessage());
 //		I_ShutdownGraphics ();
 //		RestoreConView ();
 		if (error.GetMessage ())
