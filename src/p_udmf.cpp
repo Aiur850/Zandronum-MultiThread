@@ -46,6 +46,7 @@
 #include "r_state.h"
 #include "r_data/colormaps.h"
 #include "w_wad.h"
+#include "p_tags.h"
 // [BB] New #includes.
 #include "g_game.h"
 
@@ -772,10 +773,11 @@ public:
 		bool strifetrans = false;
 		bool strifetrans2 = false;
 		FString arg0str, arg1str;
+		int lineid;	// forZDoomTranslated namespace
+		FString tagstring;
 
 		memset(ld, 0, sizeof(*ld));
 		ld->Alpha = FRACUNIT;
-		ld->id = -1;
 		ld->sidedef[0] = ld->sidedef[1] = NULL;
 		if (level.flags2 & LEVEL2_CLIPMIDTEX) ld->flags |= ML_CLIP_MIDTEX;
 		if (level.flags2 & LEVEL2_WRAPMIDTEX) ld->flags |= ML_WRAP_MIDTEX;
@@ -808,7 +810,8 @@ public:
 				continue;
 
 			case NAME_Id:
-				ld->id = CheckInt(key);
+				lineid = CheckInt(key);
+				tagManager.AddLineID(index, lineid);
 				continue;
 
 			case NAME_Sidefront:
@@ -1031,13 +1034,32 @@ public:
 				Flag(ld->flags, ML_3DMIDTEX_IMPASS, key);
 				continue;
 
+			case NAME_MoreIds:
+				// delay parsing of the tag string until parsing of the sector is complete
+				// This ensures that the ID is always the first tag in the list.
+				tagstring = CheckString(key);
+				break;
+
+
 			default:
 				break;
 			}
 
+
 			if (!strnicmp("user_", key.GetChars(), 5))
 			{
 				AddUserKey(key, UDMF_Line, index);
+			}
+		}
+
+		if (tagstring.IsNotEmpty())
+		{
+			FScanner sc;
+			sc.OpenMem("tagstring", tagstring.GetChars(), tagstring.Len());
+			// scan the string as long as valid numbers can be found
+			while (sc.CheckNumber())
+			{
+				if (sc.Number != 0)	tagManager.AddLineID(index, sc.Number);
 			}
 		}
 
@@ -1048,7 +1070,7 @@ public:
 			maplinedef_t mld;
 			memset(&mld, 0, sizeof(mld));
 			mld.special = ld->special;
-			mld.tag = ld->id;
+			mld.tag = lineid;
 			P_TranslateLineDef(ld, &mld);
 			ld->flags = saved | (ld->flags&(ML_MONSTERSCANACTIVATE|ML_REPEAT_SPECIAL|ML_FIRSTSIDEONLY));
 		}
@@ -1246,6 +1268,9 @@ public:
 		int lightcolor = -1;
 		int fadecolor = -1;
 		int desaturation = -1;
+		int fplaneflags = 0, cplaneflags = 0;
+		double fp[4] = { 0 }, cp[4] = { 0 };
+		FString tagstring;
 
 		memset(sec, 0, sizeof(*sec));
 		sec->lightlevel = 160;
@@ -1309,7 +1334,7 @@ public:
 				continue;
 
 			case NAME_Id:
-				sec->tag = (short)CheckInt(key);
+				tagManager.AddSectorTag(index, CheckInt(key));
 				continue;
 
 			default:
@@ -1447,23 +1472,111 @@ public:
 					Flag(sec->MoreFlags, SECF_UNDERWATER, key);
 					break;
 
+				case NAME_floorplane_a:
+					fplaneflags |= 1;
+					fp[0] = CheckFloat(key);
+					break;
+
+				case NAME_floorplane_b:
+					fplaneflags |= 2;
+					fp[1] = CheckFloat(key);
+					break;
+
+				case NAME_floorplane_c:
+					fplaneflags |= 4;
+					fp[2] = CheckFloat(key);
+					break;
+
+				case NAME_floorplane_d:
+					fplaneflags |= 8;
+					fp[3] = CheckFloat(key);
+					break;
+
+				case NAME_ceilingplane_a:
+					cplaneflags |= 1;
+					cp[0] = CheckFloat(key);
+					break;
+
+				case NAME_ceilingplane_b:
+					cplaneflags |= 2;
+					cp[1] = CheckFloat(key);
+					break;
+
+				case NAME_ceilingplane_c:
+					cplaneflags |= 4;
+					cp[2] = CheckFloat(key);
+					break;
+
+				case NAME_ceilingplane_d:
+					cplaneflags |= 8;
+					cp[3] = CheckFloat(key);
+					break;
+
+				case NAME_MoreIds:
+					// delay parsing of the tag string until parsing of the sector is complete
+					// This ensures that the ID is always the first tag in the list.
+					tagstring = CheckString(key);
+					break;
+
 				default:
 					break;
 			}
-				
 			if (!strnicmp("user_", key.GetChars(), 5))
 			{
 				AddUserKey(key, UDMF_Sector, index);
 			}
 		}
 
+		if (tagstring.IsNotEmpty())
+		{
+			FScanner sc;
+			sc.OpenMem("tagstring", tagstring.GetChars(), tagstring.Len());
+			// scan the string as long as valid numbers can be found
+			while (sc.CheckNumber())
+			{
+				if (sc.Number != 0)	tagManager.AddSectorTag(index, sc.Number);
+			}
+		}
+
 		sec->secretsector = !!(sec->special&SECRET_MASK);
-		sec->floorplane.d = -sec->GetPlaneTexZ(sector_t::floor);
-		sec->floorplane.c = FRACUNIT;
-		sec->floorplane.ic = FRACUNIT;
-		sec->ceilingplane.d = sec->GetPlaneTexZ(sector_t::ceiling);
-		sec->ceilingplane.c = -FRACUNIT;
-		sec->ceilingplane.ic = -FRACUNIT;
+		
+		// Reset the planes to their defaults if not all of the plane equation's parameters were found.
+		if (fplaneflags != 15)
+		{
+			sec->floorplane.a = sec->floorplane.b = 0;
+			sec->floorplane.d = -sec->GetPlaneTexZ(sector_t::floor);
+			sec->floorplane.c = FRACUNIT;
+			sec->floorplane.ic = FRACUNIT;
+		}
+		else
+		{
+			double ulen = TVector3<double>(fp[0], fp[1], fp[2]).Length();
+
+			// normalize the vector, it must have a length of 1
+			sec->floorplane.a = FLOAT2FIXED(fp[0] / ulen);
+			sec->floorplane.b = FLOAT2FIXED(fp[1] / ulen);
+			sec->floorplane.c = FLOAT2FIXED(fp[2] / ulen);
+			sec->floorplane.d = FLOAT2FIXED(fp[3] / ulen);
+			sec->floorplane.ic = FLOAT2FIXED(ulen / fp[2]);
+		}
+		if (cplaneflags != 15)
+		{
+			sec->ceilingplane.a = sec->ceilingplane.b = 0;
+			sec->ceilingplane.d = sec->GetPlaneTexZ(sector_t::ceiling);
+			sec->ceilingplane.c = -FRACUNIT;
+			sec->ceilingplane.ic = -FRACUNIT;
+		}
+		else
+		{
+			double ulen = TVector3<double>(cp[0], cp[1], cp[2]).Length();
+
+			// normalize the vector, it must have a length of 1
+			sec->ceilingplane.a = FLOAT2FIXED(cp[0] / ulen);
+			sec->ceilingplane.b = FLOAT2FIXED(cp[1] / ulen);
+			sec->ceilingplane.c = FLOAT2FIXED(cp[2] / ulen);
+			sec->ceilingplane.d = FLOAT2FIXED(cp[3] / ulen);
+			sec->ceilingplane.ic = FLOAT2FIXED(ulen / cp[2]);
+		}
 
 		if (lightcolor == -1 && fadecolor == -1 && desaturation == -1)
 		{

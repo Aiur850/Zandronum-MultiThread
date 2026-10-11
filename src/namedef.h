@@ -328,6 +328,7 @@ xx(Arg4)
 xx(Arg0Str)
 xx(Arg1Str)
 xx(Id)
+xx(MoreIds)
 xx(V1)
 xx(V2)
 
@@ -493,6 +494,15 @@ xx(blocksight)
 xx(blockhitscan)
 
 xx(Renderstyle)
+
+xx(ceilingplane_a)
+xx(ceilingplane_b)
+xx(ceilingplane_c)
+xx(ceilingplane_d)
+xx(floorplane_a)
+xx(floorplane_b)
+xx(floorplane_c)
+xx(floorplane_d)
 
 // USDF keywords
 xx(Amount)

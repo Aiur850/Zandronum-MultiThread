@@ -1,5 +1,9 @@
 # Windows x64 C++26 build
 
+Current builds target `3.3-alpha-r260925-2352`; see
+[the upstream integration report](upstream-release-260925-2352.md).
+The January compatibility section below records the original build target.
+
 This branch builds the engine in C++26 mode with stable LLVM/Clang 23.1.2,
 the Visual Studio 2022 14.44 MSVC libraries, and Windows SDK 10.0.26100.0.
 Clang implements a subset of C++26; this is not a claim of complete standard

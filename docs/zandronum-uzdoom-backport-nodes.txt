@@ -576,3 +576,641 @@ in 6ab480e89424b624c2b65cc3607f9c14dd6305ff (from gzdoom-hg-mirror) that Zandron
  	if(thing->flags5 & MF5_BRIGHT) vis->renderflags |= RF_FULLBRIGHT; // kg3D
  	vis->Style.RenderStyle = thing->RenderStyle;
  	vis->FillColor = thing->fillcolor;
+
+===============================================================================================================
+Git hash: 238046655c13329a150d65e27d344bf93f38792c
+Mercurial hash: 5004c657ffec525bf20042df06daf3d3be5f1574
+- wrapped all accesses to the sector tag into accessor functions, as preparation for allowing multiple tags per sector.
+
+Reason for documentation: Zandronum doesn't have, or use, "src/fragglescript/t_func.cpp".
+===============================================================================================================
+
+--- src/fragglescript/t_func.cpp
++++ src/fragglescript/t_func.cpp
+@@ -1158,7 +1158,7 @@
+ 	}
+ 
+ 	t_return.type = svt_int;
+-	t_return.value.i = mo ? mo->Sector->tag : 0; // nullptr check
++	t_return.value.i = mo ? mo->Sector->GetTag() : 0; // nullptr check
+ }
+ 
+ //==========================================================================
+@@ -4291,7 +4291,7 @@
+ 
+ 		while ((mo=it.Next()))
+ 		{
+-			if (mo->flags3&MF3_ISMONSTER && mo->Sector->tag==tag) P_DamageMobj(mo, NULL, NULL, 1000000, NAME_Massacre);
++			if (mo->flags3&MF3_ISMONSTER && mo->Sector->HasTag(tag)) P_DamageMobj(mo, NULL, NULL, 1000000, NAME_Massacre);
+ 		}
+ 	}
+ }
+@@ -4388,19 +4388,9 @@
+ 	{
+ 		for (int secnum = -1; (secnum = P_FindSectorFromTag (t_argv[0].value.i, secnum)) >= 0; ) 
+ 		{
+-			sectors[secnum].tag=t_argv[1].value.i;
++			sectors[secnum].SetTag(t_argv[1].value.i);
+ 		}
+-
+-		// Recreate the hash tables
+-		int i;
+-
+-		for (i=numsectors; --i>=0; ) sectors[i].firsttag = -1;
+-		for (i=numsectors; --i>=0; )
+-		{
+-			int j = (unsigned) sectors[i].tag % (unsigned) numsectors;
+-			sectors[i].nexttag = sectors[j].firsttag;
+-			sectors[j].firsttag = i;
+-		}
++		sector_t::HashTags();
+ 	}
+ }
+ 
+
+===============================================================================================================
+Git hash: 2faf836aa143afa2fd378a8fc90effb029d3ce23
+Mercurial hash: c68ef21b88dc03bd8f01b06328cd6630a655258f
+- some minor rework of tag access interface after I realized that some stuff (e.g. Strife's scrolling sector special) need the primary tag to treated specially.
+
+Reason for documentation: Zandronum doesn't have, or use, "src/fragglescript/t_func.cpp".
+===============================================================================================================
+
+--- src/fragglescript/t_func.cpp
++++ src/fragglescript/t_func.cpp
+@@ -1158,7 +1158,7 @@
+ 	}
+ 
+ 	t_return.type = svt_int;
+-	t_return.value.i = mo ? mo->Sector->GetTag() : 0; // nullptr check
++	t_return.value.i = mo ? mo->Sector->GetMainTag() : 0; // nullptr check
+ }
+ 
+ //==========================================================================
+@@ -4388,7 +4388,8 @@
+ 	{
+ 		for (int secnum = -1; (secnum = P_FindSectorFromTag (t_argv[0].value.i, secnum)) >= 0; ) 
+ 		{
+-			sectors[secnum].SetTag(t_argv[1].value.i);
++			sectors[secnum].ClearTags();
++			sectors[secnum].SetMainTag(t_argv[1].value.i);
+ 		}
+ 		sector_t::HashTags();
+ 	}
+
+===============================================================================================================
+Git hash: 425e5b9ffcba30d8bf212a7a76759bab2dc0e73b
+Mercurial hash: 4044a7a19a3c39fcdced888cecb8f5afc929bacd
+- replaced P_FindSectorFromTag with an FSectorTagIterator class.
+
+This is done to encapsulate the gory details of tag search in one place so that the implementation of multiple tags per sector remains contained to a few isolated spots in the code.
+This also moves the special 'tag == 0 -> activate backsector' handling into the iterator class.
+
+Reason for documentation: Zandronum doesn't have "src/fragglescript/t_func.cpp" or "src/fragglescript/t_script.cpp".
+===============================================================================================================
+
+--- src/fragglescript/t_func.cpp
++++ src/fragglescript/t_func.cpp
+@@ -312,18 +312,24 @@
+ // sectors directly by passing a negative value
+ //
+ //==========================================================================
+-int T_FindSectorFromTag(int tagnum,int startsector)
++class FSSectorTagIterator : public FSectorTagIterator
+ {
+-	if (tagnum<=0)
++public:
++	FSSectorTagIterator(int tag)
++		: FSectorTagIterator(tag)
+ 	{
+-		if (startsector<0)
++		if (tag < 0)
+ 		{
+-			if (tagnum==-32768) return 0;
+-			if (-tagnum<numsectors) return -tagnum;
++			searchtag = INT_MIN;
++			start = tag == -32768? 0 : -tag < numsectors? -tag : -1;
+ 		}
+-		return -1;
+ 	}
+-	return P_FindSectorFromTag(tagnum,startsector);
++};
++
++inline int T_FindFirstSectorFromTag(int tagnum)
++{
++	FSSectorTagIterator it(tagnum);
++	return it.Next();
+ }
+ 
+ 
+@@ -1536,7 +1542,8 @@
+ 		tagnum = intvalue(t_argv[0]);
+ 		
+ 		int i=-1;
+-		while ((i = T_FindSectorFromTag(tagnum, i)) >= 0)
++		FSSectorTagIterator itr(tagnum);
++		while ((i = itr.Next()) >= 0)
+ 		{
+ 			sector = &sectors[i];
+ 			S_Sound(sector, CHAN_BODY, T_FindSound(stringvalue(t_argv[1])), 1.0f, ATTN_NORM);
+@@ -1595,7 +1602,8 @@
+ 			
+ 			// set all sectors with tag
+ 			
+-			while ((i = T_FindSectorFromTag(tagnum, i)) >= 0)
++			FSSectorTagIterator itr(tagnum);
++			while ((i = itr.Next()) >= 0)
+ 			{
+ 				if (sectors[i].floordata) continue;	// don't move floors that are active!
+ 
+@@ -1612,7 +1620,7 @@
+ 		}
+ 		else
+ 		{
+-			secnum = T_FindSectorFromTag(tagnum, -1);
++			secnum = T_FindFirstSectorFromTag(tagnum);
+ 			if(secnum < 0)
+ 			{ 
+ 				script_error("sector not found with tagnum %i\n", tagnum); 
+@@ -1671,7 +1679,8 @@
+ 		
+ 		// move all sectors with tag
+ 		
+-		while ((secnum = T_FindSectorFromTag(tagnum, secnum)) >= 0)
++		FSSectorTagIterator itr(tagnum);
++		while ((secnum = itr.Next()) >= 0)
+ 		{
+ 			sec = &sectors[secnum];
+ 			// Don't start a second thinker on the same floor
+@@ -1733,7 +1742,8 @@
+ 			dest = fixedvalue(t_argv[1]);
+ 			
+ 			// set all sectors with tag
+-			while ((i = T_FindSectorFromTag(tagnum, i)) >= 0)
++			FSSectorTagIterator itr(tagnum);
++			while ((i = itr.Next()) >= 0)
+ 			{
+ 				if (sectors[i].ceilingdata) continue;	// don't move ceilings that are active!
+ 
+@@ -1750,7 +1760,7 @@
+ 		}
+ 		else
+ 		{
+-			secnum = T_FindSectorFromTag(tagnum, -1);
++			secnum = T_FindFirstSectorFromTag(tagnum);
+ 			if(secnum < 0)
+ 			{ 
+ 				script_error("sector not found with tagnum %i\n", tagnum); 
+@@ -1823,7 +1833,8 @@
+ 		silent=t_argc>4 ? intvalue(t_argv[4]):1;
+ 		
+ 		// move all sectors with tag
+-		while ((secnum = T_FindSectorFromTag(tagnum, secnum)) >= 0)
++		FSSectorTagIterator itr(tagnum);
++		while ((secnum = itr.Next()) >= 0)
+ 		{
+ 			sec = &sectors[secnum];
+ 			
+@@ -1851,7 +1862,7 @@
+ 		tagnum = intvalue(t_argv[0]);
+ 		
+ 		// argv is sector tag
+-		secnum = T_FindSectorFromTag(tagnum, -1);
++		secnum = T_FindFirstSectorFromTag(tagnum);
+ 		
+ 		if(secnum < 0)
+ 		{ 
+@@ -1865,7 +1876,8 @@
+ 			int i = -1;
+ 			
+ 			// set all sectors with tag
+-			while ((i = T_FindSectorFromTag(tagnum, i)) >= 0)
++			FSSectorTagIterator itr(tagnum);
++			while ((i = itr.Next()) >= 0)
+ 			{
+ 				sectors[i].SetLightLevel(intvalue(t_argv[1]));
+ 			}
+@@ -1984,7 +1996,8 @@
+ 		destlevel = intvalue(t_argv[1]);
+ 		speed = t_argc>2 ? intvalue(t_argv[2]) : 1;
+ 		
+-		for (i = -1; (i = P_FindSectorFromTag(sectag,i)) >= 0;) 
++		FSectorTagIterator it(sectag);
++		while ((i = it.Next()) >= 0)
+ 		{
+ 			if (!sectors[i].lightingdata) new DLightLevel(&sectors[i],destlevel,speed);
+ 		}
+@@ -2006,7 +2019,7 @@
+ 		tagnum = intvalue(t_argv[0]);
+ 		
+ 		// argv is sector tag
+-		secnum = T_FindSectorFromTag(tagnum, -1);
++		secnum = T_FindFirstSectorFromTag(tagnum);
+ 		
+ 		if(secnum < 0)
+ 		{ script_error("sector not found with tagnum %i\n", tagnum); return;}
+@@ -2019,7 +2032,8 @@
+ 			FTextureID picnum = TexMan.GetTexture(t_argv[1].string, FTexture::TEX_Flat, FTextureManager::TEXMAN_Overridable);
+ 			
+ 			// set all sectors with tag
+-			while ((i = T_FindSectorFromTag(tagnum, i)) >= 0)
++			FSSectorTagIterator itr(tagnum);
++			while ((i = itr.Next()) >= 0)
+ 			{
+ 				sectors[i].SetTexture(sector_t::floor, picnum);
+ 			}
+@@ -2057,7 +2071,7 @@
+ 	tagnum = intvalue(t_argv[0]);
+ 	
+ 	// argv is sector tag
+-	secnum = T_FindSectorFromTag(tagnum, -1);
++	secnum = T_FindFirstSectorFromTag(tagnum);
+ 	
+ 	if(secnum < 0)
+ 	{ script_error("sector not found with tagnum %i\n", tagnum); return;}
+@@ -2068,7 +2082,8 @@
+ 	{
+ 		DWORD cm = R_ColormapNumForName(t_argv[1].value.s);
+ 
+-		while ((i = T_FindSectorFromTag(tagnum, i)) >= 0)
++		FSSectorTagIterator itr(tagnum);
++		while ((i = itr.Next()) >= 0)
+ 		{
+ 			sectors[i].midmap=cm;
+ 			sectors[i].heightsec=&sectors[i];
+@@ -2094,7 +2109,7 @@
+ 		tagnum = intvalue(t_argv[0]);
+ 		
+ 		// argv is sector tag
+-		secnum = T_FindSectorFromTag(tagnum, -1);
++		secnum = T_FindFirstSectorFromTag(tagnum);
+ 		
+ 		if(secnum < 0)
+ 		{ script_error("sector not found with tagnum %i\n", tagnum); return;}
+@@ -2107,7 +2122,8 @@
+ 			FTextureID picnum = TexMan.GetTexture(t_argv[1].string, FTexture::TEX_Flat, FTextureManager::TEXMAN_Overridable);
+ 			
+ 			// set all sectors with tag
+-			while ((i = T_FindSectorFromTag(tagnum, i)) >= 0)
++			FSSectorTagIterator itr(tagnum);
++			while ((i = itr.Next()) >= 0)
+ 			{
+ 				sectors[i].SetTexture(sector_t::ceiling, picnum);
+ 			}
+@@ -4201,7 +4217,7 @@
+ 	{
+ 		tagnum = intvalue(t_argv[0]);
+ 		
+-		secnum = T_FindSectorFromTag(tagnum, -1);
++		secnum = T_FindFirstSectorFromTag(tagnum);
+ 		
+ 		if(secnum < 0)
+ 		{ 
+@@ -4222,7 +4238,8 @@
+ 		else return;
+ 
+ 		// set all sectors with tag
+-		while ((i = T_FindSectorFromTag(tagnum, i)) >= 0)
++		FSSectorTagIterator itr(tagnum);
++		while ((i = itr.Next()) >= 0)
+ 		{
+ 			sectors[i].ColorMap = GetSpecialLights (color, sectors[i].ColorMap->Fade, 0);
+ 		}
+@@ -4314,7 +4331,7 @@
+ 		tagnum = intvalue(t_argv[0]);
+ 		
+ 		// argv is sector tag
+-		secnum = T_FindSectorFromTag(tagnum, -1);
++		secnum = T_FindFirstSectorFromTag(tagnum);
+ 		
+ 		if(secnum < 0)
+ 		{ script_error("sector not found with tagnum %i\n", tagnum); return;}
+@@ -4327,7 +4344,8 @@
+ 			int spec = intvalue(t_argv[1]);
+ 			
+ 			// set all sectors with tag
+-			while ((i = T_FindSectorFromTag(tagnum, i)) >= 0)
++			FSSectorTagIterator itr(tagnum);
++			while ((i = itr.Next()) >= 0)
+ 			{
+ 				sectors[i].special = spec;
+ 			}
+@@ -4386,7 +4404,9 @@
+ {
+ 	if (CheckArgs(2))
+ 	{
+-		for (int secnum = -1; (secnum = P_FindSectorFromTag (t_argv[0].value.i, secnum)) >= 0; ) 
++		FSectorTagIterator it(t_argv[0].value.i);
++		int secnum;
++		while ((secnum = it.Next()) >= 0)
+ 		{
+ 			sectors[secnum].ClearTags();
+ 			sectors[secnum].SetMainTag(t_argv[1].value.i);
+
+--- src/fragglescript/t_script.cpp
++++ src/fragglescript/t_script.cpp
+@@ -452,9 +452,9 @@
+ 		
+     case wt_tagwait:
+ 		{
+-			int secnum = -1;
+-			
+-			while ((secnum = P_FindSectorFromTag(script->wait_data, secnum)) >= 0)
++			int secnum;
++			FSectorTagIterator itr(script->wait_data);
++			while ((secnum = itr.Next()) >= 0)
+ 			{
+ 				sector_t *sec = &sectors[secnum];
+ 				if(sec->floordata || sec->ceilingdata || sec->lightingdata)
+
+===============================================================================================================
+Git hash: 47543bb7669b6791a98b6f195fd98afa1d539829
+Mercurial hash: 472187423b34abc239a722ddb2d3bcb0a7002124
+- while we're at it, let's also wrap line ID searches in an iterator class so that we can do multiple IDs per line later as well.
+
+Reason for documentation: Zandronum doesn't have, or use, "src/fragglescript/t_func.cpp".
+===============================================================================================================
+
+--- src/fragglescript/t_func.cpp
++++ src/fragglescript/t_func.cpp
+@@ -2297,9 +2297,11 @@
+ 		{
+ 			blocking=blocks[blocking];
+ 			int tag=intvalue(t_argv[0]);
+-			for (int i = -1; (i = P_FindLineFromID(tag, i)) >= 0;) 
++			FLineIdIterator itr(tag);
++			int i;
++			while ((i = itr.Next()) >= 0)
+ 			{
+-				lines[i].flags = (lines[i].flags & ~(ML_BLOCKING|ML_BLOCKEVERYTHING)) | blocking;
++				lines[i].flags = (lines[i].flags & ~(ML_BLOCKING | ML_BLOCKEVERYTHING)) | blocking;
+ 			}
+ 		}
+ 	}
+@@ -2318,7 +2320,9 @@
+ 		int blocking = intvalue(t_argv[1]) ? ML_BLOCKMONSTERS : 0;
+ 		int tag=intvalue(t_argv[0]);
+ 
+-		for (int i = -1; (i = P_FindLineFromID(tag, i)) >= 0;) 
++		FLineIdIterator itr(tag);
++		int i;
++		while ((i = itr.Next()) >= 0)
+ 		{
+ 			lines[i].flags = (lines[i].flags & ~ML_BLOCKMONSTERS) | blocking;
+ 		}
+@@ -2373,12 +2377,13 @@
+ 			texture = stringvalue(t_argv[3]);
+ 			texturenum = TexMan.GetTexture(texture, FTexture::TEX_Wall, FTextureManager::TEXMAN_Overridable);
+ 			
+-			for (i = -1; (i = P_FindLineFromID(tag, i)) >= 0;) 
++			FLineIdIterator itr(tag);
++			while ((i = itr.Next()) >= 0)
+ 			{
+ 				// bad sidedef, Hexen just SEGV'd here!
+-				if(lines[i].sidedef[side] != NULL)
++				if (lines[i].sidedef[side] != NULL)
+ 				{
+-					if (position >=0 && position <=2)
++					if (position >= 0 && position <= 2)
+ 					{
+ 						lines[i].sidedef[side]->SetTexture(position, texturenum);
+ 					}
+@@ -2392,7 +2397,8 @@
+ 			int sections = intvalue(t_argv[3]); 
+ 			
+ 			// set all sectors with tag 
+-			for (i = -1; (i = P_FindLineFromID(tag, i)) >= 0;) 
++			FLineIdIterator itr(tag);
++			while ((i = itr.Next()) >= 0)
+ 			{ 
+ 				side_t *sided = lines[i].sidedef[side];
+ 				if(sided != NULL)
+@@ -4373,7 +4379,8 @@
+ 		id=intvalue(t_argv[0]);
+ 		spec=intvalue(t_argv[1]);
+ 		if (t_argc>2) tag=intvalue(t_argv[2]);
+-		for (i = -1; (i = P_FindLineFromID (id, i)) >= 0; )
++		FLineIdIterator itr(id);
++		while ((i = itr.Next()) >= 0)
+ 		{
+ 			if (t_argc==2) tag=lines[i].id;
+ 			maplinedef_t mld;
+
+===============================================================================================================
+Git hash: 902593198b3b8f7cb5314375707085d483b9e85b
+Mercurial hash: 28e0072e05f5a4a6e0b1db917ef93fb7133e3a27
+- wrapped all line ID accesss just like sector tags
+
+Reason for documentation: Zandronum doesn't have, or use, "src/fragglescript/t_func.cpp".
+===============================================================================================================
+
+--- src/fragglescript/t_func.cpp
++++ src/fragglescript/t_func.cpp
+@@ -4382,16 +4382,17 @@
+ 		FLineIdIterator itr(id);
+ 		while ((i = itr.Next()) >= 0)
+ 		{
+-			if (t_argc==2) tag=lines[i].id;
++			if (t_argc == 2) tag = lines[i].GetMainId();
+ 			maplinedef_t mld;
+-			mld.special=spec;
+-			mld.tag=tag;
+-			mld.flags=0;
++			mld.special = spec;
++			mld.tag = tag;
++			mld.flags = 0;
+ 			int f = lines[i].flags;
+-			P_TranslateLineDef(&lines[i], &mld);	
+-			lines[i].id=tag;
+-			lines[i].flags = (lines[i].flags & (ML_MONSTERSCANACTIVATE|ML_REPEAT_SPECIAL|ML_SPAC_MASK|ML_FIRSTSIDEONLY)) |
+-										(f & ~(ML_MONSTERSCANACTIVATE|ML_REPEAT_SPECIAL|ML_SPAC_MASK|ML_FIRSTSIDEONLY));
++			P_TranslateLineDef(&lines[i], &mld);
++			lines[i].ClearIds();
++			lines[i].SetMainId(tag);
++			lines[i].flags = (lines[i].flags & (ML_MONSTERSCANACTIVATE | ML_REPEAT_SPECIAL | ML_SPAC_MASK | ML_FIRSTSIDEONLY)) |
++				(f & ~(ML_MONSTERSCANACTIVATE | ML_REPEAT_SPECIAL | ML_SPAC_MASK | ML_FIRSTSIDEONLY));
+ 
+ 		}
+ 	}
+
+===============================================================================================================
+Git hash: 203f88ce6efb0811c06ce2b88085f876102ba42d
+Mercurial hash: 4f3fbf49f1d2adf24b70f804ce055ca8cb799c4f
+- some sanitizing of sector tag/line id management:
+
+* make setting the line ID with P_TranslateLineDef explicit because there's one FraggleScript function that needs to work around the changes caused by this. There's also some functions setting only a temporary linedef. These would inevitably cause problems if the underlying data gets changed.
+* remove FS function 'ChangeTag'. Fortunately this was just some long forgotten test stuff that can be removed without affecting any maps, but the feature would cause some serious problems in a more complex system.
+
+With these changes it is guaranteed that after map setup the tag/ids won't change anymore.
+
+Reason for documentation: Zandronum doesn't have, or use, "src/fragglescript/t_func.cpp".
+===============================================================================================================
+
+--- src/fragglescript/t_func.cpp
++++ src/fragglescript/t_func.cpp
+@@ -67,6 +67,7 @@
+ #include "v_font.h"
+ #include "r_data/colormaps.h"
+ #include "farchive.h"
++#include "p_setup.h"
+ 
+ static FRandom pr_script("FScript");
+ 
+@@ -2226,9 +2227,6 @@
+ //
+ //==========================================================================
+ 
+-// any linedef type
+-extern void P_TranslateLineDef (line_t *ld, maplinedef_t *mld);
+-
+ void FParser::SF_LineTrigger()
+ {
+ 	if (CheckArgs(1))
+@@ -2237,7 +2235,7 @@
+ 		maplinedef_t mld;
+ 		mld.special=intvalue(t_argv[0]);
+ 		mld.tag=t_argc > 1 ? intvalue(t_argv[1]) : 0;
+-		P_TranslateLineDef(&line, &mld);
++		P_TranslateLineDef(&line, &mld, false);
+ 		P_ExecuteSpecial(line.special, NULL, Script->trigger, false, 
+ 			line.args[0],line.args[1],line.args[2],line.args[3],line.args[4]); 
+ 	}
+@@ -4382,15 +4380,12 @@
+ 		FLineIdIterator itr(id);
+ 		while ((i = itr.Next()) >= 0)
+ 		{
+-			if (t_argc == 2) tag = lines[i].GetMainId();
+ 			maplinedef_t mld;
+ 			mld.special = spec;
+ 			mld.tag = tag;
+ 			mld.flags = 0;
+ 			int f = lines[i].flags;
+-			P_TranslateLineDef(&lines[i], &mld);
+-			lines[i].ClearIds();
+-			lines[i].SetMainId(tag);
++			P_TranslateLineDef(&lines[i], &mld, false);
+ 			lines[i].flags = (lines[i].flags & (ML_MONSTERSCANACTIVATE | ML_REPEAT_SPECIAL | ML_SPAC_MASK | ML_FIRSTSIDEONLY)) |
+ 				(f & ~(ML_MONSTERSCANACTIVATE | ML_REPEAT_SPECIAL | ML_SPAC_MASK | ML_FIRSTSIDEONLY));
+ 
+@@ -4401,26 +4396,13 @@
+ 
+ //==========================================================================
+ //
+-// new for GZDoom: Changes a sector's tag
+-// (I only need this because MAP02 in RTC-3057 has some issues with the GL 
+-// renderer that I can't fix without the scripts. But loading a FS on top on
+-// ACS still works so I can hack around it with this.)
++//
+ //
+ //==========================================================================
+ 
+ void FParser::SF_ChangeTag()
+ {
+-	if (CheckArgs(2))
+-	{
+-		FSectorTagIterator it(t_argv[0].value.i);
+-		int secnum;
+-		while ((secnum = it.Next()) >= 0)
+-		{
+-			sectors[secnum].ClearTags();
+-			sectors[secnum].SetMainTag(t_argv[1].value.i);
+-		}
+-		sector_t::HashTags();
+-	}
++	// Development garbage!
+ }
+ 
+ 
+
+===============================================================================================================
+Git hash: b921157f57783003a82842d689c099029320bcc1
+Mercurial hash: d4c5868bb639d23dd2cbcf27368d1795da02b753
+- uncouple sector tag storage from the sector data to allow multiple tags per sector.
+
+Tags are now handled by a tag manager class which stores sector/tag pairs. This way multiple entries can be added per sector.
+Since UDMF does not have any arrays the additional tags are stored as a space separated string as 'MoreIDs'.
+
+Reason for documentation: Zandronum doesn't have, or use, "src/fragglescript/t_func.cpp".
+===============================================================================================================
+
+--- src/fragglescript/t_func.cpp
++++ src/fragglescript/t_func.cpp
+@@ -1165,7 +1165,7 @@
+ 	}
+ 
+ 	t_return.type = svt_int;
+-	t_return.value.i = mo ? mo->Sector->GetMainTag() : 0; // nullptr check
++	t_return.value.i = mo ? tagManager.GetFirstSectorTag(mo->Sector) : 0; // nullptr check
+ }
+ 
+ //==========================================================================
+@@ -4312,7 +4312,7 @@
+ 
+ 		while ((mo=it.Next()))
+ 		{
+-			if (mo->flags3&MF3_ISMONSTER && mo->Sector->HasTag(tag)) P_DamageMobj(mo, NULL, NULL, 1000000, NAME_Massacre);
++			if (mo->flags3&MF3_ISMONSTER && tagManager.SectorHasTag(mo->Sector, tag)) P_DamageMobj(mo, NULL, NULL, 1000000, NAME_Massacre);
+ 		}
+ 	}
+ }
+
+===============================================================================================================
+Git hash: db61c1cb57581876d31bc9dcf01c882767480237
+Mercurial hash: 6dc321db9167dcaaf84e0eeba6a25a1f245217dd
+- allow multiple line IDs as well using the same method as for sector tags.
+
+Reason for documentation: Zandronum doesn't have, or use, "src/fragglescript/t_func.cpp".
+===============================================================================================================
+
+--- src/fragglescript/t_func.cpp
++++ src/fragglescript/t_func.cpp
+@@ -2235,7 +2235,7 @@
+ 		maplinedef_t mld;
+ 		mld.special=intvalue(t_argv[0]);
+ 		mld.tag=t_argc > 1 ? intvalue(t_argv[1]) : 0;
+-		P_TranslateLineDef(&line, &mld, false);
++		P_TranslateLineDef(&line, &mld);
+ 		P_ExecuteSpecial(line.special, NULL, Script->trigger, false, 
+ 			line.args[0],line.args[1],line.args[2],line.args[3],line.args[4]); 
+ 	}
+@@ -4385,7 +4385,7 @@
+ 			mld.tag = tag;
+ 			mld.flags = 0;
+ 			int f = lines[i].flags;
+-			P_TranslateLineDef(&lines[i], &mld, false);
++			P_TranslateLineDef(&lines[i], &mld);
+ 			lines[i].flags = (lines[i].flags & (ML_MONSTERSCANACTIVATE | ML_REPEAT_SPECIAL | ML_SPAC_MASK | ML_FIRSTSIDEONLY)) |
+ 				(f & ~(ML_MONSTERSCANACTIVATE | ML_REPEAT_SPECIAL | ML_SPAC_MASK | ML_FIRSTSIDEONLY));
+ 
+
+===============================================================================================================
+Git hash: c64d906273cea65f6412b561a658ce3f4f008c16
+Mercurial hash: b8cb2494747b9fd08ac011bb8ad89e5091014673
+Fixed an old regression in which the ThingCountSector and ThingCountNameSector ACS functions always returned zero if the tag argument was zero.
+
+Reason for documentation: "src/playsim/p_acs.cpp" doesn't exist in Zandronum yet, so the nodes were manually
+pasted into "src/p_acs.cpp".
+===============================================================================================================
+
+--- src/playsim/p_acs.cpp
++++ src/playsim/p_acs.cpp
+@@ -3672,7 +3672,8 @@
+ 			if (actor->health > 0 &&
+ 				(kind == NULL || actor->IsA (kind)))
+ 			{
+-				if (tag == -1 || Level->SectorHasTag(actor->Sector, tag))
++				// Zero-tagged sectors must be handled differently, as they have no actual tags.
++				if (tag == -1 || (tag == 0 && !Level->SectorHasTags(actor->Sector)) || Level->SectorHasTag(actor->Sector, tag))
+ 				{
+ 					// Don't count items in somebody's inventory
+ 					if (actor->IsMapActor())
+@@ -3691,7 +3692,8 @@
+ 			if (actor->health > 0 &&
+ 				(kind == NULL || actor->IsA (kind)))
+ 			{
+-				if (tag == -1 || Level->SectorHasTag(actor->Sector, tag))
++				// Zero-tagged sectors must be handled differently, as they have no actual tags.
++				if (tag == -1 || (tag == 0 && !Level->SectorHasTags(actor->Sector)) || Level->SectorHasTag(actor->Sector, tag))
+ 				{
+ 					// Don't count items in somebody's inventory
+ 					if (actor->IsMapActor())

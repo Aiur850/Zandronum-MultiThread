@@ -267,7 +267,7 @@ static AActor *SelectTeleDest (int tid, int tag)
 		int count = 0;
 		while ( (searcher = iterator.Next ()) )
 		{
-			if (tag == 0 || searcher->Sector->tag == tag)
+			if (tag == 0 || tagManager.SectorHasTag(searcher->Sector, tag))
 			{
 				count++;
 			}
@@ -306,7 +306,7 @@ static AActor *SelectTeleDest (int tid, int tag)
 			while (count > 0)
 			{
 				searcher = iterator.Next ();
-				if (tag == 0 || searcher->Sector->tag == tag)
+				if (tag == 0 || tagManager.SectorHasTag(searcher->Sector, tag))
 				{
 					count--;
 				}
@@ -317,32 +317,36 @@ static AActor *SelectTeleDest (int tid, int tag)
 
 	if (tag != 0)
 	{
-		const int firstSector = P_FindSectorFromTag (tag, -1);
+		FSectorTagIterator sectorIterator(tag);
+		const int firstSector = sectorIterator.Next();
 		if (firstSector < 0)
 			return NULL;
 
-		// Tag chains are in ascending sector order. Preserve that priority and
-		// the first thinker within a sector, without rescanning all thinkers
-		// for each empty tagged sector. TeleportDests can have MF_NOSECTOR.
-		AActor *destination = NULL;
-		int bestSector = numsectors;
+		// Preserve tag-iterator priority and the first thinker in each sector,
+		// without rescanning all thinkers for each empty tagged sector.
+		// TeleportDests can have MF_NOSECTOR; compatibility tags can be appended.
+		TMap<int, AActor *> destinations;
 		TThinkerIterator<AActor> it2(NAME_TeleportDest);
 		while ((searcher = it2.Next()) != NULL)
 		{
 			sector_t *sector = searcher->Sector;
 			if (sector == sectors + firstSector)
 				return searcher;
-			if (sector != NULL && sector->tag == tag)
+			if (sector != NULL && tagManager.SectorHasTag(sector, tag))
 			{
 				const int secnum = int(sector - sectors);
-				if (secnum < bestSector)
-				{
-					bestSector = secnum;
-					destination = searcher;
-				}
+				if (destinations.CheckKey(secnum) == NULL)
+					destinations[secnum] = searcher;
 			}
 		}
-		return destination;
+		int secnum;
+		while ((secnum = sectorIterator.Next()) >= 0)
+		{
+			AActor **destination = destinations.CheckKey(secnum);
+			if (destination != NULL)
+				return *destination;
+		}
+		return NULL;
 	}
 
 	return NULL;
@@ -472,7 +476,8 @@ bool EV_SilentLineTeleport (line_t *line, int side, AActor *thing, int id, INTBO
 	if (side || thing->flags2 & MF2_NOTELEPORT || !line || line->sidedef[1] == NULL)
 		return false;
 
-	for (i = -1; (i = P_FindLineFromID (id, i)) >= 0; )
+	FLineIdIterator itr(id);
+	while ((i = itr.Next()) >= 0)
 	{
 		if (line-lines == i)
 			continue;
@@ -790,7 +795,8 @@ bool EV_TeleportSector (int tag, int source_tid, int dest_tid, bool fog, int gro
 	int secnum;
 
 	secnum = -1;
-	while ((secnum = P_FindSectorFromTag (tag, secnum)) >= 0)
+	FSectorTagIterator itr(tag);
+	while ((secnum = itr.Next()) >= 0)
 	{
 		msecnode_t *node;
 		const sector_t * const sec = &sectors[secnum];

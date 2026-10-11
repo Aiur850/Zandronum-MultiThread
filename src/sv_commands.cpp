@@ -1386,10 +1386,17 @@ void SERVERCOMMANDS_PlayerDropInventory( ULONG ulPlayer, AInventory *pItem, ULON
 //
 void SERVERCOMMANDS_PlayerSetSelectedInventory( const unsigned int player, const AInventory *item, const bool showInventoryBar, const unsigned int playerExtra, ServerCommandFlags flags )
 {
-	// January 2026 clients do not implement this later protocol extension.
-	// Do not emit it under the January compatibility identity: an unknown
-	// command would disconnect those clients. Local inventory selection still
-	// works; server-driven selection requires a future negotiated protocol.
+	if (( PLAYER_IsValidPlayer( player ) == false ) ||
+		( item == nullptr ))
+	{
+		return;
+	}
+
+	ServerCommands::PlayerSetSelectedInventory command;
+	command.SetPlayer( &players[player] );
+	command.SetItemType( item->GetClass() );
+	command.SetShowInventoryBar( showInventoryBar );
+	command.sendCommandToClients( playerExtra, flags );
 }
 
 //*****************************************************************************
@@ -1911,6 +1918,11 @@ void SERVERCOMMANDS_SetThingProperty( AActor *pActor, ULONG ulProperty, ULONG ul
 
 	case APROP_StencilColor:
 		value = pActor->fillcolor;
+		break;
+
+	case APROP_RejumpDelay:
+		if ( pActor->IsKindOf( RUNTIME_CLASS( APlayerPawn )))
+			value = static_cast<APlayerPawn *>( pActor )->RejumpDelay;
 		break;
 
 	default:

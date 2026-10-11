@@ -51,9 +51,12 @@ int GetRevisionNumber();
 #define VERSIONSTR DOTVERSIONSTR
 
 // [BB] The version string that includes revision / compatibility data.
-// Compatibility target: upstream revision 2d4749b0fa1d (2026-01-12 18:55:30 UTC).
+// Compatibility target: upstream revision 0bf8926534b3 (2026-09-25 23:52:59 UTC).
 // Keep this independent of the local checkout timestamp and dirty state.
-#define DOTVERSIONSTR_REV "3.3-alpha-r260112-1855"
+#define ZANDRONUM_UPSTREAM_REVISION "0bf8926534b3"
+#define ZANDRONUM_UPSTREAM_TIME "260925-2352"
+#define ZANDRONUM_UPSTREAM_REVISION_NUMBER 1790380379u
+#define DOTVERSIONSTR_REV DOTVERSIONSTR "-r" ZANDRONUM_UPSTREAM_TIME
 
 // [BC] What version of ZDoom is this based off of?
 #define	ZDOOMVERSIONSTR		"2.8pre-441-g458e1b1"
@@ -79,9 +82,9 @@ int GetRevisionNumber();
 // 005 = 0.97d-beta4
 // 006 = 0.97d-beta4.2
 // 007 = 0.97d-RC9
-// The January compatibility build uses that revision's timestamp modulo 256.
+// The September compatibility build uses that revision's timestamp modulo 256.
 // Keep the original one-byte protocol field and validation on both ends.
-#define NETGAMEVERSION (1768244130u % 256u)
+#define NETGAMEVERSION (ZANDRONUM_UPSTREAM_REVISION_NUMBER % 256u)
 
 // Version stored in the ini's [LastRun] section.
 // Bump it if you made some configuration change that you want to
@@ -109,7 +112,7 @@ int GetRevisionNumber();
 
 // Use 4500 as the base git save version, since it's higher than the
 // SVN revision ever got.
-#define SAVEVER 4506
+#define SAVEVER 4523
 
 #define SAVEVERSTRINGIFY2(x) #x
 #define SAVEVERSTRINGIFY(x) SAVEVERSTRINGIFY2(x)

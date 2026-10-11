@@ -5627,6 +5627,11 @@ void ServerCommands::SetThingProperty::Execute()
 		actor->SetShade(( value >> 16 ) & 0xFF, ( value >> 8 ) & 0xFF, value & 0xFF );
 		break;
 
+	case APROP_RejumpDelay:
+		if ( actor->IsKindOf( RUNTIME_CLASS( APlayerPawn )))
+			static_cast<APlayerPawn *>( actor )->RejumpDelay = value;
+		break;
+
 	default:
 		CLIENT_PrintWarning( "client_SetThingProperty: Unknown property, %d!\n", static_cast<unsigned int> (property) );
 		return;
@@ -6844,9 +6849,10 @@ void ServerCommands::SetSectorColor::Execute()
 //
 void ServerCommands::SetSectorColorByTag::Execute()
 {
-	int secnum = -1;
+	int secnum;
+	FSectorTagIterator itr( tag );
 
-	while (( secnum = P_FindSectorFromTag( tag, secnum )) >= 0 )
+	while (( secnum = itr.Next( )) >= 0 )
 		sectors[secnum].SetColor( red, green, blue, desaturate, false, true );
 }
 
@@ -6861,9 +6867,10 @@ void ServerCommands::SetSectorFade::Execute()
 //
 void ServerCommands::SetSectorFadeByTag::Execute()
 {
-	int secnum = -1;
+	int secnum;
+	FSectorTagIterator itr( tag );
 
-	while (( secnum = P_FindSectorFromTag( tag, secnum )) >= 0 )
+	while (( secnum = itr.Next( )) >= 0 )
 		sectors[secnum].SetFade( red, green, blue, false, true );
 }
 
@@ -6902,9 +6909,10 @@ void ServerCommands::SetSectorRotation::Execute()
 //
 void ServerCommands::SetSectorRotationByTag::Execute()
 {
-	int secnum = -1;
+	int secnum;
+	FSectorTagIterator itr( tag );
 
-	while (( secnum = P_FindSectorFromTag( tag, secnum )) >= 0 )
+	while (( secnum = itr.Next( )) >= 0 )
 	{
 		sectors[secnum].SetAngle( sector_t::floor, floorRotation * ANGLE_1 );
 		sectors[secnum].SetAngle( sector_t::ceiling, ceilingRotation * ANGLE_1 );
@@ -7126,8 +7134,10 @@ void ServerCommands::SetLineTextureByID::Execute()
 
 	if ( texture.Exists() )
 	{
-		int linenum = -1;
-		while (( linenum = P_FindLineFromID( lineID, linenum )) >= 0)
+		int linenum;
+		FLineIdIterator itr( lineID );
+
+		while (( linenum = itr.Next( )) >= 0 )
 			client_SetLineTextureHelper( &lines[linenum], side, position, texture );
 	}
 	else

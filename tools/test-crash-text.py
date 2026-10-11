@@ -7,6 +7,7 @@ import subprocess
 import time
 
 parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--compatibility', default='3.3-alpha-r260925-2352')
 for name in ('exe', 'iwad', 'output'):
     parser.add_argument('--' + name, type=Path, required=True)
 args = parser.parse_args()
@@ -47,7 +48,7 @@ for case, commands in cases:
             else:
                 assert len(reports) == 1, f'{case}: expected one crash report'
                 text = reports[0].read_text(errors='replace')
-                assert '3.3-alpha-r260112-1855' in text and 'Build: ' in text
+                assert args.compatibility in text and 'Build: ' in text
                 if case == 'fatal':
                     assert 'CRASHTEXT_TEST_FATAL' in text
                 elif case == 'exception':

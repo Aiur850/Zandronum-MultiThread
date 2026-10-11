@@ -1,4 +1,4 @@
-"""Local January-client interoperability with isolated configs and no broadcast."""
+"""Local reference-release interoperability with isolated configs and no broadcast."""
 import argparse
 import json
 from pathlib import Path
@@ -8,8 +8,9 @@ import tempfile
 import time
 
 parser = argparse.ArgumentParser()
-for name in ('new', 'january', 'iwad', 'ini'):
+for name in ('new', 'iwad', 'ini'):
     parser.add_argument('--'+name, type=Path, required=True)
+parser.add_argument('--reference', '--january', dest='january', type=Path, required=True)
 parser.add_argument('--mute-helper', type=Path, help='Keep client audio enabled and mute its Windows output')
 args = parser.parse_args()
 startup = subprocess.STARTUPINFO()

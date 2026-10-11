@@ -40,19 +40,19 @@
 const char *GetGitDescription()
 {
 	// [BB]
-	return HG_REVISION_HASH_STRING; // GIT_DESCRIPTION;
+	return ZANDRONUM_UPSTREAM_REVISION;
 }
 
 const char *GetGitHash()
 {
 	// [BB]
-	return HG_REVISION_HASH_STRING; // GIT_HASH;
+	return ZANDRONUM_UPSTREAM_REVISION;
 }
 
 const char *GetGitTime()
 {
 	// [BB]
-	return HG_TIME; // GIT_TIME;
+	return ZANDRONUM_UPSTREAM_TIME;
 }
 
 const char *GetVersionString()
@@ -81,5 +81,5 @@ const char *GetVersionStringRev()
 // [BB]
 int GetRevisionNumber()
 {
-	return HG_REVISION_NUMBER;
+	return ZANDRONUM_UPSTREAM_REVISION_NUMBER;
 }
