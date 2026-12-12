@@ -147,6 +147,7 @@ int S_SoundCurveSize;
 FBoolCVar noisedebug ("noise", false, 0);	// [RH] Print sound debugging info?
 CVAR (Int, snd_channels, 32, CVAR_ARCHIVE|CVAR_GLOBALCONFIG)	// number of channels available
 CVAR (Bool, snd_flipstereo, false, CVAR_ARCHIVE|CVAR_GLOBALCONFIG)
+CVAR (Bool, snd_playdistant, false, CVAR_ARCHIVE|CVAR_GLOBALCONFIG)
 
 // [AK] Prevents any music changes as if a playlist was playing, originally from ZCC.
 CVAR (Bool, snd_lockmusic, false, CVAR_ARCHIVE);
@@ -961,6 +962,38 @@ static void CalcPolyobjSoundOrg(const FPolyObj *poly, fixed_t *x, fixed_t *y, fi
 	*z = clamp(*z, sec->floorplane.ZatPoint(*x, *y), sec->ceilingplane.ZatPoint(*x, *y));
 }
 
+// Test only attenuated 3D sounds. Logarithmic rolloff has no silent range.
+// A buffer beyond the cutoff lets nearby sounds continue as the listener moves.
+static bool S_CanSkipDistantSound(const AActor *actor, const sfxinfo_t *sfx,
+	const SoundListener &listener, const FVector3 &pos, const FRolloffInfo &rolloff,
+	float attenuation, int channel, int chanflags, int seen)
+{
+	if (snd_playdistant || !actor || actor->player || actor == players[consoleplayer].camera ||
+		!listener.valid || (seen & (1 << channel)) || sfx->bSingular ||
+		(chanflags & (CHAN_LOOP | CHAN_AREA | CHAN_UI | CHAN_NOPAUSE)) ||
+		rolloff.RolloffType == ROLLOFF_Log || !(rolloff.MinDistance >= 0 &&
+		rolloff.MaxDistance > rolloff.MinDistance))
+		return false;
+
+	const float range = rolloff.MaxDistance / attenuation + 256.f;
+	if (!((pos - listener.position).LengthSquared() > range * range))
+		return false;
+
+	const unsigned int duration = GSnd->GetMSLength(sfx->data);
+	if (duration == 0 || duration > 1000)
+		return false;
+
+	// Actor sound sequences use CHAN_BODY and may wait for completion.
+	// Magic silence remaps that channel to CHAN_WEAPON.
+	if (channel == CHAN_BODY || (i_compatflags & COMPATF_MAGICSILENCE))
+	{
+		for (DSeqNode *seq = DSeqNode::FirstSequence(); seq; seq = seq->NextSequence())
+			if (seq->Source() == actor)
+				return false;
+	}
+	return true;
+}
+
 //==========================================================================
 //
 // S_StartSound
@@ -1243,6 +1276,9 @@ static FSoundChan *S_StartSound(AActor *actor, const sector_t *sec, const FPolyO
 		{
 			SoundListener listener;
 			S_SetListener(listener, players[consoleplayer].camera);
+			// Preserve normal channel replacement and random pitch selection above.
+			if (S_CanSkipDistantSound(actor, sfx, listener, pos, *rolloff, attenuation, channel, chanflags, seen))
+				return NULL;
 			chan = (FSoundChan*)GSnd->StartSound3D (sfx->data, &listener, volume, rolloff, attenuation, pitch, basepriority, pos, vel, channel, startflags, NULL);
 		}
 		else

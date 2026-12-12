@@ -637,7 +637,13 @@ int DThinker::TickThinkers (FThinkerList *list, FThinkerList *dest)
 		if (future->IsKindOf(RUNTIME_CLASS(AActor)))
 		{
 			auto *a = static_cast<AActor *>(future);
+			// Warm movement and state data without reading through actor pointers.
+			__builtin_prefetch(&a->x);
 			__builtin_prefetch(&a->effects);
+			__builtin_prefetch(&a->floorz);
+			__builtin_prefetch(&a->velx);
+			__builtin_prefetch(&a->waterlevel);
+			__builtin_prefetch(&a->flags6);
 			__builtin_prefetch(&a->flags);
 			__builtin_prefetch(&a->player);
 			__builtin_prefetch(&a->Inventory);
@@ -645,7 +651,7 @@ int DThinker::TickThinkers (FThinkerList *list, FThinkerList *dest)
 		}
 	};
 	NextToPrefetch = node;
-	for (int i = 0; i < 5 && NextToPrefetch != list->Sentinel; ++i)
+	for (int i = 0; i < 8 && NextToPrefetch != list->Sentinel; ++i)
 		warm();
 #endif
 	while (node != list->Sentinel)

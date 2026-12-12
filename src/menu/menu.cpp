@@ -907,6 +907,20 @@ void M_ClearMenus ()
 void M_Init (void) 
 {
 	M_ParseMenuDefs();
+	// Add this here so the stock menu resource also exposes the client setting.
+	FMenuDescriptor **soundMenu = MenuDescriptors.CheckKey(NAME_AdvSoundOptions);
+	if (soundMenu && (*soundMenu)->mType == MDESC_OptionsMenu)
+	{
+		auto *menu = static_cast<FOptionMenuDescriptor *>(*soundMenu);
+		if (!menu->GetItem("snd_playdistant"))
+		{
+			menu->mItems.Push(new FOptionMenuItemStaticText(" ", false));
+			menu->mItems.Push(new FOptionMenuItemStaticText("Distant sounds", true));
+			menu->mItems.Push(new FOptionMenuItemOption("Play distant one-shot sounds", "snd_playdistant", "OnOff", NULL, 0));
+			menu->mItems.Push(new FOptionMenuItemStaticText("On may reduce FPS in large fights.", false));
+			menu->mItems.Push(new FOptionMenuItemStaticText("Off may cut short sounds you approach.", false));
+		}
+	}
 #ifdef _WIN32
 	FOptionValues *displayModes = new FOptionValues;
 	const char *modeNames[] = { "Windowed", "Fullscreen", "Borderless fullscreen" };
