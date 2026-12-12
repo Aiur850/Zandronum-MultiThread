@@ -67,6 +67,9 @@ public:
 	short *DecodeSample(int outlen, const void *coded, int sizebytes, ECodecType type);
 
 	void DrawWaveDebug(int mode);
+	SoundHandle BeginSample(BYTE *data, unsigned length) override;
+	bool FinishSample(SoundHandle handle, unsigned &bytes) override;
+	void UseSample(SoundHandle handle) override;
 
 private:
 	DWORD ActiveFMODVersion;

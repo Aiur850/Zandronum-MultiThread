@@ -279,6 +279,7 @@ void I_InitSound ()
 
 void I_CloseSound ()
 {
+	S_EndSoundWarmup();
 	// Free all loaded samples
 	for (unsigned i = 0; i < S_sfx.Size(); i++)
 	{

@@ -912,6 +912,12 @@ void M_Init (void)
 	if (soundMenu && (*soundMenu)->mType == MDESC_OptionsMenu)
 	{
 		auto *menu = static_cast<FOptionMenuDescriptor *>(*soundMenu);
+		if (!menu->GetItem("snd_asyncprecache"))
+		{
+			menu->mItems.Push(new FOptionMenuItemStaticText(" ", false));
+			menu->mItems.Push(new FOptionMenuItemOption("Preload recent map sounds", "snd_asyncprecache", "OnOff", NULL, 0));
+			menu->mItems.Push(new FOptionMenuItemStaticText("Learns which effects to load on return.", false));
+		}
 		if (!menu->GetItem("snd_playdistant"))
 		{
 			menu->mItems.Push(new FOptionMenuItemStaticText(" ", false));

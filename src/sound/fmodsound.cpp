@@ -2552,6 +2552,44 @@ SoundHandle FMODSoundRenderer::LoadSound(BYTE *sfxdata, int length)
 	return retval;
 }
 
+// FMOD's loader reads only the private OPENMEMORY buffer. There is no
+// callback into game code. Poll and finalize loop metadata on the owner thread.
+SoundHandle FMODSoundRenderer::BeginSample(BYTE *data, unsigned length)
+{
+	FMOD_CREATESOUNDEXINFO info;
+	InitCreateSoundExInfo(&info);
+	info.length = length;
+	FMOD::Sound *sample = NULL;
+	const auto mode = FMOD_3D | FMOD_OPENMEMORY | FMOD_SOFTWARE | FMOD_NONBLOCKING;
+	if (Sys->createSound((char *)data, mode, &info, &sample) != FMOD_OK)
+		return {};
+	return { sample };
+}
+
+bool FMODSoundRenderer::FinishSample(SoundHandle handle, unsigned &bytes)
+{
+	auto *sample = static_cast<FMOD::Sound *>(handle.data);
+	FMOD_OPENSTATE state = FMOD_OPENSTATE_ERROR;
+	bool starving;
+#if FMOD_VERSION < 0x43400
+	auto result = sample->getOpenState(&state, NULL, &starving);
+#else
+	bool busy;
+	auto result = sample->getOpenState(&state, NULL, &starving, &busy);
+#endif
+	bytes = 0;
+	if (result == FMOD_ERR_NOTREADY) return false;
+	if (result != FMOD_OK || state == FMOD_OPENSTATE_ERROR) return true;
+	if (state != FMOD_OPENSTATE_READY) return false;
+	if (sample->getLength(&bytes, FMOD_TIMEUNIT_PCMBYTES) != FMOD_OK) bytes = 0;
+	return true;
+}
+
+void FMODSoundRenderer::UseSample(SoundHandle handle)
+{
+	SetCustomLoopPts(static_cast<FMOD::Sound *>(handle.data));
+}
+
 //==========================================================================
 //
 // FMODSoundRenderer :: UnloadSound

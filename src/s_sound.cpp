@@ -41,6 +41,7 @@
 #include "p_local.h"
 #include "doomstat.h"
 #include "cmdlib.h"
+#include "m_misc.h"
 #include "v_video.h"
 #include "v_text.h"
 #include "a_sharedglobal.h"
@@ -148,6 +149,14 @@ FBoolCVar noisedebug ("noise", false, 0);	// [RH] Print sound debugging info?
 CVAR (Int, snd_channels, 32, CVAR_ARCHIVE|CVAR_GLOBALCONFIG)	// number of channels available
 CVAR (Bool, snd_flipstereo, false, CVAR_ARCHIVE|CVAR_GLOBALCONFIG)
 CVAR (Bool, snd_playdistant, false, CVAR_ARCHIVE|CVAR_GLOBALCONFIG)
+CVAR (Bool, snd_asyncprecache, true, CVAR_ARCHIVE|CVAR_GLOBALCONFIG)
+
+#include "sound/s_warmup.h"
+
+void S_EndSoundWarmup()
+{
+	Warmup.End();
+}
 
 // [AK] Prevents any music changes as if a playlist was playing, originally from ZCC.
 CVAR (Bool, snd_lockmusic, false, CVAR_ARCHIVE);
@@ -379,6 +388,7 @@ void S_InitData ()
 
 void S_Shutdown ()
 {
+	S_EndSoundWarmup();
 	FSoundChan *chan, *next;
 
 	chan = Channels;
@@ -429,6 +439,7 @@ void S_Shutdown ()
 
 void S_Start ()
 {
+	S_EndSoundWarmup();
 	if (GSnd)
 	{
 		// kill all playing sounds at start of level (trust me - a good idea)
@@ -486,6 +497,7 @@ void S_Start ()
 		
 		LastLocalSndInfo = LocalSndInfo;
 		LastLocalSndSeq = LocalSndSeq;
+		Warmup.Begin();
 	}
 
 	// stop the old music if it has been paused.
@@ -1525,6 +1537,13 @@ sfxinfo_t *S_LoadSound(sfxinfo_t *sfx)
 			}
 		}
 
+		if (SoundHandle prepared = Warmup.Take(sfx); prepared.isValid())
+		{
+			GSnd->UseSample(prepared);
+			sfx->data = prepared;
+			break;
+		}
+
 		DPrintf("Loading sound \"%s\" (%td)\n", sfx->name.GetChars(), sfx - &S_sfx[0]);
 
 		int size = Wads.LumpLength(sfx->lumpnum);
@@ -1570,6 +1589,8 @@ sfxinfo_t *S_LoadSound(sfxinfo_t *sfx)
 			{
 				len = Wads.LumpLength (sfx->lumpnum);
 				sfx->data = GSnd->LoadSound(sfxstart, len);
+				if (SoundWarmup::Vorbis(sfxstart, len))
+					Warmup.Learn(sfx, len);
 			}
 			
 			if (sfxdata != NULL)
@@ -2236,6 +2257,7 @@ void S_UpdateSounds (AActor *listenactor)
 		return;
 
 	I_UpdateMusic();
+	Warmup.Pump();
 
 	// [RH] Update music and/or playlist. IsPlaying() must be called
 	// to attempt to reconnect to broken net streams and to advance the
@@ -2269,7 +2291,6 @@ void S_UpdateSounds (AActor *listenactor)
 		}
 	}
 
-	// should never happen
 	S_SetListener(listener, listenactor);
 
 	// [AK] Restore the listening actor's angle and pitch if necessary.

@@ -868,6 +868,7 @@ static void S_ClearSoundData()
 {
 	unsigned int i;
 
+	S_EndSoundWarmup();
 	S_StopAllChannels();
 	for (i = 0; i < S_sfx.Size(); ++i)
 	{

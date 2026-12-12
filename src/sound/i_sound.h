@@ -150,6 +150,12 @@ public:
 	virtual short *DecodeSample(int outlen, const void *coded, int sizebytes, ECodecType type);
 
 	virtual void DrawWaveDebug(int mode);
+
+	// Nonblocking sample warmup is optional. FinishSample returns false while
+	// the decoder is busy, and zero bytes on failure.
+	virtual SoundHandle BeginSample(BYTE *, unsigned) { return {}; }
+	virtual bool FinishSample(SoundHandle, unsigned &bytes) { bytes = 0; return true; }
+	virtual void UseSample(SoundHandle) {}
 };
 
 extern SoundRenderer *GSnd;
@@ -158,6 +164,7 @@ extern bool nosound;
 
 void I_InitSound ();
 void I_ShutdownSound ();
+void S_EndSoundWarmup();
 
 void S_ChannelEnded(FISoundChannel *schan);
 void S_ChannelVirtualChanged(FISoundChannel *schan, bool is_virtual);
