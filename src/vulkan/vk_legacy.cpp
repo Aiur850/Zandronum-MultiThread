@@ -120,6 +120,7 @@ public:
     GLenum matrixMode=GL_MODELVIEW;
     Matrix normalMatrix=IdentityMatrix();
     bool normalDirty=false;
+    bool standardSpriteProjection=false;
     EffectState effectState;
     PipelineState state;
     DrawKey key;
@@ -636,6 +637,42 @@ struct CheckedCall<Function>
 }
 
 bool Active(){return context!=nullptr;}
+void SetStandardSpriteProjection(bool standard)
+{
+    C().standardSpriteProjection = standard;
+}
+
+bool OutsideSpriteView(const float *a, const float *b, const float *c, const float *d)
+{
+    if (!context || !context->standardSpriteProjection ||
+        context->textureMatrices[7].values.back() != IdentityMatrix()) return false;
+
+    // Use the current view, including portals and mirrors. Reject only when
+    // every corner lies strictly beyond the same homogeneous side plane.
+    // Leave depth clipping to the GPU (depth clamp may be enabled).
+    const auto &mv = context->modelView.values.back();
+    const auto &pr = context->projection.values.back();
+    unsigned outside = 15;
+    for (const float *v : {a, b, c, d})
+    {
+        auto eye = [&](unsigned i) {
+            return mv[i] * v[0] + mv[i+4] * v[1] + mv[i+8] * v[2] + mv[i+12];
+        };
+        const float x=eye(0), y=eye(1), z=eye(2), w=eye(3);
+        auto clip = [&](unsigned i) {
+            return pr[i] * x + pr[i+4] * y + pr[i+8] * z + pr[i+12] * w;
+        };
+        const float cx=clip(0), cy=clip(1), cw=clip(3);
+        // Allow for rounding in both projection * (view * v) and
+        // (projection * view) * v, especially near the edge of large maps.
+        const float guard = 1.0f + 0.0001f * std::abs(cw);
+        const float boundary = cw + guard;
+        outside &= unsigned(cx < -boundary) | (unsigned(cx > boundary) << 1) |
+                   (unsigned(cy < -boundary) << 2) | (unsigned(cy > boundary) << 3);
+        if (!outside) return false;
+    }
+    return true;
+}
 void Initialize(HWND window,unsigned width,unsigned height,bool validation,void (*fatalError)(const char *),unsigned samples){if(context)throw std::logic_error("Native renderer already initialized");context=std::make_unique<LegacyContext>(window,width,height,validation,samples);reportFatalError=fatalError;}
 void Shutdown(){context.reset();ZanRestoreOpenGLDispatch();}
 void Present(){try{C().Swap();}catch(const std::exception &error){if(reportFatalError)reportFatalError(error.what());throw;}}

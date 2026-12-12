@@ -115,6 +115,45 @@ void GLSprite::Draw(int pass)
 {
 	if (pass!=GLPASS_PLAIN && pass != GLPASS_ALL && pass!=GLPASS_TRANSLUCENT) return;
 
+	Vector v1, v2, v3, v4;
+	if (!modelframe)
+	{
+		// [BB] Billboard stuff
+		const bool drawWithXYBillboard = ( (particle && gl_billboard_particles) || (!(actor && actor->renderflags & RF_FORCEYBILLBOARD)
+		                                   && (gl_billboard_mode == 1 || (actor && actor->renderflags & RF_FORCEXYBILLBOARD ))) );
+		if (drawWithXYBillboard)
+		{
+			// Rotate the sprite about the vector starting at the center of the sprite
+			// triangle strip and with direction orthogonal to where the player is looking
+			// in the x/y plane.
+			float xcenter = (x1 + x2)*0.5;
+			float ycenter = (y1 + y2)*0.5;
+			float zcenter = (z1 + z2)*0.5;
+			float angleRad = DEG2RAD(270. - float(GLRenderer->mAngles.Yaw));
+
+			Matrix3x4 mat;
+			mat.MakeIdentity();
+			mat.Translate(xcenter, zcenter, ycenter);
+			mat.Rotate(-sin(angleRad), 0, cos(angleRad), -GLRenderer->mAngles.Pitch);
+			mat.Translate(-xcenter, -zcenter, -ycenter);
+			v1 = mat * Vector(x1, z1, y1);
+			v2 = mat * Vector(x2, z1, y2);
+			v3 = mat * Vector(x1, z2, y1);
+			v4 = mat * Vector(x2, z2, y2);
+		}
+		else
+		{
+			v1 = Vector(x1, z1, y1);
+			v2 = Vector(x2, z1, y2);
+			v3 = Vector(x1, z2, y1);
+			v4 = Vector(x2, z2, y2);
+		}
+	}
+#ifdef ZAN_HAS_VULKAN
+	if (!modelframe && zanvk::OutsideSpriteView(&v1[0], &v2[0], &v3[0], &v4[0]))
+		return;
+#endif
+
 	// Hack to enable bright sprites in faded maps
 	uint32 backupfade = Colormap.FadeColor.d;
 	if (gl_spritebrightfog && fullbright)
@@ -250,72 +289,9 @@ void GLSprite::Draw(int pass)
 
 	if (!modelframe)
 	{
-		// [BB] Billboard stuff
-		const bool drawWithXYBillboard = ( (particle && gl_billboard_particles) || (!(actor && actor->renderflags & RF_FORCEYBILLBOARD)
-		                                   //&& GLRenderer->mViewActor != NULL
-		                                   && (gl_billboard_mode == 1 || (actor && actor->renderflags & RF_FORCEXYBILLBOARD ))) );
 		gl_RenderState.Apply();
-
-		Vector v1;
-		Vector v2;
-		Vector v3;
-		Vector v4;
-
-		if (drawWithXYBillboard)
+		auto drawStrip = [&]()
 		{
-			// Rotate the sprite about the vector starting at the center of the sprite
-			// triangle strip and with direction orthogonal to where the player is looking
-			// in the x/y plane.
-			float xcenter = (x1 + x2)*0.5;
-			float ycenter = (y1 + y2)*0.5;
-			float zcenter = (z1 + z2)*0.5;
-			float angleRad = DEG2RAD(270. - float(GLRenderer->mAngles.Yaw));
-
-			Matrix3x4 mat;
-			mat.MakeIdentity();
-			mat.Translate(xcenter, zcenter, ycenter);
-			mat.Rotate(-sin(angleRad), 0, cos(angleRad), -GLRenderer->mAngles.Pitch);
-			mat.Translate(-xcenter, -zcenter, -ycenter);
-			v1 = mat * Vector(x1, z1, y1);
-			v2 = mat * Vector(x2, z1, y2);
-			v3 = mat * Vector(x1, z2, y1);
-			v4 = mat * Vector(x2, z2, y2);
-		}
-		else
-		{
-			v1 = Vector(x1, z1, y1);
-			v2 = Vector(x2, z1, y2);
-			v3 = Vector(x1, z2, y1);
-			v4 = Vector(x2, z2, y2);
-		}
-
-		glBegin(GL_TRIANGLE_STRIP);
-		if (gltexture)
-		{
-			glTexCoord2f(ul, vt); glVertex3fv(&v1[0]);
-			glTexCoord2f(ur, vt); glVertex3fv(&v2[0]);
-			glTexCoord2f(ul, vb); glVertex3fv(&v3[0]);
-			glTexCoord2f(ur, vb); glVertex3fv(&v4[0]);
-		}
-		else	// Particle
-		{
-			glVertex3fv(&v1[0]);
-			glVertex3fv(&v2[0]);
-			glVertex3fv(&v3[0]);
-			glVertex3fv(&v4[0]);
-		}
-
-		glEnd();
-
-		if (foglayer)
-		{
-			// If we get here we know that we have colored fog and no fixed colormap.
-			gl_SetFog(foglevel, rel, &Colormap, additivefog);
-			gl_RenderState.SetFixedColormap(CM_FOGLAYER);
-			gl_RenderState.BlendEquation(GL_FUNC_ADD);
-			gl_RenderState.BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-			gl_RenderState.Apply();
-
 			glBegin(GL_TRIANGLE_STRIP);
 			if (gltexture)
 			{
@@ -332,7 +308,19 @@ void GLSprite::Draw(int pass)
 				glVertex3fv(&v4[0]);
 			}
 			glEnd();
+		};
+		drawStrip();
 
+		if (foglayer)
+		{
+			// If we get here we know that we have colored fog and no fixed colormap.
+			gl_SetFog(foglevel, rel, &Colormap, additivefog);
+			gl_RenderState.SetFixedColormap(CM_FOGLAYER);
+			gl_RenderState.BlendEquation(GL_FUNC_ADD);
+			gl_RenderState.BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+			gl_RenderState.Apply();
+
+			drawStrip();
 		}
 	}
 	else

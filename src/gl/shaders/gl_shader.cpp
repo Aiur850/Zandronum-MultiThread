@@ -516,6 +516,14 @@ void FShaderManager::Recompile()
 
 void FShaderManager::CompileShaders()
 {
+#ifdef ZAN_HAS_VULKAN
+	if (zanvk::Active())
+	{
+		// Replacement vertex shaders can move a sprite after CPU projection.
+		const int vp = Wads.CheckNumForFullName("shaders/glsl/main.vp");
+		zanvk::SetStandardSpriteProjection(vp >= 0 && Wads.GetLumpFile(vp) == 0);
+	}
+#endif
 	mActiveShader = mEffectShaders[0] = mEffectShaders[1] = NULL;
 	if (gl.shadermodel > 0)
 	{

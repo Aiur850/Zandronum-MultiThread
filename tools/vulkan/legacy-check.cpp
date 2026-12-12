@@ -20,6 +20,35 @@ int main(int argc, char **argv)
         if(wglGetCurrentContext())throw std::runtime_error("Native adapter created an OpenGL context");
         glViewport(0,0,32,32);glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,32,0,32,-1,1);
         glMatrixMode(GL_MODELVIEW);glLoadIdentity();
+
+        // A sprite can span the screen even with every corner outside.
+        auto outside=[](float left,float right,float bottom,float top,float z){
+            const float a[]={left,top,z}, b[]={right,top,z}, c[]={left,bottom,z}, d[]={right,bottom,z};
+            return zanvk::OutsideSpriteView(a,b,c,d);
+        };
+        glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();
+        glFrustum(-1,1,-1,1,1,100);glMatrixMode(GL_MODELVIEW);
+        if(outside(20,21,0,1,-5))throw std::runtime_error("Unverified vertex projection culled a sprite");
+        zanvk::SetStandardSpriteProjection(true);
+        if(!outside(20,21,0,1,-5) || !outside(-21,-20,0,1,-5) ||
+           !outside(0,1,20,21,-5) || !outside(0,1,-21,-20,-5) || !outside(-1,1,-1,1,5))
+            throw std::runtime_error("Missed offscreen sprite");
+        if(outside(-20,20,-20,20,-5) || outside(4,20,-1,1,-5) || outside(5.001f,7,0,1,-5) ||
+           outside(0,1,0,1,-150) || outside(-1,1,-1,1,-0.1f))
+            throw std::runtime_error("Visible, borderline or depth-only sprite culled");
+        glPushMatrix();glTranslatef(-20,0,0);
+        if(outside(20,21,0,1,-5))throw std::runtime_error("Ignored model-view transform");
+        glScalef(-1,1,1);
+        if(outside(-21,-20,0,1,-5))throw std::runtime_error("Ignored reflected view");
+        glPopMatrix();
+        glActiveTexture(GL_TEXTURE7);glMatrixMode(GL_TEXTURE);glPushMatrix();glTranslatef(-20,0,0);
+        if(outside(20,21,0,1,-5))throw std::runtime_error("Ignored model transform");
+        glPopMatrix();glActiveTexture(GL_TEXTURE0);
+        if(!outside(20,21,0,1,-5))throw std::runtime_error("Lost sprite projection after matrix pop");
+        zanvk::SetStandardSpriteProjection(false);
+        if(outside(20,21,0,1,-5))throw std::runtime_error("Replacement vertex projection culled a sprite");
+        glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);
+
         for(int frame=0;frame<6;++frame)
         {
             glClearColor(0,0,1,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT|GL_STENCIL_BUFFER_BIT);
