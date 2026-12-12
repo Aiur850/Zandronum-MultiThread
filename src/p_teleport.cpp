@@ -326,9 +326,11 @@ static AActor *SelectTeleDest (int tid, int tag)
 		// without rescanning all thinkers for each empty tagged sector.
 		// TeleportDests can have MF_NOSECTOR; compatibility tags can be appended.
 		TMap<int, AActor *> destinations;
-		TThinkerIterator<AActor> it2(NAME_TeleportDest);
-		while ((searcher = it2.Next()) != NULL)
+		TArray<AActor *> candidates;
+		DThinker::CollectTeleportDests(candidates);
+		for (unsigned i = 0; i < candidates.Size(); ++i)
 		{
+			searcher = candidates[i];
 			sector_t *sector = searcher->Sector;
 			if (sector == sectors + firstSector)
 				return searcher;

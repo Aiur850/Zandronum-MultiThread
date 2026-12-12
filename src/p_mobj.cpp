@@ -440,6 +440,7 @@ AActor::AActor (const AActor &other) throw()
 AActor &AActor::operator= (const AActor &other)
 {
 	memcpy (&x, &other.x, (BYTE *)&this[1] - (BYTE *)&x);
+	if (effects) RequireEffectScan();
 	return *this;
 }
 

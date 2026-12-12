@@ -80,6 +80,10 @@ public:
 	static void MarkRoots();
 
 	static DThinker *FirstThinker (int statnum);
+	static void CollectTeleportDests(TArray<AActor *> &out);
+	// Runtime writes that enable an effect must request a scan. Clearing is safe.
+	static void RequireEffectScan();
+	static bool NeedsEffectScan();
 
 private:
 	enum no_link_type { NO_LINK };

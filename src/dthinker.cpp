@@ -166,6 +166,56 @@ static cycle_t ThinkCycles;
 IMPLEMENT_CLASS (DThinker)
 
 DThinker *NextToThink;
+static DThinker *NextToPrefetch;
+
+static bool EffectScanRequired = true;
+
+void DThinker::RequireEffectScan()
+{
+	EffectScanRequired = true;
+}
+
+bool DThinker::NeedsEffectScan()
+{
+	if (EffectScanRequired) return true;
+	// Special processing between the two passes can spawn more thinkers.
+	for (int stat = STAT_FIRST_THINKING; stat <= MAX_STATNUM; ++stat)
+		if (FreshThinkers[stat].GetHead()) return true;
+	return false;
+}
+
+// The normal thinker lists contain fully constructed objects. Cache only
+// destination membership and order, never mutable sector or tag information.
+static std::vector<AActor *> TeleportDests[MAX_STATNUM+1];
+static const PClass *TeleportDestType;
+
+void DThinker::CollectTeleportDests(TArray<AActor *> &out)
+{
+	const PClass *type = PClass::FindClass(NAME_TeleportDest);
+	if (!type) return;
+	if (TeleportDestType != type)
+	{
+		for (int stat = STAT_FIRST_THINKING; stat <= MAX_STATNUM; ++stat)
+		{
+			auto &dests = TeleportDests[stat];
+			dests.clear();
+			auto &list = Thinkers[stat];
+			for (DThinker *it = list.GetHead(); it && it != list.Sentinel; it = it->NextThinker)
+				if (it->IsKindOf(type)) dests.push_back(static_cast<AActor *>(it));
+		}
+		TeleportDestType = type;
+	}
+	for (int stat = STAT_FIRST_THINKING; stat <= MAX_STATNUM; ++stat)
+	{
+		for (auto *dest : TeleportDests[stat])
+			out.Push(dest);
+		// New thinkers join their fresh list from the base constructor.
+		// Their runtime class is resolved only after construction.
+		auto &list = FreshThinkers[stat];
+		for (DThinker *it = list.GetHead(); it && it != list.Sentinel; it = it->NextThinker)
+			if (it->IsKindOf(type)) out.Push(static_cast<AActor *>(it));
+	}
+}
 
 FThinkerList DThinker::Thinkers[MAX_STATNUM+2];
 FThinkerList DThinker::FreshThinkers[MAX_STATNUM+1];
@@ -304,7 +354,9 @@ void DThinker::SerializeAll(FArchive &arc, bool hubLoad)
 					else
 					{
 						Thinkers[stat].AddTail(thinker);
+						TeleportDestType = nullptr;
 					}
+					RequireEffectScan();
 					arc << thinker;
 				}
 				statcount--;
@@ -360,6 +412,11 @@ void DThinker::Destroy ()
 
 void DThinker::Remove()
 {
+	// Removal also precedes a promotion from the fresh list or a stat change.
+	if (TeleportDestType && IsKindOf(TeleportDestType))
+		TeleportDestType = nullptr;
+	if (this == NextToPrefetch)
+		NextToPrefetch = NextThinker;
 	if (this == NextToThink)
 	{
 		NextToThink = NextThinker;
@@ -423,6 +480,8 @@ void DThinker::ChangeStatNum (int statnum)
 		list = &Thinkers[statnum];
 	}
 	list->AddTail(this);
+	if (list == &Thinkers[statnum] && statnum >= STAT_FIRST_THINKING)
+		RequireEffectScan();
 }
 
 // Mark the first thinker of each list
@@ -439,6 +498,7 @@ void DThinker::MarkRoots()
 // Destroy every thinker
 void DThinker::DestroyAllThinkers ()
 {
+	TeleportDestType = nullptr;
 	int i;
 
 	for (i = 0; i <= MAX_STATNUM; i++)
@@ -458,6 +518,7 @@ void DThinker::DestroyAllThinkers ()
 // will be added back after serialization is complete.
 void DThinker::DestroyMostThinkers ()
 {
+	TeleportDestType = nullptr;
 	int i;
 
 	for (i = 0; i <= MAX_STATNUM; i++)
@@ -530,6 +591,10 @@ void DThinker::RunThinkers ()
 
 	ThinkCycles.Clock();
 
+	// Observe flags while the actors are already hot. Fresh thinkers are
+	// drained below, so any remaining effect is seen before P_RunEffects.
+	EffectScanRequired = NETWORK_GetState() == NETSTATE_SERVER;
+
 	// Tick every thinker left from last time
 	for (i = STAT_FIRST_THINKING; i <= MAX_STATNUM; ++i)
 	{
@@ -561,10 +626,39 @@ int DThinker::TickThinkers (FThinkerList *list, FThinkerList *dest)
 		return 0;
 	}
 
+#if defined(__clang__) || defined(__GNUC__)
+	// Keep a second, non-owning cursor a few actors ahead of the ticker.
+	// Remove advances it before unlinking. Never tick from this cursor.
+	auto warm = [&]()
+	{
+		DThinker *future = NextToPrefetch;
+		NextToPrefetch = future->NextThinker;
+		__builtin_prefetch(NextToPrefetch);
+		if (future->IsKindOf(RUNTIME_CLASS(AActor)))
+		{
+			auto *a = static_cast<AActor *>(future);
+			__builtin_prefetch(&a->effects);
+			__builtin_prefetch(&a->flags);
+			__builtin_prefetch(&a->player);
+			__builtin_prefetch(&a->Inventory);
+			__builtin_prefetch(&a->PrevX);
+		}
+	};
+	NextToPrefetch = node;
+	for (int i = 0; i < 5 && NextToPrefetch != list->Sentinel; ++i)
+		warm();
+#endif
 	while (node != list->Sentinel)
 	{
+#if defined(__clang__) || defined(__GNUC__)
+		if (NextToPrefetch != list->Sentinel)
+			warm();
+#endif
 		++count;
 		NextToThink = node->NextThinker;
+		if (!EffectScanRequired && node->IsKindOf(RUNTIME_CLASS(AActor)) &&
+			static_cast<AActor *>(node)->effects)
+			EffectScanRequired = true;
 		if (node->ObjectFlags & OF_JustSpawned)
 		{
 			// Leave OF_JustSpawn set until after Tick() so the ticker can check it.
@@ -584,9 +678,7 @@ int DThinker::TickThinkers (FThinkerList *list, FThinkerList *dest)
 		{ // Only tick thinkers not scheduled for destruction
 			// [BC] Don't tick the consoleplayer's actor in client
 			// mode, because that's done in the main prediction function
-			if (( NETWORK_InClientMode() == false ) ||
-				( node->IsKindOf( RUNTIME_CLASS( AActor )) == false ) ||
-				( static_cast<AActor *>( node ) != players[consoleplayer].mo ))
+			if (!NETWORK_InClientMode() || node != players[consoleplayer].mo)
 			{
 				if (BenchRemaining > 0 && node->IsKindOf(RUNTIME_CLASS(AActor)))
 				{
@@ -606,6 +698,7 @@ int DThinker::TickThinkers (FThinkerList *list, FThinkerList *dest)
 		}
 		node = NextToThink;
 	}
+	NextToPrefetch = nullptr;
 	return count;
 }
 

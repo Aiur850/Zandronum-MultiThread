@@ -110,6 +110,8 @@ void ModActorFlag(AActor *actor, FFlagDef *fd, bool set)
 #endif
 	{
 		DWORD *flagvar = (DWORD *)((char *)actor + fd->structoffset);
+		if (set && flagvar == &actor->effects)
+			DThinker::RequireEffectScan();
 		if (set)
 		{
 			*flagvar |= fd->flagbit;

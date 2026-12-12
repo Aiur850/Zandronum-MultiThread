@@ -2180,6 +2180,7 @@ void APowerRespawnInvulnerable::InitEffect ()
 	if ((NETWORK_GetState() == NETSTATE_SERVER) || (Owner == nullptr))
 		return;
 
+	DThinker::RequireEffectScan();
 	// Apply respawn invulnerability effect.
 	switch (cl_respawninvuleffect)
 	{

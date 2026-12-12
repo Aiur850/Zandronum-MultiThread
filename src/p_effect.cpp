@@ -357,17 +357,16 @@ void P_RunEffects ()
 
 	int	pnum = int(players[consoleplayer].camera->Sector - sectors) * numsectors;
 
-	AActor *actor;
-	TThinkerIterator<AActor> iterator;
-
-	while ( (actor = iterator.Next ()) )
+	if (DThinker::NeedsEffectScan())
 	{
-		if (actor->effects)
+		TThinkerIterator<AActor> iterator;
+		while (AActor *actor = iterator.Next())
 		{
+			if (!actor->effects) continue;
 			// Only run the effect if the actor is potentially visible
 			int rnum = pnum + int(actor->Sector - sectors);
 			if (rejectmatrix == NULL || !(rejectmatrix[rnum>>3] & (1 << (rnum & 7))))
-				P_RunEffect (actor, actor->effects);
+				P_RunEffect(actor, actor->effects);
 		}
 	}
 

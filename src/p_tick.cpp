@@ -409,6 +409,8 @@ void P_Ticker (void)
 	// I have no idea if this has unwanted side effects. Has to be checked.
 	if(( NETWORK_GetState( ) != NETSTATE_CLIENT ) || (CLIENT_GetConnectionState() == CTS_ACTIVE))
 		DThinker::RunThinkers ();
+	else
+		DThinker::RequireEffectScan();
 
 	// Don't do this stuff while in freeze mode.
 	if ( !(level.flags2 & LEVEL2_FROZEN) )
