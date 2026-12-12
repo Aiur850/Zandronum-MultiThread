@@ -344,9 +344,28 @@ static inline void RenderThings(subsector_t * sub, sector_t * sector)
 	{
 		//if (!gl_multithreading)
 		{
+#if defined(__clang__) || defined(__GNUC__)
+			// The sector list is stable during sprite projection. Warm the
+			// following actors without changing traversal or draw order.
+			AActor *ahead = sec->thinglist;
+			for (int i = 0; i < 6 && ahead; ++i)
+				ahead = ahead->snext;
+#endif
 			// Handle all things in sector.
 			for (AActor * thing = sec->thinglist; thing; thing = thing->snext)
 			{
+#if defined(__clang__) || defined(__GNUC__)
+				if (ahead)
+				{
+					__builtin_prefetch(&ahead->sprite);
+					__builtin_prefetch(&ahead->renderflags);
+					__builtin_prefetch(&ahead->subsector);
+					__builtin_prefetch(&ahead->player);
+					__builtin_prefetch(&ahead->PrevX);
+					ahead = ahead->snext;
+					if (ahead) __builtin_prefetch(&ahead->snext);
+				}
+#endif
 				GLRenderer->ProcessSprite(thing, sector);
 			}
 		}

@@ -52,10 +52,19 @@ int main(int argc, char **argv)
         for(int frame=0;frame<6;++frame)
         {
             glClearColor(0,0,1,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT|GL_STENCIL_BUFFER_BIT);
+            // Alternate between the translated and restored view on the same
+            // program. Stale matrix bytes would draw into the wrong half.
+            if(frame&1){glPushMatrix();glTranslatef(16,0,0);}
             glColor4f(1,0,0,1);glBegin(GL_QUADS);glVertex2f(0,0);glVertex2f(16,0);glVertex2f(16,32);glVertex2f(0,32);glEnd();
+            if(frame&1)glPopMatrix();
             std::array<unsigned char,32*32*4> pixels{};glReadPixels(0,0,32,32,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
             for(unsigned y=0;y<32;++y)for(unsigned x=0;x<32;++x)
-            {auto p=(y*32+x)*4;if(pixels[p]!=(x<16?255:0) || pixels[p+1]!=0 || pixels[p+2]!=(x<16?0:255) || pixels[p+3]!=255)throw std::runtime_error("Legacy scene pixel mismatch");}
+            {
+                const auto p=(y*32+x)*4;
+                const bool red=(x/16)==unsigned(frame&1);
+                if(pixels[p]!=(red?255:0) || pixels[p+1]!=0 || pixels[p+2]!=(red?0:255) || pixels[p+3]!=255)
+                    throw std::runtime_error("Legacy scene matrix or pixel mismatch");
+            }
             zanvk::Present();
         }
         auto quad=[](){glBegin(GL_QUADS);glTexCoord2f(0,0);glVertex2f(0,0);glTexCoord2f(1,0);glVertex2f(32,0);glTexCoord2f(1,1);glVertex2f(32,32);glTexCoord2f(0,1);glVertex2f(0,32);glEnd();};

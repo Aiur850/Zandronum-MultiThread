@@ -47,6 +47,8 @@
 //
 //-----------------------------------------------------------------------------
 
+#include <bitset>
+
 #include "astar.h"
 #include "bots.h"
 #include "botcommands.h"
@@ -101,7 +103,7 @@ static	FRandom		g_RandomBotAimSeed( "RandomBotAimSeed" );
 static	BOTSPAWN_t	g_BotSpawn[MAXPLAYERS];
 static	TArray<BOTINFO_s>	g_BotInfo;
 static	cycle_t		g_BotCycles;
-static	bool		g_bBotIsInitialized[MAXPLAYERS];
+static	std::bitset<MAXPLAYERS>	g_bBotIsInitialized;
 static	LONG		g_lLastHeader;
 static	bool		g_bBlockClearTable = false;
 static	const char	*g_pszDataHeaders[NUM_DATAHEADERS] =
@@ -397,8 +399,7 @@ void BOTS_Construct( void )
 	}
 
 	// Initialize the "is initialized" table.
-	for ( ulIdx = 0; ulIdx < MAXPLAYERS; ulIdx++ )
-		g_bBotIsInitialized[ulIdx] = false;
+	g_bBotIsInitialized.reset();
 
 	// Call BOTS_Destruct() when Skulltag closes.
 	atterm( BOTS_Destruct );
@@ -462,6 +463,7 @@ void BOTS_Destruct( void )
 
 			delete ( players[ulIdx].pSkullBot );
 			players[ulIdx].pSkullBot = NULL;
+			g_bBotIsInitialized[ulIdx] = false;
 			players[ulIdx].bIsBot = false;
 		}
 	}
@@ -659,6 +661,7 @@ void BOTS_RemoveBot( ULONG ulPlayerIdx, bool bExitMsg )
 	{
 		delete ( players[ulPlayerIdx].pSkullBot );
 		players[ulPlayerIdx].pSkullBot = NULL;
+		g_bBotIsInitialized[ulPlayerIdx] = false;
 	}
 	players[ulPlayerIdx].bIsBot = false;
 
@@ -1010,6 +1013,10 @@ void BOTS_PostWeaponFiredEvent( ULONG ulPlayer, BOTEVENT_e EventIfSelf, BOTEVENT
 //
 void BOTS_RemoveGoal( AActor* pGoal )
 {
+	// Most games have no bots. Avoid scanning every player for each actor removed.
+	if ( g_bBotIsInitialized.none() )
+		return;
+
 	// If this is a bot's goal object, tell the bot it's been removed.
 	for ( ULONG ulIdx = 0; ulIdx < MAXPLAYERS; ulIdx++ )
 	{

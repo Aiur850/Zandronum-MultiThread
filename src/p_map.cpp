@@ -123,17 +123,8 @@ msecnode_t* sector_list = NULL;		// phares 3/16/98
 //
 //==========================================================================
 
-static bool PIT_FindFloorCeiling(line_t *ld, const FBoundingBox &box, FCheckPosition &tmf, int flags)
+static bool PIT_FindFloorCeiling(line_t *ld, FCheckPosition &tmf, int flags)
 {
-	if (box.Right() <= ld->bbox[BOXLEFT]
-		|| box.Left() >= ld->bbox[BOXRIGHT]
-		|| box.Top() <= ld->bbox[BOXBOTTOM]
-		|| box.Bottom() >= ld->bbox[BOXTOP])
-		return true;
-
-	if (box.BoxOnLineSide(ld) != -1)
-		return true;
-
 	// A line has been hit
 
 	if (!ld->backsector)
@@ -305,9 +296,9 @@ void P_FindFloorCeiling(AActor *actor, int flags)
 	FBlockLinesIterator it(box);
 	line_t *ld;
 
-	while ((ld = it.Next()))
+	while ((ld = it.NextCrossing(box)))
 	{
-		PIT_FindFloorCeiling(ld, box, tmf, flags);
+		PIT_FindFloorCeiling(ld, tmf, flags);
 	}
 
 	if (tmf.touchmidtex) tmf.dropoffz = tmf.floorz;
@@ -380,9 +371,9 @@ bool P_TeleportMove(AActor *thing, fixed_t x, fixed_t y, fixed_t z, bool telefra
 	// P_LineOpening requires the thing's z to be the destination z in order to work.
 	fixed_t savedz = thing->z;
 	thing->z = z;
-	while ((ld = it.Next()))
+	while ((ld = it.NextCrossing(box)))
 	{
-		PIT_FindFloorCeiling(ld, box, tmf, 0);
+		PIT_FindFloorCeiling(ld, tmf, 0);
 	}
 	thing->z = savedz;
 

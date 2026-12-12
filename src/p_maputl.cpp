@@ -714,6 +714,9 @@ void FBlockLinesIterator::StartBlock(int x, int y)
 //
 //===========================================================================
 
+#ifdef __clang__
+[[clang::always_inline]]
+#endif
 line_t *FBlockLinesIterator::Next()
 {
 	while (true)
@@ -775,6 +778,24 @@ line_t *FBlockLinesIterator::Next()
 		}
 		StartBlock(curx, cury);
 	}
+}
+
+// Skip noncontacts inside the iterator, preserving the visit stamps and
+// polyobject order of Next() even for lines rejected by the bounds test.
+line_t *FBlockLinesIterator::NextCrossing(const FBoundingBox &box)
+{
+	while (line_t *ld = Next())
+	{
+		if (box.Right() <= ld->bbox[BOXLEFT] ||
+			box.Left() >= ld->bbox[BOXRIGHT] ||
+			box.Top() <= ld->bbox[BOXBOTTOM] ||
+			box.Bottom() >= ld->bbox[BOXTOP])
+			continue;
+
+		if (box.BoxOnLineSide(ld) == -1)
+			return ld;
+	}
+	return nullptr;
 }
 
 //===========================================================================

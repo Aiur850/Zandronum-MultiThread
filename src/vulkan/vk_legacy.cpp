@@ -41,6 +41,7 @@ struct Program
     std::string error;
     std::unique_ptr<EffectProgram> effect;
     std::vector<std::byte> parameters;
+    uint64_t matrixRevision=0;
     std::array<unsigned,2> textureUnits{};
 };
 struct Array { const void *pointer=nullptr; GLuint buffer=0; GLint size=0; GLsizei stride=0; bool enabled=false; };
@@ -118,7 +119,7 @@ public:
     MatrixStack modelView,projection;
     std::array<MatrixStack,8> textureMatrices;
     GLenum matrixMode=GL_MODELVIEW;
-    Matrix normalMatrix=IdentityMatrix();
+    uint64_t matrixRevision=1;
     bool normalDirty=false;
     bool standardSpriteProjection=false;
     EffectState effectState;
@@ -203,7 +204,12 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
         if(matrixMode==GL_MODELVIEW)return modelView;if(matrixMode==GL_PROJECTION)return projection;
         return textureMatrices[activeTexture];
     }
-    void Multiply(const Matrix &m) { MatrixValue()=MultiplyMatrix(MatrixValue(),m);if(matrixMode==GL_MODELVIEW)normalDirty=true; }
+    void MatrixChanged()
+    {
+        ++matrixRevision;
+        if(matrixMode==GL_MODELVIEW)normalDirty=true;
+    }
+    void Multiply(const Matrix &m) { MatrixValue()=MultiplyMatrix(MatrixValue(),m);MatrixChanged(); }
     const std::shared_ptr<Image> &ColorTarget()
     {
         if(targetDirty)BindTarget();
@@ -256,14 +262,23 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
         ProfileScope measure(ProfilePhase::Capture,64);
         auto &program=programs.at(programID);
         if(!program.effect)throw std::runtime_error("Drawing with an unlinked native effect");
-        effectState.modelView=modelView.values.back();effectState.projection=projection.values.back();
-        for(unsigned i=0;i<8;++i)effectState.textureMatrix[i]=textureMatrices[i].values.back();
-        if(normalDirty){normalMatrix=TransposeMatrix(InverseMatrix(effectState.modelView));normalDirty=false;}
-        effectState.normalMatrix=normalMatrix;
+        // Each program owns its parameter bytes. The matrix prefix stays
+        // valid across draws and program switches until a stack changes.
+        constexpr auto matrixBytes=offsetof(EffectState,clipPlanes);
+        if(program.matrixRevision!=matrixRevision)
+        {
+            effectState.modelView=modelView.values.back();effectState.projection=projection.values.back();
+            for(unsigned i=0;i<8;++i)effectState.textureMatrix[i]=textureMatrices[i].values.back();
+            if(normalDirty){effectState.normalMatrix=TransposeMatrix(InverseMatrix(effectState.modelView));normalDirty=false;}
+            std::memcpy(program.parameters.data(),&effectState,matrixBytes);
+            program.matrixRevision=matrixRevision;
+        }
         effectState.control[0]=enabled.contains(GL_ALPHA_TEST)?alphaFunction:0;
         const auto extent = ColorTarget()->extent;
         effectState.control[3]=targetID==0;effectState.control[2]=extent.height;effectState.alpha[0]=alphaReference;
-        std::memcpy(program.parameters.data(),&effectState,sizeof(effectState));
+        // Clip planes, alpha state and render target can change independently.
+        std::memcpy(program.parameters.data()+matrixBytes,reinterpret_cast<const std::byte *>(&effectState)+matrixBytes,
+                    sizeof(effectState)-matrixBytes);
         if(!programID)
         {
             auto integer=[&](const char *n,int v){program.effect->SetUniform(program.parameters,program.effect->FindUniform(n),1,1,true,&v);};
@@ -405,9 +420,9 @@ void APIENTRY Clear(GLbitfield bits)
 void APIENTRY Flush(){C().Flush();}
 void APIENTRY Finish(){C().Finish();}
 void APIENTRY MatrixMode(GLenum mode){if(mode!=GL_MODELVIEW && mode!=GL_PROJECTION && mode!=GL_TEXTURE)throw std::invalid_argument("Invalid matrix mode");C().matrixMode=mode;}
-void APIENTRY LoadIdentity(){auto &c=C();c.MatrixValue()=IdentityMatrix();if(c.matrixMode==GL_MODELVIEW)c.normalDirty=true;}
+void APIENTRY LoadIdentity(){auto &c=C();c.MatrixValue()=IdentityMatrix();c.MatrixChanged();}
 void APIENTRY PushMatrix(){auto &s=C().Stack().values;s.push_back(s.back());}
-void APIENTRY PopMatrix(){auto &c=C();auto &s=c.Stack().values;if(s.size()==1)throw std::logic_error("Scene matrix stack underflow");s.pop_back();if(c.matrixMode==GL_MODELVIEW)c.normalDirty=true;}
+void APIENTRY PopMatrix(){auto &c=C();auto &s=c.Stack().values;if(s.size()==1)throw std::logic_error("Scene matrix stack underflow");s.pop_back();c.MatrixChanged();}
 void APIENTRY Translatef(GLfloat x,GLfloat y,GLfloat z){auto m=IdentityMatrix();m[12]=x;m[13]=y;m[14]=z;C().Multiply(m);}
 void APIENTRY Scalef(GLfloat x,GLfloat y,GLfloat z){auto m=IdentityMatrix();m[0]=x;m[5]=y;m[10]=z;C().Multiply(m);}
 void APIENTRY Rotatef(GLfloat angle,GLfloat x,GLfloat y,GLfloat z)
@@ -492,7 +507,7 @@ GLuint APIENTRY CreateProgram(){auto &c=C();GLuint id=c.nextID++;c.programs.try_
 void APIENTRY AttachShader(GLuint program,GLuint shader){auto &c=C();auto &p=c.programs.at(program);auto stage=c.shaders.at(shader).stage;if(stage==GL_VERTEX_SHADER)p.vertex=shader;else if(stage==GL_FRAGMENT_SHADER)p.fragment=shader;else throw std::invalid_argument("Unsupported shader stage");}
 void APIENTRY LinkProgram(GLuint id)
 {
-    auto &c=C();auto &p=c.programs.at(id);p.error.clear();p.effect.reset();
+    auto &c=C();auto &p=c.programs.at(id);p.error.clear();p.effect.reset();p.matrixRevision=0;
     try {p.effect=std::make_unique<EffectProgram>(CompileLegacyEffect("game effect "+std::to_string(id),c.shaders.at(p.vertex).source,c.shaders.at(p.fragment).source));p.parameters=p.effect->Parameters(c.effectState);}
     catch(const std::exception &e){p.error=e.what();}
 }

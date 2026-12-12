@@ -130,6 +130,35 @@ int main(int argc, char **argv)
                 else Require(scene.UploadAllocations()==allocations,"Upload order recreated reusable buffers");
                 Require(scene.DescriptorAllocations()==cycle+1,"Descriptor cache survived a retired frame reset");
             }
+
+            // The second draw reuses the first binding with a different scissor.
+            // IDs 0 and 128 then compete for the same cache slot.
+            auto other=std::make_shared<zanvk::Image>(device,1,1,VK_FORMAT_R8G8B8A8_UNORM,usage);
+            scene.Reset(frame.Begin());scene.Target(color);
+            scene.Upload(texture,std::as_bytes(std::span(white)));
+            const std::array<uint8_t,4> black{0,0,0,255};
+            scene.Upload(other,std::as_bytes(std::span(black)));
+            scene.Clear(VK_IMAGE_ASPECT_COLOR_BIT,{0,0,0,0},1,0,{{0,0},{8,8}});
+            list.Clear();
+            for(int column=0;column<4;++column)
+            {
+                key.scissor={2*column,0,2,8};
+                key.textures[0]=column==2 ? 128 : 0;
+                list.Append(key,zanvk::Primitive::Quads,quad,parameters);
+            }
+            unsigned resolutions=0;
+            scene.Draw(list,[&](const auto &k){
+                ++resolutions;
+                return zanvk::SceneBindings{pipeline,{k.textures[0] ? other : texture,{}},{sampler,{}}};
+            });
+            Require(resolutions<4,"Repeated scene bindings were resolved on every batch");
+            auto pixels=scene.Readback(color);frame.Submit();frame.Wait();
+            for(unsigned i=0;i<64;++i)
+            {
+                const auto &expected=(i%8)/2==2 ? black : white;
+                Require(!std::memcmp(static_cast<const uint8_t *>(pixels->mapped)+4*i,expected.data(),4),
+                        "Repeated or colliding bindings changed the texture or scissor");
+            }
         }
         Require(device.ValidationErrors()==0,"Vulkan validation reported errors");
         std::cout<<"3072 exact scene pixels passed: engine effect, texture upload, alpha, depth, stencil, orientation, copy and retained lifetime\n";

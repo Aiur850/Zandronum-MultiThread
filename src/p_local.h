@@ -312,6 +312,7 @@ public:
 	FBlockLinesIterator(int minx, int miny, int maxx, int maxy, bool keepvalidcount = false);
 	FBlockLinesIterator(const FBoundingBox &box);
 	line_t *Next();
+	line_t *NextCrossing(const FBoundingBox &box);
 	void Reset() { StartBlock(minx, miny); }
 };
 

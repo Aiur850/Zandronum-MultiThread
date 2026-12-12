@@ -290,24 +290,53 @@ void SceneFrame::Draw(const DrawList &list, const std::function<SceneBindings(co
     std::array<int32_t,4> lastScissor{};
     uint32_t lastStencil=0;
     bool hasDynamicState=false;
+    // Resource IDs are stable only within this draw list. Descriptors() keeps
+    // the underlying objects alive until the frame fence retires. Remember
+    // their handles, never mutable viewport/scissor/stencil state or order.
+    struct Binding
+    {
+        GraphicsPipeline *pipeline;
+        VkDescriptorSet descriptor;
+        Image *textures[2];
+        unsigned textureCount;
+    };
+    constexpr size_t slots = 128;
+    std::array<const DrawKey *,slots> keys{};
+    std::array<Binding,slots> bindings;
     for (const auto &batch : list.Batches())
     {
-        auto bindings = resolve(batch.key);
-        if (!bindings.pipeline) throw std::invalid_argument("Missing scene pipeline");
-        for (unsigned i=0; i<bindings.pipeline->textureCount; ++i)
+        const auto &key = batch.key;
+        const auto slot = (key.textures[0] ^ (key.pipeline >> 5) ^ (key.samplers[0] >> 4) ^
+                           (key.textures[1] * 31) ^ (key.samplers[1] >> 4)) % slots;
+        auto &binding = bindings[slot];
+        const auto *previous = keys[slot];
+        if (!previous || previous->pipeline != key.pipeline || previous->textures != key.textures ||
+            previous->samplers != key.samplers)
         {
-            if (!bindings.textures[i] || !bindings.samplers[i] || bindings.textures[i] == color || bindings.textures[i] == this->resolve)
-                throw std::invalid_argument("Invalid scene texture or attachment feedback loop");
-            if (bindings.textures[i]->layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL)
+            const auto resources = resolve(key);
+            if (!resources.pipeline) throw std::invalid_argument("Missing scene pipeline");
+            binding.pipeline = resources.pipeline->graphics.get();
+            binding.textureCount = resources.pipeline->textureCount;
+            for (unsigned i=0; i<binding.textureCount; ++i)
+            {
+                if (!resources.textures[i] || !resources.samplers[i] || resources.textures[i] == color || resources.textures[i] == this->resolve)
+                    throw std::invalid_argument("Invalid scene texture or attachment feedback loop");
+                binding.textures[i] = resources.textures[i].get();
+            }
+            binding.descriptor = Descriptors(resources);
+            keys[slot] = &key;
+        }
+        for (unsigned i=0; i<binding.textureCount; ++i)
+        {
+            if (binding.textures[i]->layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL)
             {
                 EndRendering();
-                Transition(*bindings.textures[i], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                Transition(*binding.textures[i], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                     VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
             }
         }
-        const auto descriptor = Descriptors(bindings);
+        const auto descriptor = binding.descriptor;
         BeginRendering();
-        const auto &key = batch.key;
         // The existing scene frontend uses bottom-origin GL viewport/scissor coordinates.
         VkViewport viewport{key.viewport[0], float(color->extent.height)-key.viewport[1],
             key.viewport[2], -key.viewport[3], key.viewport[4], key.viewport[5]};
@@ -319,7 +348,7 @@ void SceneFrame::Draw(const DrawList &list, const std::function<SceneBindings(co
         if (right <= left || top <= bottom) continue;
         VkRect2D scissor{{left, int32_t(color->extent.height)-top}, {uint32_t(right-left), uint32_t(top-bottom)}};
         if (!windowOrientation) scissor.offset.y=bottom;
-        auto &pipeline = *bindings.pipeline->graphics;
+        auto &pipeline = *binding.pipeline;
         const bool pipelineChanged=lastPipeline!=pipeline.handle;
         if(pipelineChanged)
         {
