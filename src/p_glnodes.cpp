@@ -55,6 +55,7 @@
 #include "w_wad.h"
 #include "doomdef.h"
 #include "p_local.h"
+#include "p_pointgrid.h"
 #include "nodebuild.h"
 #include "doomstat.h"
 #include "vectors.h"
@@ -1310,23 +1311,7 @@ UNSAFE_CCMD(clearnodecache)
 
 subsector_t *P_PointInSubsector (fixed_t x, fixed_t y)
 {
-	node_t *node;
-	int side;
-
-	// single subsector is a special case
-	if (numgamenodes == 0)
-		return gamesubsectors;
-				
-	node = gamenodes + numgamenodes - 1;
-
-	do
-	{
-		side = R_PointOnSide (x, y, node);
-		node = (node_t *)node->children[side];
-	}
-	while (!((size_t)node & 1));
-		
-	return (subsector_t *)((BYTE *)node - 1);
+	return GamePointGrid.Find(x, y, gamenodes, numgamenodes, gamesubsectors);
 }
 
 

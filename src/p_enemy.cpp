@@ -1711,10 +1711,6 @@ bool P_LookForPlayers (AActor *actor, INTBOOL allaround, FLookExParams *params)
 	int			pnum;
 	player_t*	player;
 	bool chasegoal = params? (!(params->flags & LOF_DONTCHASEGOAL)) : true;
-	// [BC] Could new variables.
-	ULONG		ulIdx;
-	bool		abSearched[MAXPLAYERS];
-	unsigned int playersRemaining;
 
 	// [BC] This is handled server-side.
 	if ( NETWORK_InClientMode() )
@@ -1793,14 +1789,15 @@ bool P_LookForPlayers (AActor *actor, INTBOOL allaround, FLookExParams *params)
 		return P_LookForMonsters (actor);
 	}
 
-	playersRemaining = MAXPLAYERS;
-	for ( ulIdx = 0; ulIdx < MAXPLAYERS; ulIdx++ )
-		abSearched[ulIdx] = false;
+	// Keep drawing even for empty and already visited slots. The next user
+	// of M_Random must see the same sequence after a failed search.
+	static_assert(MAXPLAYERS == 64);
+	uint64_t unvisited = ~uint64_t{0};
 
 	// Begin searching for players.
 	while ( 1 )
 	{
-		if ( playersRemaining == 0 )
+		if ( unvisited == 0 )
 		{
 			pnum = MAXPLAYERS;
 			break;
@@ -1810,14 +1807,10 @@ bool P_LookForPlayers (AActor *actor, INTBOOL allaround, FLookExParams *params)
 		// (it is called by M_Random() if ZACOMPATF_OLD_RANDOM_GENERATOR) since it never
 		// returns a few of the integers in [0,255] causing this while loop to never terminate.
 		pnum = M_Random( MAXPLAYERS );
-		if ( abSearched[pnum] == true )
-			continue;
-
-		abSearched[pnum] = true;
-		// Count first visits without rescanning the array; preserve every RNG draw.
-		--playersRemaining;
-
-		if (!playeringame[pnum])
+		const uint64_t slot = uint64_t{1} << pnum;
+		const bool firstVisit = (unvisited & slot) != 0;
+		unvisited &= ~slot;
+		if (!playeringame[pnum] || !firstVisit)
 			continue;
 
 		if (actor->TIDtoHate == 0)

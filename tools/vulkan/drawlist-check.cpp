@@ -42,6 +42,18 @@ int main()
         Require(list.Batches().size() == 5, "Scissor change did not split batch");
         list.Clear();
         Require(list.Batches().empty() && list.Vertices().empty() && list.Parameters().empty() && list.Indices().empty(), "Flush did not reset all storage");
+        std::array<std::byte, 33> block{};
+        list.Append(a, zanvk::Primitive::Quads, quad, block);
+        list.Append(b, zanvk::Primitive::Quads, quad, block);
+        Require(list.Parameters().size() == block.size() && list.Vertices().back().parameters == 0 &&
+                list.Batches().size() == 2, "Identical parameters should share storage across texture changes");
+        block.back() = std::byte{1};
+        list.Append(b, zanvk::Primitive::Quads, quad, block);
+        Require(list.Vertices().back().parameters == 48 && list.Parameters()[32] == std::byte{0} &&
+                list.Parameters()[80] == std::byte{1}, "Changed parameters lost alignment or overwrote an earlier draw");
+        list.Append(b, zanvk::Primitive::Quads, quad, std::span(block).first(32));
+        Require(list.Vertices().back().parameters == 96, "A matching prefix reused a different size block");
+        list.Clear();
         list.Append(a, zanvk::Primitive::TriangleStrip, quad, {});
         std::array<uint32_t, 6> strip{0, 1, 2, 2, 1, 3};
         Require(std::memcmp(list.Indices().data(), strip.data(), sizeof(strip)) == 0, "Triangle-strip winding changed");

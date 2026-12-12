@@ -301,6 +301,16 @@ struct FBehavior::ArrayInfo
 };
 
 TArray<FBehavior *> FBehavior::StaticModules;
+
+// Modules register their scripts before loading imports. Preserve that order
+// for both first-match lookup and dispatch of every event handler.
+struct FScriptLocation
+{
+	FBehavior *module;
+	const ScriptPtr *code;
+};
+static TMap<int, FScriptLocation> ScriptLocations;
+static TArray<FBehavior *> EventModules;
 TArray<FString> ACS_StringBuilderStack;
 
 #define STRINGBUILDER_START(Builder) if (Builder.IsNotEmpty() || ACS_StringBuilderStack.Size()) { ACS_StringBuilderStack.Push(Builder); Builder = ""; }
@@ -2084,6 +2094,8 @@ bool FBehavior::StaticCheckAllGood ()
 
 void FBehavior::StaticUnloadModules ()
 {
+	ScriptLocations.Clear();
+	EventModules.Clear();
 	for (unsigned int i = StaticModules.Size(); i-- > 0; )
 	{
 		delete StaticModules[i];
@@ -2432,9 +2444,19 @@ FBehavior::FBehavior (int lumpnum, FileReader * fr, int len)
 	// Preserve the final script order after directory sorting and name remapping.
 	for (i = 0; i < NumScripts; ++i)
 	{
+		const int number = Scripts[i].Number;
+		if (!ScriptLocations.CheckKey(number))
+		{
+			// Old ACS can have duplicate numbers. Keep FindScript's tie-breaking.
+			const ScriptPtr *code = FindScript(number);
+			if (code != NULL)
+				ScriptLocations.Insert(number, { this, code });
+		}
 		if (Scripts[i].Type == SCRIPT_Event)
 			EventScripts.Push(i);
 	}
+	if (EventScripts.Size())
+		EventModules.Push(this);
 
 	if (Format == ACS_Old)
 	{
@@ -3179,16 +3201,12 @@ const ScriptPtr *FBehavior::FindScript (int script) const
 
 const ScriptPtr *FBehavior::StaticFindScript (int script, FBehavior *&module)
 {
-	for (DWORD i = 0; i < StaticModules.Size(); ++i)
-	{
-		const ScriptPtr *code = StaticModules[i]->FindScript (script);
-		if (code != NULL)
-		{
-			module = StaticModules[i];
-			return code;
-		}
-	}
-	return NULL;
+	const FScriptLocation *location = ScriptLocations.CheckKey(script);
+	if (location == NULL)
+		return NULL;
+
+	module = location->module;
+	return location->code;
 }
 
 ScriptFunction *FBehavior::GetFunction (int funcnum, FBehavior *&module) const
@@ -3382,9 +3400,10 @@ void FBehavior::StaticStartTypedScripts (WORD type, AActor *activator, bool alwa
 	};
 	DPrintf("Starting all scripts of type %d (%s)\n", type,
 		type < countof(TypeNames) ? TypeNames[type] : TypeNames[SCRIPT_Lightning - 1]);
-	for (unsigned int i = 0; i < StaticModules.Size(); ++i)
+	const auto &modules = type == SCRIPT_Event ? EventModules : StaticModules;
+	for (unsigned int i = 0; i < modules.Size(); ++i)
 	{
-		StaticModules[i]->StartTypedScripts (type, activator, always, arg1, runNow, onlyClientSideScripts, arg2, arg3); // [BB] Added arg2+arg3
+		modules[i]->StartTypedScripts (type, activator, always, arg1, runNow, onlyClientSideScripts, arg2, arg3);
 	}
 }
 

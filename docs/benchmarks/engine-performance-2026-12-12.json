@@ -1,0 +1,421 @@
+{
+  "baseline": "4812c72143310cdd61e5fccf83d6ebfd2bf2dd75",
+  "order": [
+    "base/new",
+    "new/base",
+    "base/new"
+  ],
+  "seed": 12345,
+  "server_tics": 490,
+  "single_player_tics": 350,
+  "fps_seconds": 15,
+  "maps": {
+    "nuts": {
+      "map": "MAP01",
+      "files": [
+        "doom2.wad",
+        "nuts.wad",
+        "byocv3.0betatest6a.pk3",
+        "multi_runes_v2.5.6.pk3",
+        "vulkan-nuts-corner.wad"
+      ],
+      "setup": "god; fly; +moveup; +lookdown; wait 10; -lookdown; wait 35; -moveup; +attack; wait 10; -attack"
+    },
+    "sf": {
+      "map": "SF227",
+      "files": [
+        "doom2.wad",
+        "lexicon-beta-build-133.pk3",
+        "lexicon-miscdata-beta-build-133.pk3",
+        "lexicon_missing_ldemon_patch_v1.0.wad",
+        "lexicon_map_NG121_crash_fix.wad",
+        "pizzas1r(01-11).pk3",
+        "pizzas2(01-05).pk3",
+        "complex-doom.v26a2.pk3",
+        "lca-v1.5.9.6.pk3",
+        "lca-djb-v5.0.pk3",
+        "randomons-v1.2.5.1.pk3",
+        "nemesis_hellsmith003.pk3",
+        "complex-doom-nexus_v1.97.pk3",
+        "complex-nexus-data_v0.31.pk3",
+        "reimagined-cf-sounds-v3.4.pk3",
+        "nexus-tlca-v2.41.pk3",
+        "cd-nexus-infinity-v0.4.2.pk3",
+        "cd-nexus-infinity-data-v2.pk3",
+        "cd-nexus-infinity-music-v1.pk3",
+        "infinity-gods-v0.7.pk3",
+        "infinity-gods-data-v0.7.pk3",
+        "nofloatbob-infinity-extra-v2.pk3",
+        "multi_runes_v2.5.6.pk3",
+        "cd-nexus-infinity-intermission-v1.pk3",
+        "uhd_weapons_infinity-v1.pk3",
+        "livereverb_zan.pk3",
+        "footstepsd64cev2.pk3",
+        "JF.pk3",
+        "doom_-_hd_textures.pk3",
+        "anti_lag_v1.2.6.pk3"
+      ],
+      "setup": ""
+    },
+    "oku": {
+      "map": "MAP01",
+      "files": [
+        "doom2.wad",
+        "oku2v31c.wad",
+        "byocv3.0betatest6a.pk3",
+        "multi_runes_v2.5.6.pk3"
+      ],
+      "setup": ""
+    }
+  },
+  "measurements": {
+    "servernuts": {
+      "base": [
+        {
+          "activated": 10617,
+          "missing": 0,
+          "mean_ms": 10.506,
+          "p95_ms": 17.047,
+          "max_ms": 56.09
+        },
+        {
+          "activated": 10617,
+          "missing": 0,
+          "mean_ms": 10.368,
+          "p95_ms": 17.089,
+          "max_ms": 53.471
+        },
+        {
+          "activated": 10617,
+          "missing": 0,
+          "mean_ms": 10.866,
+          "p95_ms": 19.079,
+          "max_ms": 48.4
+        }
+      ],
+      "new": [
+        {
+          "activated": 10617,
+          "missing": 0,
+          "mean_ms": 9.123,
+          "p95_ms": 14.768,
+          "max_ms": 39.593
+        },
+        {
+          "activated": 10617,
+          "missing": 0,
+          "mean_ms": 8.622,
+          "p95_ms": 14.467,
+          "max_ms": 37.9
+        },
+        {
+          "activated": 10617,
+          "missing": 0,
+          "mean_ms": 8.369,
+          "p95_ms": 13.726,
+          "max_ms": 33.523
+        }
+      ]
+    },
+    "serversf": {
+      "base": [
+        {
+          "activated": 10738,
+          "missing": 739,
+          "mean_ms": 17.272,
+          "p95_ms": 33.016,
+          "max_ms": 57.927
+        },
+        {
+          "activated": 10738,
+          "missing": 738,
+          "mean_ms": 17.913,
+          "p95_ms": 33.669,
+          "max_ms": 45.447
+        },
+        {
+          "activated": 10738,
+          "missing": 739,
+          "mean_ms": 17.602,
+          "p95_ms": 32.822,
+          "max_ms": 40.08
+        }
+      ],
+      "new": [
+        {
+          "activated": 10738,
+          "missing": 738,
+          "mean_ms": 14.458,
+          "p95_ms": 26.207,
+          "max_ms": 35.45
+        },
+        {
+          "activated": 10738,
+          "missing": 739,
+          "mean_ms": 13.609,
+          "p95_ms": 24.404,
+          "max_ms": 38.504
+        },
+        {
+          "activated": 10738,
+          "missing": 739,
+          "mean_ms": 14.192,
+          "p95_ms": 25.345,
+          "max_ms": 43.009
+        }
+      ]
+    },
+    "ticksnuts": {
+      "base": [
+        {
+          "activated": 10606,
+          "missing": 0,
+          "mean_ms": 30.149,
+          "p95_ms": 55.233,
+          "max_ms": 59.152
+        },
+        {
+          "activated": 10606,
+          "missing": 0,
+          "mean_ms": 30.488,
+          "p95_ms": 55.492,
+          "max_ms": 67.841
+        },
+        {
+          "activated": 10606,
+          "missing": 0,
+          "mean_ms": 29.839,
+          "p95_ms": 54.468,
+          "max_ms": 70.049
+        }
+      ],
+      "new": [
+        {
+          "activated": 10606,
+          "missing": 0,
+          "mean_ms": 22.615,
+          "p95_ms": 42.63,
+          "max_ms": 48.493
+        },
+        {
+          "activated": 10606,
+          "missing": 0,
+          "mean_ms": 22.948,
+          "p95_ms": 41.554,
+          "max_ms": 50.069
+        },
+        {
+          "activated": 10606,
+          "missing": 0,
+          "mean_ms": 22.781,
+          "p95_ms": 42.745,
+          "max_ms": 46.832
+        }
+      ]
+    },
+    "tickssf": {
+      "base": [
+        {
+          "activated": 10607,
+          "missing": 718,
+          "mean_ms": 19.943,
+          "p95_ms": 71.571,
+          "max_ms": 103.946
+        },
+        {
+          "activated": 10607,
+          "missing": 718,
+          "mean_ms": 20.052,
+          "p95_ms": 70.704,
+          "max_ms": 105.312
+        },
+        {
+          "activated": 10607,
+          "missing": 718,
+          "mean_ms": 19.944,
+          "p95_ms": 70.513,
+          "max_ms": 110.361
+        }
+      ],
+      "new": [
+        {
+          "activated": 10607,
+          "missing": 718,
+          "mean_ms": 18.231,
+          "p95_ms": 65.228,
+          "max_ms": 94.195
+        },
+        {
+          "activated": 10607,
+          "missing": 718,
+          "mean_ms": 18.899,
+          "p95_ms": 65.83,
+          "max_ms": 97.513
+        },
+        {
+          "activated": 10607,
+          "missing": 718,
+          "mean_ms": 18.763,
+          "p95_ms": 69.43,
+          "max_ms": 110.483
+        }
+      ]
+    },
+    "ticksoku": {
+      "base": [
+        {
+          "activated": 23216,
+          "missing": 0,
+          "mean_ms": 17.777,
+          "p95_ms": 36.363,
+          "max_ms": 268.253
+        },
+        {
+          "activated": 23216,
+          "missing": 0,
+          "mean_ms": 17.773,
+          "p95_ms": 36.02,
+          "max_ms": 299.275
+        },
+        {
+          "activated": 23216,
+          "missing": 0,
+          "mean_ms": 17.788,
+          "p95_ms": 36.673,
+          "max_ms": 268.229
+        }
+      ],
+      "new": [
+        {
+          "activated": 23216,
+          "missing": 0,
+          "mean_ms": 14.84,
+          "p95_ms": 28.954,
+          "max_ms": 142.81
+        },
+        {
+          "activated": 23216,
+          "missing": 0,
+          "mean_ms": 15.092,
+          "p95_ms": 29.714,
+          "max_ms": 141.187
+        },
+        {
+          "activated": 23216,
+          "missing": 0,
+          "mean_ms": 14.822,
+          "p95_ms": 29.11,
+          "max_ms": 141.349
+        }
+      ]
+    },
+    "fpsnuts": {
+      "base": [
+        {
+          "activated": 10606,
+          "missing": 0,
+          "mean_ms": 238.8556,
+          "p95_ms": 1111.9588,
+          "fps": 4.187,
+          "render_ms": 28.6014
+        },
+        {
+          "activated": 10606,
+          "missing": 0,
+          "mean_ms": 234.524,
+          "p95_ms": 1108.1085,
+          "fps": 4.264,
+          "render_ms": 28.3994
+        },
+        {
+          "activated": 10606,
+          "missing": 0,
+          "mean_ms": 263.3885,
+          "p95_ms": 1307.405,
+          "fps": 3.797,
+          "render_ms": 28.8603
+        }
+      ],
+      "new": [
+        {
+          "activated": 10606,
+          "missing": 0,
+          "mean_ms": 105.1103,
+          "p95_ms": 426.2514,
+          "fps": 9.514,
+          "render_ms": 24.1041
+        },
+        {
+          "activated": 10606,
+          "missing": 0,
+          "mean_ms": 105.9171,
+          "p95_ms": 425.0083,
+          "fps": 9.441,
+          "render_ms": 24.296
+        },
+        {
+          "activated": 10606,
+          "missing": 0,
+          "mean_ms": 109.0539,
+          "p95_ms": 504.0749,
+          "fps": 9.17,
+          "render_ms": 24.9186
+        }
+      ]
+    },
+    "fpssf": {
+      "base": [
+        {
+          "activated": 10607,
+          "missing": 718,
+          "mean_ms": 47.981,
+          "p95_ms": 105.7048,
+          "fps": 20.842,
+          "render_ms": 7.2427
+        },
+        {
+          "activated": 10607,
+          "missing": 718,
+          "mean_ms": 40.8296,
+          "p95_ms": 97.6164,
+          "fps": 24.492,
+          "render_ms": 6.6013
+        },
+        {
+          "activated": 10607,
+          "missing": 718,
+          "mean_ms": 40.818,
+          "p95_ms": 99.8163,
+          "fps": 24.499,
+          "render_ms": 6.683
+        }
+      ],
+      "new": [
+        {
+          "activated": 10607,
+          "missing": 718,
+          "mean_ms": 35.2683,
+          "p95_ms": 100.1773,
+          "fps": 28.354,
+          "render_ms": 5.9966
+        },
+        {
+          "activated": 10607,
+          "missing": 718,
+          "mean_ms": 27.9787,
+          "p95_ms": 85.8326,
+          "fps": 35.741,
+          "render_ms": 5.4667
+        },
+        {
+          "activated": 10607,
+          "missing": 718,
+          "mean_ms": 27.3548,
+          "p95_ms": 83.7431,
+          "fps": 36.557,
+          "render_ms": 5.3499
+        }
+      ]
+    }
+  }
+}

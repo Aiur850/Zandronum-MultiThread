@@ -15,6 +15,10 @@
 #include "m_random.h"
 #include "SFMT-params.h"
 
+#if defined(_M_X64) || defined(__x86_64__)
+#include <emmintrin.h>
+#endif
+
 #if defined(__BIG_ENDIAN__) && !defined(__amd64) && !defined(BIG_ENDIAN64)
 #define BIG_ENDIAN64 1
 #endif
@@ -159,7 +163,23 @@ inline static void lshift128(w128_t *out, w128_t const *in, int shift) {
 * @param d a 128-bit part of the internal state array
 */
 #if (!defined(HAVE_ALTIVEC)) && (!defined(HAVE_SSE2))
-#ifdef ONLY64
+#if (defined(_M_X64) || defined(__x86_64__)) && !defined(ONLY64)
+// x64 guarantees SSE2. The saved state and array API only guarantee scalar
+// alignment, so keep the existing layout and use unaligned loads and stores.
+inline static void do_recursion(w128_t *r, w128_t *a, w128_t *b, w128_t *c, w128_t *d)
+{
+	static_assert(sizeof(w128_t) == sizeof(__m128i));
+	const __m128i av = _mm_loadu_si128(reinterpret_cast<const __m128i *>(a));
+	const __m128i bv = _mm_loadu_si128(reinterpret_cast<const __m128i *>(b));
+	const __m128i cv = _mm_loadu_si128(reinterpret_cast<const __m128i *>(c));
+	const __m128i dv = _mm_loadu_si128(reinterpret_cast<const __m128i *>(d));
+	const __m128i mask = _mm_set_epi32(MSK4, MSK3, MSK2, MSK1);
+	const __m128i left = _mm_xor_si128(av, _mm_slli_si128(av, SL2));
+	const __m128i right = _mm_and_si128(_mm_srli_epi32(bv, SR1), mask);
+	const __m128i feedback = _mm_xor_si128(_mm_srli_si128(cv, SR2), _mm_slli_epi32(dv, SL1));
+	_mm_storeu_si128(reinterpret_cast<__m128i *>(r), _mm_xor_si128(_mm_xor_si128(left, right), feedback));
+}
+#elif defined(ONLY64)
 inline static void do_recursion(w128_t *r, w128_t *a, w128_t *b, w128_t *c,
 								w128_t *d) {
 									w128_t x;
@@ -352,26 +372,6 @@ int FRandom::GetMinArraySize64()
 	return SFMT::N64;
 }
 
-#ifndef ONLY64
-/**
-* This function generates and returns 32-bit pseudorandom number.
-* init_gen_rand or init_by_array must be called before this function.
-* @return 32-bit pseudorandom number
-*/
-unsigned int FRandom::GenRand32()
-{
-	DWORD r;
-
-	assert(initialized);
-	if (idx >= SFMT::N32)
-	{
-		GenRandAll();
-		idx = 0;
-	}
-	r = sfmt.u[idx++];
-	return r;
-}
-#endif
 /**
 * This function generates and returns 64-bit pseudorandom number.
 * init_gen_rand or init_by_array must be called before this function.

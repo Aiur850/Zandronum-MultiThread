@@ -35,6 +35,7 @@
 #ifndef __M_RANDOM__
 #define __M_RANDOM__
 
+#include <assert.h>
 #include <stdio.h>
 #include "basictypes.h"
 #include "sfmt/SFMT.h"
@@ -85,7 +86,16 @@ public:
 	void Init(DWORD seed);
 
 	// SFMT interface
-	unsigned int GenRand32();
+	unsigned int GenRand32()
+	{
+		assert(initialized);
+		if (idx >= SFMT::N32)
+		{
+			GenRandAll();
+			idx = 0;
+		}
+		return sfmt.u[idx++];
+	}
 	QWORD GenRand64();
 	void FillArray32(DWORD *array, int size);
 	void FillArray64(QWORD *array, int size);

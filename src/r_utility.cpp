@@ -35,6 +35,7 @@
 #include "m_random.h"
 #include "m_bbox.h"
 #include "p_local.h"
+#include "p_pointgrid.h"
 #include "r_sky.h"
 #include "st_stuff.h"
 #include "c_cvars.h"
@@ -511,23 +512,7 @@ CUSTOM_CVAR (Int, screenblocks, 11, CVAR_ARCHIVE)
 
 subsector_t *R_PointInSubsector (fixed_t x, fixed_t y)
 {
-	node_t *node;
-	int side;
-
-	// single subsector is a special case
-	if (numnodes == 0)
-		return subsectors;
-				
-	node = nodes + numnodes - 1;
-
-	do
-	{
-		side = R_PointOnSide (x, y, node);
-		node = (node_t *)node->children[side];
-	}
-	while (!((size_t)node & 1));
-		
-	return (subsector_t *)((BYTE *)node - 1);
+	return (nodes == gamenodes ? GamePointGrid : RenderPointGrid).Find(x, y, nodes, numnodes, subsectors);
 }
 
 //==========================================================================

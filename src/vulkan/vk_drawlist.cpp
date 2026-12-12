@@ -1,5 +1,6 @@
 #include "vk_drawlist.h"
 #include <algorithm>
+#include <cstring>
 #include <limits>
 #include <stdexcept>
 
@@ -31,7 +32,12 @@ void DrawList::Append(const DrawKey &key, Primitive primitive, std::span<const V
     default: throw std::invalid_argument("Unsupported native draw primitive");
     }
     if (!indexCount) return;
-    const size_t offset = (parameters.size() + 15) & ~size_t(15);
+    // Adjacent sprites often change texture or vertex color while sharing all
+    // shader parameters. Offsets remain valid across buffer reallocations.
+    const size_t previous = vertices.empty() ? 0 : vertices.back().parameters;
+    const bool reuse = !data.empty() && data.size() == parameters.size() - previous &&
+        std::memcmp(parameters.data() + previous, data.data(), data.size()) == 0;
+    const size_t offset = reuse ? previous : (parameters.size() + 15) & ~size_t(15);
     if (count > maxIndex || vertices.size() > maxIndex - count ||
         indexCount > maxIndex || indices.size() > maxIndex - indexCount ||
         offset > maxIndex || data.size() > maxIndex - offset)
@@ -49,8 +55,11 @@ void DrawList::Append(const DrawKey &key, Primitive primitive, std::span<const V
     grow(indices, indices.size() + indexCount);
     grow(parameters, offset + data.size());
     grow(batches, batches.size() + 1);
-    parameters.resize(offset, std::byte{0});
-    parameters.insert(parameters.end(), data.begin(), data.end());
+    if (!reuse)
+    {
+        parameters.resize(offset, std::byte{0});
+        parameters.insert(parameters.end(), data.begin(), data.end());
+    }
     vertices.insert(vertices.end(), input.begin(), input.end());
     for (size_t i = base; i < vertices.size(); ++i) vertices[i].parameters = paramOffset;
     auto emit = [&](size_t n) { indices.push_back(base + static_cast<uint32_t>(n)); };

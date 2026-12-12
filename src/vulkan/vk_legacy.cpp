@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <map>
 #include <set>
+#include <unordered_map>
 #include <stdexcept>
 
 void ZanRestoreOpenGLDispatch();
@@ -95,7 +96,7 @@ public:
     std::shared_ptr<Image> screenColor,screenDepth,screenMultisample;
     VkSampleCountFlagBits samples=VK_SAMPLE_COUNT_1_BIT;
     unsigned frameIndex=0, width,height,activeTexture=0;
-    std::map<GLuint,Texture> textures;
+    std::unordered_map<GLuint,Texture> textures;
     std::map<GLuint,Shader> shaders;
     std::map<GLuint,Program> programs;
     std::map<GLuint,std::vector<std::byte>> buffers;
@@ -202,7 +203,7 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
         return textureMatrices[activeTexture];
     }
     void Multiply(const Matrix &m) { MatrixValue()=MultiplyMatrix(MatrixValue(),m);if(matrixMode==GL_MODELVIEW)normalDirty=true; }
-    std::shared_ptr<Image> ColorTarget()
+    const std::shared_ptr<Image> &ColorTarget()
     {
         if(targetDirty)BindTarget();
         if(targetDirty)throw std::runtime_error("Incomplete native framebuffer");
@@ -228,7 +229,7 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
             return b;
         });draws.Clear();
     }
-    std::shared_ptr<SceneSampler> Sampler(Texture &texture)
+    const std::shared_ptr<SceneSampler> &Sampler(Texture &texture)
     {
         ProfileScope measure(ProfilePhase::Sampler,64);
         SamplerKey k{uint64_t(texture.minFilter),uint64_t(texture.magFilter),uint64_t(texture.wrapS),uint64_t(texture.wrapT),std::bit_cast<uint32_t>(texture.anisotropy)};
@@ -259,7 +260,8 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
         if(normalDirty){normalMatrix=TransposeMatrix(InverseMatrix(effectState.modelView));normalDirty=false;}
         effectState.normalMatrix=normalMatrix;
         effectState.control[0]=enabled.contains(GL_ALPHA_TEST)?alphaFunction:0;
-        effectState.control[3]=targetID==0;effectState.control[2]=ColorTarget()->extent.height;effectState.alpha[0]=alphaReference;
+        const auto extent = ColorTarget()->extent;
+        effectState.control[3]=targetID==0;effectState.control[2]=extent.height;effectState.alpha[0]=alphaReference;
         std::memcpy(program.parameters.data(),&effectState,sizeof(effectState));
         if(!programID)
         {
@@ -300,7 +302,7 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
         }
         const auto &pipeline=lastPipeline;
         auto drawkey=key;drawkey.pipeline=reinterpret_cast<uint64_t>(pipeline.get());
-        if(!enabled.contains(GL_SCISSOR_TEST))drawkey.scissor={0,0,int(ColorTarget()->extent.width),int(ColorTarget()->extent.height)};
+        if(!enabled.contains(GL_SCISSOR_TEST))drawkey.scissor={0,0,int(extent.width),int(extent.height)};
         for(unsigned i=0;i<pipeline->textureCount;++i)
         {
             auto unit=program.textureUnits[i];auto id=(!programID && !textureEnabled[unit])?0:boundTextures.at(unit);auto &texture=textures.at(id);

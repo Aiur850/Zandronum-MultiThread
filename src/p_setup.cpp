@@ -62,6 +62,7 @@
 #include "s_sndseq.h"
 #include "sbar.h"
 #include "p_setup.h"
+#include "p_pointgrid.h"
 #include "r_data/r_translate.h"
 #include "r_data/r_interpolate.h"
 #include "r_sky.h"
@@ -3707,6 +3708,54 @@ void P_RemoveThings( void )
 	}
 }
 
+FPointGrid GamePointGrid, RenderPointGrid;
+
+void FPointGrid::Build(node_t *tree, int count)
+{
+	*this = {};
+	// Cap storage at one entry per representable cell on each axis.
+	if (!tree || count <= 1 || bmapwidth <= 0 || bmapwidth > 512 || bmapheight <= 0 || bmapheight > 512)
+		return;
+	constexpr int cellSize = 1 << Shift;
+	constexpr int cellsPerBlock = MAPBLOCKSIZE / cellSize;
+	const unsigned columns = bmapwidth * cellsPerBlock;
+	const unsigned rows = bmapheight * cellsPerBlock;
+	starts.resize(columns * rows, tree + count - 1);
+	originX = bmaporgx;
+	originY = bmaporgy;
+	width = columns;
+	height = rows;
+	for (unsigned row = 0; row < height; ++row)
+	{
+		const SQWORD bottom = SQWORD(originY) + SQWORD(row) * cellSize;
+		const SQWORD top = bottom + cellSize - 1;
+		if (top > FIXED_MAX) break;
+		for (unsigned col = 0; col < width; ++col)
+		{
+			const SQWORD left = SQWORD(originX) + SQWORD(col) * cellSize;
+			const SQWORD right = left + cellSize - 1;
+			if (right > FIXED_MAX) break;
+
+			node_t *&node = starts[row * width + col];
+			// A depth cap bounds startup work even on degenerate trees.
+			for (int depth = 0; depth < 32 && !(size_t(node) & 1); ++depth)
+			{
+				if (node < tree || node >= tree + count) break;
+				// On this range both fixed-point differences and the sum
+				// of their products fit. The partition test is then affine,
+				// so its two extreme corners bound every point in the cell.
+				if (bottom - node->y <= FIXED_MIN || top - node->y > FIXED_MAX ||
+					node->x - right <= FIXED_MIN || node->x - left > FIXED_MAX)
+					break;
+				const int low = R_PointOnSide(node->dy > 0 ? right : left, node->dx > 0 ? bottom : top, node);
+				const int high = R_PointOnSide(node->dy > 0 ? left : right, node->dx > 0 ? top : bottom, node);
+				if (low != high) break;
+				node = static_cast<node_t *>(node->children[low]);
+			}
+		}
+	}
+}
+
 extern polyblock_t **PolyBlockMap;
 
 void P_FreeLevelData ()
@@ -3745,6 +3794,8 @@ void P_FreeLevelData ()
 		sectors = NULL;
 	}
 	numsectors = 0;
+	GamePointGrid = {};
+	RenderPointGrid = {};
 	if (gamenodes != NULL && gamenodes != nodes)
 	{
 		delete[] gamenodes;
@@ -4318,6 +4369,9 @@ void P_SetupLevel (char *lumpname, int position)
 
 	times[10].Clock();
 	P_LoadBlockMap (map);
+	GamePointGrid.Build(gamenodes, numgamenodes);
+	if (nodes != gamenodes)
+		RenderPointGrid.Build(nodes, numnodes);
 	times[10].Unclock();
 
 	times[11].Clock();
