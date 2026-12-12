@@ -349,13 +349,22 @@ void ADynamicLight::UpdateLocation()
 
 	if (IsActive())
 	{
-		if (target)
+		subsector_t *start = nullptr;
+		if (AActor *owner = target)
 		{
-			angle_t angle = target->angle>>ANGLETOFINESHIFT;
-			PrevX = x = target->x + FixedMul(m_offX, finecosine[angle]) + FixedMul(m_offZ, finesine[angle]);
-			PrevY = y = target->y + FixedMul(m_offX, finesine[angle]) - FixedMul(m_offZ, finecosine[angle]);
-			PrevZ = z = target->z + m_offY + target->GetBobOffset();
-			subsector = R_PointInSubsector(x, y);
+			if (m_offX == 0 && m_offZ == 0)
+			{
+				PrevX = x = owner->x;
+				PrevY = y = owner->y;
+			}
+			else
+			{
+				angle_t angle = owner->angle >> ANGLETOFINESHIFT;
+				PrevX = x = owner->x + FixedMul(m_offX, finecosine[angle]) + FixedMul(m_offZ, finesine[angle]);
+				PrevY = y = owner->y + FixedMul(m_offX, finesine[angle]) - FixedMul(m_offZ, finecosine[angle]);
+			}
+			PrevZ = z = owner->z + m_offY + owner->GetBobOffset();
+			start = subsector = R_PointInSubsector(x, y);
 			Sector = subsector->sector;
 		}
 
@@ -379,8 +388,8 @@ void ADynamicLight::UpdateLocation()
 
 		if (x!=oldx || y!=oldy || radius!=oldradius) 
 		{
-			//Update the light lists
-			LinkLight();
+			// Reuse the lookup for these exact coordinates on this update only.
+			LinkLight(start);
 		}
 	}
 }
@@ -577,7 +586,7 @@ void ADynamicLight::CollectWithinRadius(subsector_t *subSec, float radius)
 //
 //==========================================================================
 
-void ADynamicLight::LinkLight()
+void ADynamicLight::LinkLight(subsector_t *start)
 {
 	// mark the old light nodes
 	FLightNode * node;
@@ -599,7 +608,7 @@ void ADynamicLight::LinkLight()
 	{
 		// passing in radius*radius allows us to do a distance check without any calls to sqrtf
 		::validcount++;
-		subsector_t * subSec = R_PointInSubsector(x, y);
+		subsector_t *subSec = start ? start : R_PointInSubsector(x, y);
 		if (subSec)
 		{
 			float fradius = FIXED2FLOAT(radius);

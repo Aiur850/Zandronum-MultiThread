@@ -141,7 +141,7 @@
 
 //void	ChangeSpy (bool forward);
 int		D_PlayerClassToInt (const char *classname);
-bool	P_OldAdjustFloorCeil (AActor *thing);
+bool	P_OldAdjustFloorCeil (AActor *thing, sector_t *linkedSector);
 void	ClientObituary (AActor *self, AActor *inflictor, AActor *attacker, int dmgflags, FName MeansOfDeath);
 void	P_CrouchMove(player_t * player, int direction);
 extern	bool	SpawningMapThing;
@@ -2995,7 +2995,8 @@ void CLIENT_MoveThing( AActor *pActor, fixed_t X, fixed_t Y, fixed_t Z )
 		// [EP] It seems it messes also with the ceilingz value.
 		fixed_t oldfloorz = pActor->floorz;
 		fixed_t oldceilingz = pActor->ceilingz;
-		P_OldAdjustFloorCeil( pActor );
+		// SetOrigin just linked these exact coordinates using the gameplay BSP.
+		P_OldAdjustFloorCeil( pActor, pActor->Sector );
 		// [BB] An actor can't be below its floorz, if the value is correct.
 		// In this case, P_OldAdjustFloorCeil apparently didn't work, so revert to the old value.
 		// [BB] But don't do this for the console player, it messes up the prediction.

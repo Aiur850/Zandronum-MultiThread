@@ -154,6 +154,13 @@ public:
 		m[0][0] = m[1][1] = m[2][2] = 1.f;
 	}
 
+	void SetTranslation(float x, float y, float z)
+	{
+		m[0][3] = x;
+		m[1][3] = y;
+		m[2][3] = z;
+	}
+
 	void Translate(float x, float y, float z)
 	{
 		m[0][3] = m[0][0]*x + m[0][1]*y + m[0][2]*z + m[0][3];

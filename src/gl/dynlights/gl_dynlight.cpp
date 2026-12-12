@@ -1115,10 +1115,11 @@ void gl_SetActorLights(AActor *actor)
 		return;
 
 	TArray<FInternalLightAssociation *> * l = gl_GetActorLights(actor);
+	// Keep the cleanup pass for actors leaving a lit state.
+	if (!actor->state || (!l && !actor->state->Light && !actor->dynamiclights.Size())) return;
 	unsigned int count = 0;
 
 	All.Clock();
-	if (actor->state == NULL) return;
 	if (l)
 	{
 		TArray<FInternalLightAssociation *> & LightAssociations=*l;

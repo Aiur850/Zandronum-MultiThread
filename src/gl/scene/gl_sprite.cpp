@@ -129,12 +129,28 @@ void GLSprite::Draw(int pass)
 			float xcenter = (x1 + x2)*0.5;
 			float ycenter = (y1 + y2)*0.5;
 			float zcenter = (z1 + z2)*0.5;
-			float angleRad = DEG2RAD(270. - float(GLRenderer->mAngles.Yaw));
+			// A view shares its billboard rotation. Check both angles on each
+			// draw so camera changes, portals and mirrors use the current view.
+			const float yaw = GLRenderer->mAngles.Yaw;
+			const float pitch = GLRenderer->mAngles.Pitch;
+			static thread_local struct
+			{
+				bool valid;
+				float yaw, pitch;
+				Matrix3x4 rotation;
+			} cache{};
+			if (!cache.valid || cache.yaw != yaw || cache.pitch != pitch)
+			{
+				const float angleRad = DEG2RAD(270. - yaw);
+				cache.rotation.MakeIdentity();
+				cache.rotation.Rotate(-sin(angleRad), 0, cos(angleRad), -pitch);
+				cache.yaw = yaw;
+				cache.pitch = pitch;
+				cache.valid = true;
+			}
 
-			Matrix3x4 mat;
-			mat.MakeIdentity();
-			mat.Translate(xcenter, zcenter, ycenter);
-			mat.Rotate(-sin(angleRad), 0, cos(angleRad), -GLRenderer->mAngles.Pitch);
+			Matrix3x4 mat = cache.rotation;
+			mat.SetTranslation(xcenter, zcenter, ycenter);
 			mat.Translate(-xcenter, -zcenter, -ycenter);
 			v1 = mat * Vector(x1, z1, y1);
 			v2 = mat * Vector(x2, z1, y2);

@@ -77,7 +77,7 @@ public:
 	BYTE GetBlue() const { return args[LIGHT_BLUE]; }
 	float GetIntensity() const { return m_currentIntensity; }
 	float GetRadius() const { return (IsActive() ? GetIntensity() * 2.f : 0.f); }
-	void LinkLight();
+	void LinkLight(subsector_t *start = nullptr);
 	void UnlinkLight();
 	size_t PointerSubstitution (DObject *old, DObject *notOld);
 

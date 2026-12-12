@@ -481,11 +481,11 @@ bool AActor::InStateSequence(FState * newstate, FState * basestate)
 int AActor::GetTics(FState * newstate)
 {
 	int tics = newstate->GetTics();
-	if (isFast() && newstate->Fast)
+	if (newstate->Fast && isFast())
 	{
 		return tics - (tics>>1);
 	}
-	else if (isSlow() && newstate->Slow)
+	else if (newstate->Slow && isSlow())
 	{
 		return tics<<1;
 	}
@@ -555,7 +555,8 @@ bool AActor::SetState (FState *newstate, bool nofunction)
 			{ // okay to change sprite
 				// [AK] Check if the player is using a skin that overrides NOSKIN,
 				// except when this actor is a player chunk.
-				const int overrideSkin = IsKindOf( RUNTIME_CLASS( APlayerChunk )) ? -1 : PLAYER_GetOverrideSkin( this->player );
+				const int overrideSkin = player != nullptr && !IsKindOf(RUNTIME_CLASS(APlayerChunk))
+					? PLAYER_GetOverrideSkin(player) : -1;
 				// [AK] Don't change to the skin's sprite if the new sprite is TNT1A0.
 				if ((!(flags4 & MF4_NOSKIN) || overrideSkin != -1) && newsprite == SpawnState->sprite && newsprite != SPR_TNT1)
 				{ // [RH] If the new sprite is the same as the original sprite, and
@@ -4013,8 +4014,8 @@ void AActor::Tick ()
 	// like from an ActorMover
 	// [AK] Don't do this for players when using the client's command buffers.
 	// It's already handled when the buffers are emptied in CLIENT_TickCommandBuffers.
-	const bool usingCMDBuffers = CLIENTDEMO_IsPlaying() ? CLIENTDEMO_IsUsingCommandBuffers() : cl_buffercommands;
-	if (NETWORK_InClientMode() == false || player == nullptr || player->bSpectating || usingCMDBuffers == false)
+	if (player == nullptr || player->bSpectating || !NETWORK_InClientMode() ||
+		!(CLIENTDEMO_IsPlaying() ? CLIENTDEMO_IsUsingCommandBuffers() : cl_buffercommands))
 	{
 		PrevX = x;
 		PrevY = y;
@@ -4405,7 +4406,14 @@ void AActor::Tick ()
 		// Handle X and Y velocities
 		BlockingMobj = NULL;
 		fixed_t oldfloorz = 0;
-		if ( player && ( player->bSpectating == false ) && ( zacompatflags & ZACOMPATF_PLASMA_BUMP_BUG ))
+		if ((velx | vely | cummx | cummy) == 0 && !player && waterlevel == 0 &&
+			!(flags2 & MF2_WINDTHRUST) && !(flags & MF_SKULLFLY))
+		{
+			// P_XYMovement clears this flag before returning for a stationary actor.
+			flags4 &= ~MF4_SCROLLMOVE;
+			oldfloorz = floorz;
+		}
+		else if ( player && ( player->bSpectating == false ) && ( zacompatflags & ZACOMPATF_PLASMA_BUMP_BUG ))
 			oldfloorz = P_OldXYMovement( this );
 		else
 			oldfloorz = P_XYMovement (this, cummx, cummy);

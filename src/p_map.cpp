@@ -901,25 +901,48 @@ bool PIT_CheckLine(line_t *ld, const FBoundingBox &box, FCheckPosition &tm)
 //
 //==========================================================================
 
-bool PIT_CheckThing(AActor *thing, FCheckPosition &tm)
+// The blockmap may contain many non-interacting effects. Keep this test
+// free of callbacks and read the current flags on every encounter.
+static inline bool PIT_MayTouch(const AActor *thing, const FCheckPosition &tm)
+{
+	if (thing == tm.thing ||
+		!((thing->flags & (MF_SOLID | MF_SPECIAL | MF_SHOOTABLE)) || (thing->flags6 & MF6_TOUCHY)) ||
+		((thing->flags2 | tm.thing->flags2) & MF2_THRUACTORS))
+		return false;
+
+	const fixed_t blockdist = thing->radius + tm.thing->radius;
+	return abs(thing->x - tm.x) < blockdist && abs(thing->y - tm.y) < blockdist;
+}
+
+// A negative query needs no visited-actor set. Duplicate block entries are
+// harmless until the first possible contact. On a hit restart the original
+// iterator, so pickups, movement and nested callbacks see the same order.
+static bool PIT_HasCandidate(const FBoundingBox &box, const FCheckPosition &tm)
+{
+	if (tm.thing->flags2 & MF2_THRUACTORS)
+		return false;
+
+	const int x0 = GetSafeBlockX(box.Left() - bmaporgx);
+	const int y0 = GetSafeBlockY(box.Bottom() - bmaporgy);
+	const int x1 = GetSafeBlockX(box.Right() - bmaporgx);
+	const int y1 = GetSafeBlockY(box.Top() - bmaporgy);
+	if (x0 < 0 || y0 < 0 || x1 >= bmapwidth || y1 >= bmapheight ||
+		unsigned(x1 - x0) > 1 || unsigned(y1 - y0) > 1)
+		return true;
+
+	for (int y = y0; y <= y1; ++y)
+		for (int x = x0; x <= x1; ++x)
+			for (auto *node = blocklinks[y * bmapwidth + x]; node; node = node->NextActor)
+				if (PIT_MayTouch(node->Me, tm))
+					return true;
+	return false;
+}
+
+static bool PIT_CheckThing(AActor *thing, FCheckPosition &tm)
 {
 	fixed_t topz;
 	bool 	solid;
 	int 	damage;
-
-	// don't clip against self
-	if (thing == tm.thing)
-		return true;
-
-	if (!((thing->flags & (MF_SOLID | MF_SPECIAL | MF_SHOOTABLE)) || thing->flags6 & MF6_TOUCHY))
-		return true;	// can't hit thing
-
-	fixed_t blockdist = thing->radius + tm.thing->radius;
-	if (abs(thing->x - tm.x) >= blockdist || abs(thing->y - tm.y) >= blockdist)
-		return true;
-
-	if ((thing->flags2 | tm.thing->flags2) & MF2_THRUACTORS)
-		return true;
 
 	// [BB] Adapted this for ZADF_UNBLOCK_PLAYERS.
 	if (P_CheckUnblock(tm.thing, thing) || ((tm.thing->flags6 & MF6_THRUSPECIES) && (tm.thing->GetSpecies() == thing->GetSpecies())))
@@ -1432,7 +1455,8 @@ MOVEMENT CLIPPING
 //
 //==========================================================================
 
-bool P_CheckPosition(AActor *thing, fixed_t x, fixed_t y, FCheckPosition &tm, bool actorsonly)
+static bool P_CheckPositionImpl(AActor *thing, fixed_t x, fixed_t y, FCheckPosition &tm,
+	bool actorsonly, sector_t *linkedSector)
 {
 	PlayProfile::Scope profileCollision(PlayProfile::Collision, true);
 	ActorProfile::Scope profile(0);
@@ -1445,7 +1469,7 @@ bool P_CheckPosition(AActor *thing, fixed_t x, fixed_t y, FCheckPosition &tm, bo
 	tm.x = x;
 	tm.y = y;
 
-	newsec = P_PointInSector(x, y);
+	newsec = linkedSector ? linkedSector : P_PointInSector(x, y);
 	tm.ceilingline = thing->BlockingLine = NULL;
 
 	// The base floor / ceiling is from the subsector that contains the point.
@@ -1514,12 +1538,13 @@ bool P_CheckPosition(AActor *thing, fixed_t x, fixed_t y, FCheckPosition &tm, bo
 	tm.stepthing = NULL;
 	FBoundingBox box(x, y, thing->radius);
 
+	if (PIT_HasCandidate(box, tm))
 	{
 		FBlockThingsIterator it2(box);
 		AActor *th;
 		while ((th = it2.Next()))
 		{
-			if (!PIT_CheckThing(th, tm))
+			if (PIT_MayTouch(th, tm) && !PIT_CheckThing(th, tm))
 			{ // [RH] If a thing can be stepped up on, we need to continue checking
 				// other things in the blocks and see if we hit something that is
 				// definitely blocking. Otherwise, we need to check the lines, or we
@@ -1624,6 +1649,11 @@ bool P_CheckPosition(AActor *thing, fixed_t x, fixed_t y, FCheckPosition &tm, bo
 	}
 
 	return (thing->BlockingMobj = thingblocker) == NULL;
+}
+
+bool P_CheckPosition(AActor *thing, fixed_t x, fixed_t y, FCheckPosition &tm, bool actorsonly)
+{
+	return P_CheckPositionImpl(thing, x, y, tm, actorsonly, nullptr);
 }
 
 bool P_CheckPosition(AActor *thing, fixed_t x, fixed_t y, bool actorsonly)
@@ -6061,10 +6091,10 @@ bool P_AdjustFloorCeil(AActor *thing, FChangePosition *cpos)
 //
 //=============================================================================
 
-bool P_OldAdjustFloorCeil (AActor *thing)
+bool P_OldAdjustFloorCeil(AActor *thing, sector_t *linkedSector)
 {
 	FCheckPosition tm;
-	bool isgood = P_CheckPosition (thing, thing->x, thing->y, tm);
+	bool isgood = P_CheckPositionImpl(thing, thing->x, thing->y, tm, false, linkedSector);
 	thing->floorz = tm.floorz;
 	thing->ceilingz = tm.ceilingz;
 	thing->dropoffz = tm.dropoffz;		// killough 11/98: remember dropoffs
@@ -6073,6 +6103,12 @@ bool P_OldAdjustFloorCeil (AActor *thing)
 	thing->ceilingpic = tm.ceilingpic;
 	thing->ceilingsector = tm.ceilingsector;
 	return isgood;
+}
+
+bool P_OldAdjustFloorCeil (AActor *thing)
+{
+	// Travelled() can move inventory after it was linked. Resolve its current position.
+	return P_OldAdjustFloorCeil(thing, nullptr);
 }
 
 //=============================================================================
@@ -6952,12 +6988,15 @@ void P_CreateSecNodeList(AActor *thing, fixed_t x, fixed_t y)
 	// finished, delete all nodes where m_thing is still NULL. These
 	// represent the sectors the Thing has vacated.
 
-	node = sector_list;
-	while (node)
-	{
-		node->m_thing = NULL;
-		node = node->m_tnext;
-	}
+	// The center sector always survives. If it was the only previous
+	// node, no stale links can remain after adding the crossing lines.
+	const bool keepOnly = sector_list && !sector_list->m_tnext && thing->Sector &&
+		sector_list->m_sector == thing->Sector;
+	if (keepOnly)
+		sector_list->m_thing = thing;
+	else
+		for (node = sector_list; node; node = node->m_tnext)
+			node->m_thing = NULL;
 
 	FBoundingBox box(thing->x, thing->y, thing->radius);
 	FBlockLinesIterator it(box);
@@ -6993,6 +7032,9 @@ void P_CreateSecNodeList(AActor *thing, fixed_t x, fixed_t y)
 		if (ld->backsector)
 			sector_list = P_AddSecnode(ld->backsector, thing, sector_list);
 	}
+
+	if (keepOnly)
+		return;
 
 	// Add the sector of the (x,y) point to sector_list.
 

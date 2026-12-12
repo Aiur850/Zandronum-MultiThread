@@ -10,6 +10,11 @@ def prefix(text,name):
 
 old=subprocess.check_output(['git','show','9553726:src/p_map.cpp'],cwd=root).decode()
 new=(root/'src/p_map.cpp').read_text()
+# The iterator now performs the pure eligibility test before invoking
+# the part that calls P_CheckUnblock and GetSpecies.
+assert 'PIT_MayTouch(th, tm) && !PIT_CheckThing(th, tm)' in new
+start=new.index('static inline bool PIT_MayTouch(')
+may_touch=new[start:new.index('\n}',start)+2]
 code=r'''
 #include <cassert>
 #include <cstdlib>
@@ -28,7 +33,10 @@ struct FCheckPosition {AActor *thing;int x,y;};
 bool P_CheckUnblock(AActor *a,AActor *b) {
  callbacks.push_back(-1);return a->species==99 && b->species==99;
 }
-'''+prefix(old,'OriginalFilter')+prefix(new,'CurrentFilter')+r'''
+'''+prefix(old,'OriginalFilter')+may_touch+'\n'+prefix(new,'ContactFilter')+r'''
+bool CurrentFilter(AActor *thing, FCheckPosition &tm) {
+ return !PIT_MayTouch(thing,tm) || ContactFilter(thing,tm);
+}
 int main() {
  std::mt19937 random(12345);
  for(int i=0;i<200000;++i) {
