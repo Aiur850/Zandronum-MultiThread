@@ -171,8 +171,48 @@ void serverconsole_UpdateSendButton( HWND hDlg )
 //
 BOOL CALLBACK SERVERCONSOLE_ServerDialogBoxCallback( HWND hDlg, UINT Message, WPARAM wParam, LPARAM lParam )
 {
+	// Windows can restore the outer window at a different size after a
+	// fullscreen mode change. Use the same dialog units as IDD_SERVERDIALOG
+	// and the current non-client margins, including the menu and caption.
+	static constexpr UINT RefreshLayout = WM_APP + 3;
+	static bool layoutPending = false;
 	switch ( Message )
 	{
+	case WM_SIZE:
+	case WM_DISPLAYCHANGE:
+	case WM_DPICHANGED:
+	case WM_SHOWWINDOW:
+	case WM_ACTIVATE:
+		// Let the dialog manager finish scaling its controls first.
+		if ( !layoutPending && GetDlgItem( hDlg, IDC_SERVER_STATUSBAR ) )
+			layoutPending = PostMessage( hDlg, RefreshLayout, 0, 0 ) != FALSE;
+		return FALSE;
+
+	case RefreshLayout:
+		{
+			RECT client, window;
+			RECT layout = { 0, 0, 288, 332 };
+			if ( !IsIconic( hDlg ) && !IsZoomed( hDlg ) &&
+				MapDialogRect( hDlg, &layout ) && GetClientRect( hDlg, &client ) && GetWindowRect( hDlg, &window ) )
+			{
+				if ( client.right != layout.right || client.bottom != layout.bottom )
+				{
+					SetWindowPos( hDlg, NULL, 0, 0,
+						window.right - window.left + layout.right - client.right,
+						window.bottom - window.top + layout.bottom - client.bottom,
+						SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE );
+				}
+
+				// The status bar is created at runtime, outside the dialog template.
+				SendMessage( g_hDlgStatusBar, WM_SIZE, 0, 0 );
+				const int parts[] = { MulDiv( 43, layout.right, 450 ), MulDiv( 75, layout.right, 450 ),
+					MulDiv( 198, layout.right, 450 ), MulDiv( 298, layout.right, 450 ), -1 };
+				SendMessage( g_hDlgStatusBar, SB_SETPARTS, 5, (LPARAM)parts );
+			}
+			layoutPending = false;
+		}
+		return TRUE;
+
 	case WM_CLOSE:
 
 		SERVERCONSOLE_Quit( );
@@ -205,8 +245,7 @@ BOOL CALLBACK SERVERCONSOLE_ServerDialogBoxCallback( HWND hDlg, UINT Message, WP
 
 			// Set up the server dialog's status bar.
 			g_hDlgStatusBar = CreateStatusWindow(WS_CHILD | WS_VISIBLE, (LPCTSTR)NULL, hDlg, IDC_SERVER_STATUSBAR);
-			const int divideWidths[] = { 43, 75, 198, 298, 450 };
-			SendMessage( g_hDlgStatusBar, SB_SETPARTS, (WPARAM) 5, (LPARAM)divideWidths );
+			SendMessage( hDlg, RefreshLayout, 0, 0 );
 
 			// Create and set our fonts for the titlescreen and console.
 			HFONT hTitleFont = CreateFont(14, 0, 0, 0, 600, 0, 0, 0, 0, 0, 0, 0, 0, "Tahoma"); 
