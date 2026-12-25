@@ -38,6 +38,7 @@ struct DThinker {
     DThinker *NextThinker=nullptr,*PrevThinker=nullptr;
     unsigned ObjectFlags=0;
     bool teleport=false;
+    const PClass *PeekClass() const{return nullptr;}
     bool IsKindOf(const PClass*)const{++visits;return teleport;}
     static void CollectTeleportDests(TArray<AActor*>&);
     void Remove();
@@ -61,6 +62,10 @@ struct FThinkerList {
 static FThinkerList Thinkers[MAX_STATNUM+1],FreshThinkers[MAX_STATNUM+1];
 static std::vector<AActor*> TeleportDests[MAX_STATNUM+1];
 static const PClass *TeleportDestType;
+// This fixture never calls ACS ThingCount.
+constexpr bool HaveActorMatches=false;
+struct ActorMatches { const PClass *type; };
+ActorMatches &MatchesFor(const PClass *){static ActorMatches entry;return entry;}
 static DThinker *NextToThink,*NextToPrefetch;
 namespace GC {void WriteBarrier(DThinker*,DThinker*){}}
 // Split the reference order across both lists at each stat number.

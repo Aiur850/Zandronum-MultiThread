@@ -556,6 +556,9 @@ public:
 	virtual size_t PropagateMark();
 
 protected:
+	// Unlike GetClass(), never cache a partially constructed native type.
+	const PClass *PeekClass() const { return Class ? Class : StaticType(); }
+
 	// This form of placement new and delete is for use *only* by PClass's
 	// CreateNew() method. Do not use them for some other purpose.
 	void *operator new(size_t, EInPlace *mem)

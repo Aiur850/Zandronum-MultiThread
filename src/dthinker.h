@@ -80,6 +80,7 @@ public:
 	static void MarkRoots();
 
 	static DThinker *FirstThinker (int statnum);
+	static void CollectExactActors(const PClass *type, TArray<AActor *> &out);
 	static void CollectTeleportDests(TArray<AActor *> &out);
 	// Runtime writes that enable an effect must request a scan. Clearing is safe.
 	static void RequireEffectScan();

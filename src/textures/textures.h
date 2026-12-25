@@ -526,6 +526,7 @@ private:
 	{
 		FTexture *Texture;
 		int HashNext;
+		unsigned NameHash;
 	};
 	enum { HASH_END = -1, HASH_SIZE = 1027 };
 	TArray<TextureHash> Textures;

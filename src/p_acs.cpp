@@ -3949,60 +3949,39 @@ int DLevelScript::ThingCount (int type, int stringid, int tid, int tag)
 		kind = NULL;
 	}
 
+	// Both scans use the live actor state, including changes within a tic.
+	auto eligible = [tag](AActor *actor)
+	{
+		if (actor->health <= 0 || (actor->STFlags & STFL_HIDDEN_INSTEAD_OF_DESTROYED))
+			return false;
+		if (actor->player && (actor->player->bSpectating || actor->player->bDeadSpectator))
+			return false;
+		if (tag != -1 && !(tag == 0 && !tagManager.SectorHasTags(actor->Sector)) &&
+			!tagManager.SectorHasTag(actor->Sector, tag))
+			return false;
+		return !actor->IsKindOf(RUNTIME_CLASS(AInventory)) ||
+			static_cast<AInventory *>(actor)->Owner == NULL;
+	};
+
 do_count:
 	if (tid)
 	{
-		FActorIterator iterator (tid);
-		while ( (actor = iterator.Next ()) )
-		{
-			if (actor->health > 0 &&
-				(kind == NULL || actor->IsA (kind)) &&
-				// [AK] Don't count actors hidden by HideOrDestroyIfSafe().
-				((actor->STFlags & STFL_HIDDEN_INSTEAD_OF_DESTROYED) == false))
-			{
-				// [RK] Don't count players who left the game by spectating or dead spectators.
-				if ( actor->player && (actor->player->bSpectating || actor->player->bDeadSpectator) )
-					continue;
-
-				// Zero-tagged sectors must be handled differently, as they have no actual tags.
-				if (tag == -1 || (tag == 0 && !tagManager.SectorHasTags(actor->Sector)) || tagManager.SectorHasTag(actor->Sector, tag))
-				{
-					// Don't count items in somebody's inventory
-					if (!actor->IsKindOf (RUNTIME_CLASS(AInventory)) ||
-						static_cast<AInventory *>(actor)->Owner == NULL)
-					{
-						count++;
-					}
-				}
-			}
-		}
+		FActorIterator iterator(tid);
+		while ((actor = iterator.Next()))
+			if ((!kind || actor->IsA(kind)) && eligible(actor)) ++count;
+	}
+	else if (kind)
+	{
+		TArray<AActor *> matches;
+		DThinker::CollectExactActors(kind, matches);
+		for (unsigned i = 0; i < matches.Size(); ++i)
+			if (eligible(matches[i])) ++count;
 	}
 	else
 	{
 		TThinkerIterator<AActor> iterator;
-		while ( (actor = iterator.Next ()) )
-		{
-			if (actor->health > 0 &&
-				(kind == NULL || actor->IsA (kind)) &&
-				// [AK] Don't count actors hidden by HideOrDestroyIfSafe().
-				((actor->STFlags & STFL_HIDDEN_INSTEAD_OF_DESTROYED) == false))
-			{
-				// [RK] Don't count players who left the game by spectating or dead spectators.
-				if ( actor->player && (actor->player->bSpectating || actor->player->bDeadSpectator) )
-					continue;
-
-				// Zero-tagged sectors must be handled differently, as they have no actual tags.
-				if (tag == -1 || (tag == 0 && !tagManager.SectorHasTags(actor->Sector)) || tagManager.SectorHasTag(actor->Sector, tag))
-				{
-					// Don't count items in somebody's inventory
-					if (!actor->IsKindOf (RUNTIME_CLASS(AInventory)) ||
-						static_cast<AInventory *>(actor)->Owner == NULL)
-					{
-						count++;
-					}
-				}
-			}
-		}
+		while ((actor = iterator.Next()))
+			if (eligible(actor)) ++count;
 	}
 	if (!replacemented && kind != NULL)
 	{

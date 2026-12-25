@@ -184,6 +184,59 @@ bool DThinker::NeedsEffectScan()
 	return false;
 }
 
+// ACS ThingCount reads all eligibility fields on every call. Only cache
+// exact class membership on the simulation thread. The result is a count,
+// so the order of fresh vs regular matches within this snapshot is immaterial.
+struct FActorMatches
+{
+	const PClass *type = nullptr;
+	std::vector<AActor *> actors;
+};
+static FActorMatches ActorMatches[64];
+static bool HaveActorMatches;
+
+static FActorMatches &MatchesFor(const PClass *type)
+{
+	return ActorMatches[unsigned(type->TypeName.GetIndex()) % countof(ActorMatches)];
+}
+
+static void ClearActorMatches()
+{
+	for (auto &entry : ActorMatches)
+	{
+		entry.type = nullptr;
+		entry.actors.clear();
+	}
+	HaveActorMatches = false;
+}
+
+void DThinker::CollectExactActors(const PClass *type, TArray<AActor *> &out)
+{
+	assert(type && type->IsDescendantOf(RUNTIME_CLASS(AActor)));
+	auto &entry = MatchesFor(type);
+	if (entry.type != type)
+	{
+		entry.type = nullptr;
+		entry.actors.clear();
+		for (int stat = STAT_FIRST_THINKING; stat <= MAX_STATNUM; ++stat)
+		{
+			auto &list = Thinkers[stat];
+			for (auto *it = list.GetHead(); it && it != list.Sentinel; it = it->NextThinker)
+				if (it->IsA(type)) entry.actors.push_back(static_cast<AActor *>(it));
+		}
+		entry.type = type;
+		HaveActorMatches = true;
+	}
+	for (auto *actor : entry.actors) out.Push(actor);
+	// Construction links a fresh thinker before its final class is known.
+	for (int stat = STAT_FIRST_THINKING; stat <= MAX_STATNUM; ++stat)
+	{
+		auto &list = FreshThinkers[stat];
+		for (auto *it = list.GetHead(); it && it != list.Sentinel; it = it->NextThinker)
+			if (it->IsA(type)) out.Push(static_cast<AActor *>(it));
+	}
+}
+
 // The normal thinker lists contain fully constructed objects. Cache only
 // destination membership and order, never mutable sector or tag information.
 static std::vector<AActor *> TeleportDests[MAX_STATNUM+1];
@@ -354,6 +407,7 @@ void DThinker::SerializeAll(FArchive &arc, bool hubLoad)
 					else
 					{
 						Thinkers[stat].AddTail(thinker);
+						if (HaveActorMatches) ClearActorMatches();
 						TeleportDestType = nullptr;
 					}
 					RequireEffectScan();
@@ -413,6 +467,12 @@ void DThinker::Destroy ()
 void DThinker::Remove()
 {
 	// Removal also precedes a promotion from the fresh list or a stat change.
+	if (HaveActorMatches)
+	{
+		const PClass *type = PeekClass();
+		auto &entry = MatchesFor(type);
+		if (entry.type == type) entry.type = nullptr;
+	}
 	if (TeleportDestType && IsKindOf(TeleportDestType))
 		TeleportDestType = nullptr;
 	if (this == NextToPrefetch)
@@ -498,6 +558,7 @@ void DThinker::MarkRoots()
 // Destroy every thinker
 void DThinker::DestroyAllThinkers ()
 {
+	ClearActorMatches();
 	TeleportDestType = nullptr;
 	int i;
 
@@ -518,6 +579,7 @@ void DThinker::DestroyAllThinkers ()
 // will be added back after serialization is complete.
 void DThinker::DestroyMostThinkers ()
 {
+	ClearActorMatches();
 	TeleportDestType = nullptr;
 	int i;
 
@@ -662,6 +724,18 @@ int DThinker::TickThinkers (FThinkerList *list, FThinkerList *dest)
 #endif
 		++count;
 		NextToThink = node->NextThinker;
+#if defined(__clang__) || defined(__GNUC__)
+		// The earlier pass warms actor fields. Once they are available,
+		// request the next actor's linked data without following any links.
+		if (NextToThink != list->Sentinel && NextToThink->IsKindOf(RUNTIME_CLASS(AActor)))
+		{
+			auto *next = static_cast<AActor *>(NextToThink);
+			__builtin_prefetch(next->touching_sectorlist);
+			__builtin_prefetch(next->BlockNode);
+			__builtin_prefetch(next->Sector);
+			__builtin_prefetch(next->state);
+		}
+#endif
 		if (!EffectScanRequired && node->IsKindOf(RUNTIME_CLASS(AActor)) &&
 			static_cast<AActor *>(node)->effects)
 			EffectScanRequired = true;

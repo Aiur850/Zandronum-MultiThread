@@ -165,13 +165,14 @@ FTextureID FTextureManager::CheckForTexture (const char *name, int usetype, BITF
 	{
 		return FTextureID(0);
 	}
-	i = HashFirst[MakeKey (name) % HASH_SIZE];
+	const unsigned key = MakeKey(name);
+	i = HashFirst[key % HASH_SIZE];
 
 	while (i != HASH_END)
 	{
 		const FTexture *tex = Textures[i].Texture;
 
-		if (stricmp (tex->Name, name) == 0)
+		if (Textures[i].NameHash == key && stricmp (tex->Name, name) == 0)
 		{
 			// The name matches, so check the texture type
 			if (usetype == FTexture::TEX_Any)
@@ -250,13 +251,14 @@ int FTextureManager::ListTextures (const char *name, TArray<FTextureID> &list)
 	{
 		return 0;
 	}
-	i = HashFirst[MakeKey (name) % HASH_SIZE];
+	const unsigned key = MakeKey(name);
+	i = HashFirst[key % HASH_SIZE];
 
 	while (i != HASH_END)
 	{
 		const FTexture *tex = Textures[i].Texture;
 
-		if (stricmp (tex->Name, name) == 0)
+		if (Textures[i].NameHash == key && stricmp (tex->Name, name) == 0)
 		{
 			// NULL textures must be ignored.
 			if (tex->UseType!=FTexture::TEX_Null) 
@@ -363,6 +365,7 @@ FTextureID FTextureManager::AddTexture (FTexture *texture)
 {
 	int bucket;
 	int hash;
+	unsigned key = 0;
 
 	if (texture == NULL) return FTextureID(-1);
 
@@ -371,7 +374,8 @@ FTextureID FTextureManager::AddTexture (FTexture *texture)
 	// Textures without name can't be looked for
 	if (texture->Name[0] != 0)
 	{
-		bucket = int(MakeKey (texture->Name) % HASH_SIZE);
+		key = MakeKey(texture->Name);
+		bucket = int(key % HASH_SIZE);
 		hash = HashFirst[bucket];
 	}
 	else
@@ -380,7 +384,9 @@ FTextureID FTextureManager::AddTexture (FTexture *texture)
 		hash = -1;
 	}
 
-	TextureHash hasher = { texture, hash };
+	// Reject bucket collisions before touching texture names. Same-key entries
+	// still need the full name comparison, in original override order.
+	TextureHash hasher = { texture, hash, key };
 	int trans = Textures.Push (hasher);
 	Translation.Push (trans);
 	if (bucket >= 0) HashFirst[bucket] = trans;
