@@ -39,6 +39,8 @@
 **
 */
 
+#include <vector>
+
 #include "gl/system/gl_system.h"
 #include "doomtype.h"
 #include "colormatcher.h"
@@ -63,31 +65,47 @@
 
 void InitGLRMapinfoData();
 
-//==========================================================================
-//
-// 
-//
-//==========================================================================
-
-static void DoSetMapSection(subsector_t *sub, int num)
+// Large connected maps can exhaust the client thread's stack. Keep the
+// next line of each parent on the heap so traversal order stays unchanged.
+struct SubsectorFrame
 {
-	sub->mapsection = num;
+	subsector_t *sub;
+	DWORD nextLine;
+};
 
-	for(DWORD i=0;i<sub->numlines;i++)
+using SubsectorStack = std::vector<SubsectorFrame>;
+
+template<class Visit>
+static void WalkSubsectors(SubsectorStack &stack, subsector_t *start, Visit visit)
+{
+	stack.push_back({start, 0});
+	while (!stack.empty())
 	{
-		seg_t * seg = sub->firstline + i;
-
-		if (seg->PartnerSeg)
+		auto &frame = stack.back();
+		if (frame.nextLine == frame.sub->numlines)
 		{
-			subsector_t * sub2 = seg->PartnerSeg->Subsector;
+			stack.pop_back();
+			continue;
+		}
 
-			if (sub2->mapsection != num)
-			{
-				assert(sub2->mapsection == 0);
-				DoSetMapSection(sub2, num);
-			}
+		const seg_t *partner = frame.sub->firstline[frame.nextLine++].PartnerSeg;
+		if (partner && visit(partner->Subsector))
+		{
+			stack.push_back({partner->Subsector, 0});
 		}
 	}
+}
+
+static void DoSetMapSection(SubsectorStack &stack, subsector_t *sub, int num)
+{
+	sub->mapsection = num;
+	WalkSubsectors(stack, sub, [num](subsector_t *next)
+	{
+		if (next->mapsection == num) return false;
+		assert(next->mapsection == 0);
+		next->mapsection = num;
+		return true;
+	});
 }
 
 //==========================================================================
@@ -184,25 +202,16 @@ static int MergeMapSections(int num)
 //
 //==========================================================================
 
-static void SetMapSections()
+static void SetMapSections(SubsectorStack &stack)
 {
-	bool set;
 	int num = 0;
-	do
+	for (int i = 0; i < numsubsectors; i++)
 	{
-		set = false;
-		for(int i=0; i<numsubsectors; i++)
+		if (subsectors[i].mapsection == 0)
 		{
-			if (subsectors[i].mapsection == 0)
-			{
-				num++;
-				DoSetMapSection(&subsectors[i], num);
-				set = true;
-				break;
-			}
+			DoSetMapSection(stack, &subsectors[i], ++num);
 		}
 	}
-	while (set);
 	num = MergeMapSections(num);
 	currentmapsection.Resize(1 + num/8);
 #ifdef DEBUG
@@ -219,24 +228,14 @@ static void SetMapSections()
 //
 //==========================================================================
 
-static void SpreadHackedFlag(subsector_t * sub)
+static void SpreadHackedFlag(SubsectorStack &stack, subsector_t *sub)
 {
-	// The subsector pointer hasn't been set yet!
-	for(DWORD i=0;i<sub->numlines;i++)
+	WalkSubsectors(stack, sub, [sub](subsector_t *next)
 	{
-		seg_t * seg = sub->firstline + i;
-
-		if (seg->PartnerSeg)
-		{
-			subsector_t * sub2 = seg->PartnerSeg->Subsector;
-
-			if (!(sub2->hacked&1) && sub2->render_sector == sub->render_sector)
-			{
-				sub2->hacked|=1;
-				SpreadHackedFlag (sub2);
-			}
-		}
-	}
+		if ((next->hacked & 1) || next->render_sector != sub->render_sector) return false;
+		next->hacked |= 1;
+		return true;
+	});
 }
 
 
@@ -249,7 +248,7 @@ static void SpreadHackedFlag(subsector_t * sub)
 static void PrepareSectorData()
 {
 	int 				i;
-	TArray<subsector_t *> undetermined;
+	SubsectorStack stack;
 	subsector_t *		ss;
 
 	// now group the subsectors by sector
@@ -286,13 +285,13 @@ static void PrepareSectorData()
 				{
 					DPrintf("Found hack: (%d,%d) (%d,%d)\n", seg[j].v1->x>>16, seg[j].v1->y>>16, seg[j].v2->x>>16, seg[j].v2->y>>16);
 					subsectors[i].hacked|=1;
-					SpreadHackedFlag(&subsectors[i]);
+					SpreadHackedFlag(stack, &subsectors[i]);
 				}
 				if (seg[j].PartnerSeg==NULL) subsectors[i].hacked|=2;	// used for quick termination checks
 			}
 		}
 	}
-	SetMapSections();
+	SetMapSections(stack);
 }
 
 //==========================================================================
