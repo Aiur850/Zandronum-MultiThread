@@ -40,6 +40,7 @@ def fixture(root):
     create = 'void P_CreateSecNodeList(AActor'
     sector = '\n'.join([
         SECTOR_PREFIX,
+        method(util, 'line_t *FBlockLinesIterator::NextCrossing('),
         method(source, 'msecnode_t *P_AddSecnode(sector_t'),
         method(source, 'msecnode_t *P_DelSecnode(msecnode_t'),
         'namespace old {', method(old, create), '}',
@@ -277,13 +278,14 @@ struct FBoundingBox
     int Left() const { return -1; }
     int Top() const { return 1; }
     int Bottom() const { return -1; }
-    int BoxOnLineSide(line_t *l) { return l->touches ? -1 : 1; }
+    int BoxOnLineSide(line_t *l) const { return l->touches ? -1 : 1; }
 };
 std::vector<line_t> lines;
 struct FBlockLinesIterator
 {
     size_t pos = 0;
     FBlockLinesIterator(FBoundingBox const &) {}
+    line_t *NextCrossing(const FBoundingBox &box);
     line_t *Next() { return pos >= lines.size() ? nullptr : &lines[pos++]; }
 };
 void I_FatalError(const char *, const char *) { abort(); }

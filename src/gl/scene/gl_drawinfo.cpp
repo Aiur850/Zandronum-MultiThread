@@ -795,6 +795,12 @@ void GLDrawList::DrawSorted()
 {
 	if (drawitems.Size()==0) return;
 
+	// A mixed list can split sprites at walls and planes, changing the
+	// billboard center. Leave those lists to the full BSP sorter.
+	if (!sorted && !walls.Size() && !flats.Size() && sprites.Size() == drawitems.Size() &&
+		sprites.Size() >= 1024 && r_threaded_render && DrawSpriteBatch())
+		return;
+
 	if (!sorted)
 	{
 		MakeSortList();

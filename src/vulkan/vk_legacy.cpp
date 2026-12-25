@@ -14,6 +14,7 @@
 #include <cstring>
 #include <cstdio>
 #include <map>
+#include <bitset>
 #include <set>
 #include <unordered_map>
 #include <stdexcept>
@@ -106,15 +107,27 @@ public:
     using PipelineKey=std::array<uint64_t,31>;
     using SamplerKey=std::array<uint64_t,5>;
     std::map<PipelineKey,std::shared_ptr<ScenePipeline>> pipelines;
-    PipelineKey lastPipelineKey{};
-    std::shared_ptr<ScenePipeline> lastPipeline;
+    // Sprite effects alternate a small number of blend modes and programs.
+    // The owning map never erases a pipeline during the context lifetime.
+    using PipelineEntry = decltype(pipelines)::value_type;
+    std::array<const PipelineEntry *, 64> recentPipelines{};
     std::map<SamplerKey,std::shared_ptr<SceneSampler>> samplerCache;
     std::unordered_map<uint64_t,std::shared_ptr<ScenePipeline>> pipelineIDs;
     std::unordered_map<uint64_t,std::shared_ptr<SceneSampler>> samplerIDs;
     GLuint nextID=1,programID=0,arrayBuffer=0,indexBuffer=0,targetID=0,renderbufferID=0;
     std::array<GLuint,8> boundTextures{};
     std::array<bool,8> textureEnabled{};
-    std::set<GLenum> enabled{GL_DITHER};
+    // Core and extension capabilities fit in 16 bits. Preserve the old
+    // behavior for unknown larger values passed through the GL dispatch.
+    struct Capabilities
+    {
+        std::bitset<65536> bits;
+        std::set<GLenum> other;
+        Capabilities() { bits.set(GL_DITHER); }
+        bool contains(GLenum cap) const { return cap < bits.size() ? bits[cap] : other.contains(cap); }
+        void insert(GLenum cap) { if (cap < bits.size()) bits.set(cap); else other.insert(cap); }
+        void erase(GLenum cap) { if (cap < bits.size()) bits.reset(cap); else other.erase(cap); }
+    } enabled;
     Array vertexArray,uvArray;
     MatrixStack modelView,projection;
     std::array<MatrixStack,8> textureMatrices;
@@ -310,13 +323,21 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
         size_t keyIndex=19;
         for(auto s:{ps.stencilFront,ps.stencilBack})
             for(uint64_t value:{uint64_t(s.failOp),uint64_t(s.passOp),uint64_t(s.depthFailOp),uint64_t(s.compareOp),uint64_t(s.compareMask),uint64_t(s.writeMask)})pkey[keyIndex++]=value;
-        if(!lastPipeline || lastPipelineKey!=pkey)
+        const size_t slot = (programID * 13u + ps.sourceBlend + ps.destinationBlend * 7u +
+                             ps.blendOperation * 17u + ps.depthWrite * 3u) % recentPipelines.size();
+        auto &cached = recentPipelines[slot];
+        if (!cached || cached->first != pkey)
         {
-            auto &entry=pipelines[pkey];
-            if(!entry){entry=std::make_shared<ScenePipeline>(device,*program.effect,ps);pipelineIDs.emplace(reinterpret_cast<uint64_t>(entry.get()),entry);}
-            lastPipeline=entry;lastPipelineKey=pkey;
+            auto entry = pipelines.try_emplace(pkey).first;
+            if (!entry->second)
+            {
+                auto created = std::make_shared<ScenePipeline>(device, *program.effect, ps);
+                pipelineIDs.emplace(reinterpret_cast<uint64_t>(created.get()), created);
+                entry->second = std::move(created);
+            }
+            cached = &*entry;
         }
-        const auto &pipeline=lastPipeline;
+        const auto &pipeline = cached->second;
         auto drawkey=key;drawkey.pipeline=reinterpret_cast<uint64_t>(pipeline.get());
         if(!enabled.contains(GL_SCISSOR_TEST))drawkey.scissor={0,0,int(extent.width),int(extent.height)};
         for(unsigned i=0;i<pipeline->textureCount;++i)
@@ -686,6 +707,29 @@ void APIENTRY CopyTexSubImage2D(GLenum target,GLint level,GLint dx,GLint dy,GLin
     region.dstOffsets[0]={dx,dy,0};region.dstOffsets[1]={dx+w,dy+h,1};
     c.Scene().Blit(source,dest,region);
 }
+void CaptureSprite(const float *a, const float *b, const float *c, const float *d,
+                float left, float right, float top, float bottom, bool textured)
+{
+    auto &state = C();
+    if (state.insideBegin) throw std::logic_error("Nested scene primitive");
+    // Snapshot color, fog, light and secondary attributes just once. Leave
+    // the current coordinates as if the four immediate vertices ran in order.
+    Vertex strip[] = {state.current, state.current, state.current, state.current};
+    strip[0].position = {a[0], a[1], a[2], 1};
+    strip[1].position = {b[0], b[1], b[2], 1};
+    strip[2].position = {c[0], c[1], c[2], 1};
+    strip[3].position = {d[0], d[1], d[2], 1};
+    if (textured)
+    {
+        strip[0].uv = {left, top};
+        strip[1].uv = {right, top};
+        strip[2].uv = {left, bottom};
+        strip[3].uv = {right, bottom};
+    }
+    state.current = strip[3];
+    state.Capture(GL_TRIANGLE_STRIP, strip);
+}
+
 template<auto Function> struct CheckedCall;
 template<class Result,class... Arguments,Result (*Function)(Arguments...)>
 struct CheckedCall<Function>
@@ -710,21 +754,35 @@ void DrawFlatFans(const unsigned *first, const unsigned *counts, unsigned size)
 {
     CheckedCall<&CaptureFlatFans>::Call(first, counts, size);
 }
+void DrawSprite(const float *a, const float *b, const float *c, const float *d,
+                float left, float right, float top, float bottom, bool textured)
+{
+    CheckedCall<&CaptureSprite>::Call(a, b, c, d, left, right, top, bottom, textured);
+}
 void SetStandardSpriteProjection(bool standard)
 {
     C().standardSpriteProjection = standard;
 }
 
-bool OutsideSpriteView(const float *a, const float *b, const float *c, const float *d)
+static bool CanProjectSprites()
 {
-    if (!context || !context->standardSpriteProjection ||
-        context->textureMatrices[7].values.back() != IdentityMatrix()) return false;
+    return context && context->standardSpriteProjection &&
+        context->textureMatrices[7].values.back() == IdentityMatrix();
+}
 
+bool GetSpriteView(SpriteView &view)
+{
+    if (!CanProjectSprites()) return false;
+    view = {context->modelView.values.back(), context->projection.values.back()};
+    return true;
+}
+
+static bool Outside(const Matrix &mv, const Matrix &pr,
+                    const float *a, const float *b, const float *c, const float *d)
+{
     // Use the current view, including portals and mirrors. Reject only when
     // every corner lies strictly beyond the same homogeneous side plane.
     // Leave depth clipping to the GPU (depth clamp may be enabled).
-    const auto &mv = context->modelView.values.back();
-    const auto &pr = context->projection.values.back();
     unsigned outside = 15;
     for (const float *v : {a, b, c, d})
     {
@@ -746,6 +804,18 @@ bool OutsideSpriteView(const float *a, const float *b, const float *c, const flo
     }
     return true;
 }
+
+bool SpriteView::Outside(const float *a, const float *b, const float *c, const float *d) const
+{
+    return zanvk::Outside(modelView, projection, a, b, c, d);
+}
+
+bool OutsideSpriteView(const float *a, const float *b, const float *c, const float *d)
+{
+    if (!CanProjectSprites()) return false;
+    return Outside(context->modelView.values.back(), context->projection.values.back(), a, b, c, d);
+}
+
 void Initialize(HWND window,unsigned width,unsigned height,bool validation,void (*fatalError)(const char *),unsigned samples){if(context)throw std::logic_error("Native renderer already initialized");context=std::make_unique<LegacyContext>(window,width,height,validation,samples);reportFatalError=fatalError;}
 void Shutdown(){context.reset();ZanRestoreOpenGLDispatch();}
 void Present(){try{C().Swap();}catch(const std::exception &error){if(reportFatalError)reportFatalError(error.what());throw;}}

@@ -152,9 +152,14 @@ std::shared_ptr<Buffer> SceneFrame::UploadBuffer(const void *source, size_t byte
     auto &slot = pool.slots[pool.index++];
     if (slot.capacity < bytes)
     {
-        slot.capacity = std::max(bytes, size_t(65536));
-        slot.buffer = std::make_shared<Buffer>(device, slot.capacity, usage,
+        // A particle burst can grow both in-flight frames a little every
+        // tick. Leave bounded headroom for geometry, never for texture data.
+        size_t capacity = std::max(bytes, size_t(65536));
+        if (usage != VK_BUFFER_USAGE_TRANSFER_SRC_BIT && slot.buffer)
+            capacity = std::max(capacity, slot.capacity + std::min(slot.capacity / 4, size_t(4 << 20)));
+        slot.buffer = std::make_shared<Buffer>(device, capacity, usage,
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+        slot.capacity = capacity;
         ++uploadAllocations;
     }
     std::memcpy(slot.buffer->mapped, source, bytes); return slot.buffer;

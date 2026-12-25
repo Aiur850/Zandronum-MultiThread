@@ -36,13 +36,18 @@ int main(int argc, char **argv)
         if(outside(-20,20,-20,20,-5) || outside(4,20,-1,1,-5) || outside(5.001f,7,0,1,-5) ||
            outside(0,1,0,1,-150) || outside(-1,1,-1,1,-0.1f))
             throw std::runtime_error("Visible, borderline or depth-only sprite culled");
+        zanvk::SpriteView snapshot;
+        if (!zanvk::GetSpriteView(snapshot)) throw std::runtime_error("Missing sprite projection");
         glPushMatrix();glTranslatef(-20,0,0);
+        const float a[]={20,1,-5}, b[]={21,1,-5}, c[]={20,0,-5}, d[]={21,0,-5};
+        if (!snapshot.Outside(a,b,c,d)) throw std::runtime_error("Sprite snapshot changed with live view");
         if(outside(20,21,0,1,-5))throw std::runtime_error("Ignored model-view transform");
         glScalef(-1,1,1);
         if(outside(-21,-20,0,1,-5))throw std::runtime_error("Ignored reflected view");
         glPopMatrix();
         glActiveTexture(GL_TEXTURE7);glMatrixMode(GL_TEXTURE);glPushMatrix();glTranslatef(-20,0,0);
-        if(outside(20,21,0,1,-5))throw std::runtime_error("Ignored model transform");
+        if(zanvk::GetSpriteView(snapshot) || outside(20,21,0,1,-5))
+            throw std::runtime_error("Ignored model transform");
         glPopMatrix();glActiveTexture(GL_TEXTURE0);
         if(!outside(20,21,0,1,-5))throw std::runtime_error("Lost sprite projection after matrix pop");
         zanvk::SetStandardSpriteProjection(false);
@@ -94,6 +99,13 @@ int main(int argc, char **argv)
         glDisable(GL_CLIP_PLANE0);
         glClearColor(0,0,1,1);glClear(GL_COLOR_BUFFER_BIT);glEnable(GL_CULL_FACE);glFrontFace(GL_CCW);
         glColor4f(1,0,0,1);quad();check(false);glDisable(GL_CULL_FACE);
+        const float tl[]={0,32,0}, tr[]={32,32,0}, bl[]={0,0,0}, br[]={32,0,0};
+        for (bool textured : {false, true})
+        {
+            glClear(GL_COLOR_BUFFER_BIT);
+            zanvk::DrawSprite(bl, br, tl, tr, 0, 1, 0, 1, textured);
+            check(false);
+        }
         // Two disjoint ranges in an interleaved VBO, with a hidden fan between them.
         const float flats[][5] = {
             {}, {0,0}, {16,0}, {16,32}, {0,32}, {}, {}, {},

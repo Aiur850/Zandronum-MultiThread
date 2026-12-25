@@ -327,7 +327,8 @@ public:
 
 public:
 
-	void Draw(int pass);
+	struct Quad;
+	void Draw(int pass, Quad *prepared = nullptr);
 	void PutSprite(bool translucent);
 	void Process(AActor* thing,sector_t * sector);
 	void ProcessParticle (particle_t *particle, sector_t *sector);//, int shade, int fakeside)

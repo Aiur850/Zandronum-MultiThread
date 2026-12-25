@@ -54,6 +54,26 @@ int main()
         list.Append(b, zanvk::Primitive::Quads, quad, std::span(block).first(32));
         Require(list.Vertices().back().parameters == 96, "A matching prefix reused a different size block");
         list.Clear();
+        // Alternating sprite states must keep exact bytes across growth,
+        // collisions, an intervening empty draw and a list reset.
+        std::array<std::byte, 960> effect{};
+        for (unsigned i = 0; i < 1024; ++i)
+        {
+            effect[944] = std::byte(i % 2);
+            list.Append(i % 2 ? a : b, zanvk::Primitive::TriangleStrip, quad, effect);
+            Require(list.Vertices().back().parameters == (i % 2) * effect.size(), "Lost alternating effect");
+        }
+        Require(list.Parameters().size() == 2 * effect.size() && list.Batches().size() == 1024,
+                "Nonadjacent reuse changed submission order or grew storage");
+        list.Append(a, zanvk::Primitive::Quads, quad, {});
+        effect[0] = std::byte{1};
+        list.Append(a, zanvk::Primitive::TriangleStrip, quad, effect);
+        Require(list.Vertices().back().parameters == 2 * effect.size(), "Hash collision reused a different matrix");
+        list.Clear();
+        list.Append(a, zanvk::Primitive::TriangleStrip, quad, effect);
+        Require(list.Vertices().back().parameters == 0 && list.Parameters().size() == effect.size(),
+                "Reused stale offsets after flush");
+        list.Clear();
         list.Append(a, zanvk::Primitive::TriangleStrip, quad, {});
         std::array<uint32_t, 6> strip{0, 1, 2, 2, 1, 3};
         Require(std::memcmp(list.Indices().data(), strip.data(), sizeof(strip)) == 0, "Triangle-strip winding changed");

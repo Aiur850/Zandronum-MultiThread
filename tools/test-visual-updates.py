@@ -26,6 +26,10 @@ def function(text, signature):
 code = r'''
 #define _USE_MATH_DEFINES
 #include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <vector>
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <random>
@@ -73,7 +77,14 @@ struct FLightNode
 {
     void *lightsource;
     FLightNode *nextTarget;
+    FLightNode **prevTarget, *nextLight, **prevLight;
+    void *targ;
 };
+struct {
+    FLightNode nodes[1600];
+    unsigned count;
+    FLightNode *GetNew() { return &nodes[count++]; }
+} freelist;
 FLightNode *DeleteLightNode(FLightNode *n) { return n->nextTarget; }
 struct AActor
 {
@@ -119,17 +130,38 @@ bool entersLightLoop(Actor *actor,bool l) {
 '''
 
 for name, baseline in [('old', True), ('current', False)]:
-    draw = function(source('scene/gl_sprite.cpp', baseline), 'void GLSprite::Draw(')
-    start = draw.index('float xcenter')
-    end = draw.index('\n', draw.index('v4 = mat * Vector', start))
+    sprite = source('scene/gl_sprite.cpp', baseline)
     light = source('dynlights/a_dynlight.cpp', baseline)
-    link = 'void LinkLight();' if baseline else 'void LinkLight(subsector_t *start = nullptr);'
-    code += '\nnamespace ' + name + ' {\n' + r'''
+    code += '\nnamespace ' + name + ' {\n'
+    if baseline:
+        draw = function(sprite, 'void GLSprite::Draw(')
+        start = draw.index('float xcenter')
+        end = draw.index('\n', draw.index('v4 = mat * Vector', start))
+        code += r'''
     Quad billboard(const View *GLRenderer,float x1,float y1,float z1,float x2,float y2,float z2) {
         Quad q;
         auto &[v1,v2,v3,v4]=q.v;
 ''' + draw[start:end] + '\n        return q;\n    }\n'
-    code += 'struct ADynamicLight : Light { void UpdateLocation(); ' + link + ' };\n'
+        code += 'struct ADynamicLight : Light { void UpdateLocation(); void LinkLight(); };\n'
+    else:
+        code += r'''
+    struct GLSprite { float x1,y1,z1,x2,y2,z2; struct Quad; };
+    const View *GLRenderer;
+''' + function(sprite, 'static const Matrix3x4 &BillboardRotation(') + '\n'
+        code += function(sprite, 'struct GLSprite::Quad') + r''';
+    Quad billboard(const View *view,float x1,float y1,float z1,float x2,float y2,float z2) {
+        GLRenderer = view;
+        GLSprite::Quad q;
+        q.Prepare({x1,y1,z1,x2,y2,z2}, &BillboardRotation());
+        return {{q.v1,q.v2,q.v3,q.v4}};
+    }
+    struct ADynamicLight : Light {
+        struct LinkIndex;
+        void UpdateLocation();
+        void LinkLight(subsector_t *start = nullptr);
+        void CollectWithinRadius(subsector_t *s, float d, LinkIndex &) { Light::CollectWithinRadius(s,d); }
+    };
+''' + function(light, 'struct ADynamicLight::LinkIndex') + ';\n'
     for method in ('UpdateLocation', 'LinkLight'):
         code += function(light, 'void ADynamicLight::' + method + '(') + '\n'
     code += '}\n'
@@ -148,6 +180,35 @@ int main()
     actor.state = nullptr;
     if (entersLightLoop(&actor, true)) return 1;
 
+    // More targets than index slots, with repeats and two independent lists.
+    current::ADynamicLight test{};
+    FLightNode *threads[1200]{}, *heads[2]{};
+    for (int pass=0; pass<3; ++pass)
+    {
+        current::ADynamicLight::LinkIndex index;
+        for (auto *h : heads) index.Mark(h);
+        for (int j=0; j<1200; ++j)
+        {
+            int i = pass == 1 ? 1199-j : j;
+            if (pass == 2 && i % 5 == 0) continue;
+            index.Add(threads[i], &threads[i], &test, heads[i%2]);
+            index.Add(threads[i], &threads[i], &test, heads[i%2]);
+        }
+        if (freelist.count != 1200) return 1;
+        for (int k=0; k<2; ++k)
+        {
+            auto **prev = &heads[k];
+            for (int i=1198+k; i>=0; i-=2)
+            {
+                auto *node = *prev;
+                if (node != threads[i] || node->prevTarget != prev || node->prevLight != &threads[i] ||
+                    node->targ != &threads[i] || node->nextLight ||
+                    node->lightsource != ((pass == 2 && i % 5 == 0) ? nullptr : &test)) return 1;
+                prev = &node->nextTarget;
+            }
+            if (*prev) return 1;
+        }
+    }
     std::mt19937 rng(323);
     auto xy = [&]() { return int(rng() % 2000000000) - 1000000000; };
     for (int i = 0; i < 8192; ++i)

@@ -98,7 +98,8 @@ public:
 
 private:
 	float DistToSeg(seg_t *seg);
-	void CollectWithinRadius(subsector_t *subSec, float radius);
+	struct LinkIndex;
+	void CollectWithinRadius(subsector_t *subSec, float radius, LinkIndex &index);
 
 protected:
 	fixed_t m_offX, m_offY, m_offZ;

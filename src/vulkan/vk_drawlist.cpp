@@ -9,6 +9,8 @@ namespace zanvk
 void DrawList::Clear()
 {
     vertices.clear(); indices.clear(); parameters.clear(); batches.clear();
+    previous = {};
+    recent.fill({});
 }
 
 void DrawList::Append(const DrawKey &key, Primitive primitive, std::span<const Vertex> input,
@@ -44,12 +46,33 @@ void DrawList::Append(const DrawKey &key, Primitive primitive, std::span<const V
     default: throw std::invalid_argument("Unsupported native draw primitive");
     }
     if (!indexCount) return;
-    // Adjacent sprites often change texture or vertex color while sharing all
-    // shader parameters. Offsets remain valid across buffer reallocations.
-    const size_t previous = vertices.empty() ? 0 : vertices.back().parameters;
-    const bool reuse = !data.empty() && data.size() == parameters.size() - previous &&
-        std::memcmp(parameters.data() + previous, data.data(), data.size()) == 0;
-    const size_t offset = reuse ? previous : (parameters.size() + 15) & ~size_t(15);
+    // Translucent sprites often alternate between a few effects. Reuse the
+    // immutable bytes, never reorder the draws. Sample the varying uniform
+    // tail to pick a slot, then compare the entire block including matrices.
+    auto matches = [&](ParameterBlock block) {
+        return block.size == data.size() && block.offset <= parameters.size() &&
+            block.size <= parameters.size() - block.offset &&
+            std::memcmp(parameters.data() + block.offset, data.data(), block.size) == 0;
+    };
+    ParameterBlock *slot = nullptr;
+    bool reuse = !data.empty() && matches(previous);
+    size_t offset = previous.offset;
+    if (!reuse && data.size() >= 256 && count == 4 && primitive == Primitive::TriangleStrip)
+    {
+        uint32_t hash = 0;
+        for (size_t i = 256; i > 0; i -= 16)
+        {
+            uint32_t word;
+            std::memcpy(&word, data.data() + data.size() - i, sizeof(word));
+            hash = hash * 31 + word;
+        }
+        // Use the high bits of the mixed hash for the 128 slots.
+        static_assert(std::tuple_size_v<decltype(recent)> == 128);
+        slot = &recent[(hash * 2654435761u) >> 25];
+        reuse = matches(*slot);
+        if (reuse) offset = slot->offset;
+    }
+    if (!reuse) offset = (parameters.size() + 15) & ~size_t(15);
     if (count > maxIndex || vertices.size() > maxIndex - count ||
         indexCount > maxIndex || indices.size() > maxIndex - indexCount ||
         offset > maxIndex || data.size() > maxIndex - offset)
@@ -72,6 +95,8 @@ void DrawList::Append(const DrawKey &key, Primitive primitive, std::span<const V
         parameters.resize(offset, std::byte{0});
         parameters.insert(parameters.end(), data.begin(), data.end());
     }
+    previous = {paramOffset, static_cast<uint32_t>(data.size())};
+    if (slot) *slot = previous;
     vertices.insert(vertices.end(), input.begin(), input.end());
     for (size_t i = base; i < vertices.size(); ++i) vertices[i].parameters = paramOffset;
     auto emit = [&](size_t n) { indices.push_back(base + static_cast<uint32_t>(n)); };

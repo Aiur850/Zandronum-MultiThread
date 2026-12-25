@@ -35,6 +35,7 @@
 **
 */
 
+#include <cstdint>
 #include "templates.h"
 #include "m_random.h"
 #include "p_local.h"
@@ -425,53 +426,63 @@ size_t ADynamicLight::PointerSubstitution (DObject *old, DObject *notOld)
 
 //=============================================================================
 //
-// These have been copied from the secnode code and modified for the light links
-//
-// P_AddSecnode() searches the current list to see if this sector is
-// already there. If not, it adds a sector node at the head of the list of
-// sectors this object appears in. This is called when creating a list of
-// nodes that will get linked in later. Returns a pointer to the new node.
+// LinkLight owns this temporary index for one traversal. Both target lists
+// keep their original order, including new links at the head. A full probe
+// falls back to the original list, even on exceptionally large light radii.
 //
 //=============================================================================
 static FreeList<FLightNode> freelist;
 
-FLightNode * AddLightNode(FLightNode ** thread, void * linkto, ADynamicLight * light, FLightNode *& nextnode)
+struct ADynamicLight::LinkIndex
 {
-	FLightNode * node;
+	FLightNode *slots[256]{};
 
-	node = nextnode;
-	while (node)
-    {
-		if (node->targ==linkto)   // Already have a node for this sector?
+	FLightNode **Slot(void *target)
+	{
+		const auto hash = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(target) >> 3) * 2654435761u;
+		for (unsigned n = 0; n < 4; ++n)
 		{
-			node->lightsource = light; // Yes. Setting m_thing says 'keep it'.
-			return(nextnode);
+			auto &slot = slots[((hash >> 24) + n) & 255];
+			if (!slot || slot->targ == target) return &slot;
 		}
-		node = node->nextTarget;
-    }
+		return nullptr;
+	}
 
-	// Couldn't find an existing node for this sector. Add one at the head
-	// of the list.
-	
-	node = freelist.GetNew();
-	
-	node->targ = linkto;
-	node->lightsource = light; 
+	void Mark(FLightNode *head)
+	{
+		for (auto *node = head; node; node = node->nextTarget)
+		{
+			node->lightsource = nullptr;
+			if (auto **slot = Slot(node->targ)) *slot = node;
+		}
+	}
 
-	node->prevTarget = &nextnode; 
-	node->nextTarget = nextnode;
+	void Add(FLightNode *&thread, void *target, ADynamicLight *light, FLightNode *&head)
+	{
+		auto **slot = Slot(target);
+		auto *node = slot ? *slot : head;
+		while (node && node->targ != target) node = node->nextTarget;
+		if (node)
+		{
+			node->lightsource = light;
+			return;
+		}
 
-	if (nextnode) nextnode->prevTarget = &node->nextTarget;
-	
-	// Add new node at head of sector thread starting at s->touching_thinglist
-	
-	node->prevLight = thread;  	
-	node->nextLight = *thread; 
-	if (node->nextLight) node->nextLight->prevLight=&node->nextLight;
-	*thread = node;
-	return(node);
-}
+		node = freelist.GetNew();
+		node->targ = target;
+		node->lightsource = light;
+		node->prevTarget = &head;
+		node->nextTarget = head;
+		if (head) head->prevTarget = &node->nextTarget;
+		head = node;
 
+		node->prevLight = &thread;
+		node->nextLight = thread;
+		if (thread) thread->prevLight = &node->nextLight;
+		thread = node;
+		if (slot) *slot = node;
+	}
+};
 
 //=============================================================================
 //
@@ -539,7 +550,7 @@ float ADynamicLight::DistToSeg(seg_t *seg)
 //
 //==========================================================================
 
-void ADynamicLight::CollectWithinRadius(subsector_t *subSec, float radius)
+void ADynamicLight::CollectWithinRadius(subsector_t *subSec, float radius, LinkIndex &index)
 {
 	if (!subSec) return;
 
@@ -547,7 +558,7 @@ void ADynamicLight::CollectWithinRadius(subsector_t *subSec, float radius)
 
 	subSec->validcount = ::validcount;
 
-	touching_subsectors = AddLightNode(&subSec->lighthead[additive], subSec, this, touching_subsectors);
+	index.Add(subSec->lighthead[additive], subSec, this, touching_subsectors);
 
 	for (unsigned int i = 0; i < subSec->numlines; i++)
 	{
@@ -559,8 +570,7 @@ void ADynamicLight::CollectWithinRadius(subsector_t *subSec, float radius)
 			if (DMulScale32 (y-seg->v1->y, seg->v2->x-seg->v1->x, seg->v1->x-x, seg->v2->y-seg->v1->y) <=0)
 			{
 				seg->linedef->validcount=validcount;
-				touching_sides = AddLightNode(&seg->sidedef->lighthead[additive], 
-											  seg->sidedef, this, touching_sides);
+				index.Add(seg->sidedef->lighthead[additive], seg->sidedef, this, touching_sides);
 			}
 		}
 
@@ -573,7 +583,7 @@ void ADynamicLight::CollectWithinRadius(subsector_t *subSec, float radius)
 				// check distance from x/y to seg and if within radius add opposing subsector (lather/rinse/repeat)
 				if (DistToSeg(seg) <= radius)
 				{
-					CollectWithinRadius(sub, radius);
+					CollectWithinRadius(sub, radius, index);
 				}
 			}
 		}
@@ -588,21 +598,9 @@ void ADynamicLight::CollectWithinRadius(subsector_t *subSec, float radius)
 
 void ADynamicLight::LinkLight(subsector_t *start)
 {
-	// mark the old light nodes
-	FLightNode * node;
-	
-	node = touching_sides;
-	while (node)
-    {
-		node->lightsource = NULL;
-		node = node->nextTarget;
-    }
-	node = touching_subsectors;
-	while (node)
-    {
-		node->lightsource = NULL;
-		node = node->nextTarget;
-    }
+	LinkIndex index;
+	index.Mark(touching_sides);
+	index.Mark(touching_subsectors);
 
 	if (radius>0)
 	{
@@ -612,14 +610,12 @@ void ADynamicLight::LinkLight(subsector_t *start)
 		if (subSec)
 		{
 			float fradius = FIXED2FLOAT(radius);
-			CollectWithinRadius(subSec, fradius*fradius);
+			CollectWithinRadius(subSec, fradius*fradius, index);
 		}
 	}
 		
-	// Now delete any nodes that won't be used. These are the ones where
-	// m_thing is still NULL.
-	
-	node = touching_sides;
+	// Delete old links that the traversal did not reclaim.
+	FLightNode *node = touching_sides;
 	while (node)
 	{
 		if (node->lightsource == NULL)

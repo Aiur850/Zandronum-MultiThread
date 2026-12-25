@@ -59,5 +59,8 @@ private:
     std::vector<uint32_t> indices;
     std::vector<std::byte> parameters;
     std::vector<Batch> batches;
+    struct ParameterBlock { uint32_t offset = 0, size = 0; };
+    ParameterBlock previous{};
+    std::array<ParameterBlock, 128> recent{};
 };
 }

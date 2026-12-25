@@ -681,18 +681,9 @@ static int untouched(line_t *ld, FCheckPosition &tm)
 //==========================================================================
 
 static // killough 3/26/98: make static
-bool PIT_CheckLine(line_t *ld, const FBoundingBox &box, FCheckPosition &tm)
+bool PIT_CheckLine(line_t *ld, FCheckPosition &tm)
 {
 	bool rail = false;
-
-	if (box.Right() <= ld->bbox[BOXLEFT]
-		|| box.Left() >= ld->bbox[BOXRIGHT]
-		|| box.Top() <= ld->bbox[BOXBOTTOM]
-		|| box.Bottom() >= ld->bbox[BOXTOP])
-		return true;
-
-	if (box.BoxOnLineSide(ld) != -1)
-		return true;
 
 	// A line has been hit
 	/*
@@ -1607,19 +1598,21 @@ static bool P_CheckPositionImpl(AActor *thing, fixed_t x, fixed_t y, FCheckPosit
 
 	bool good = true;
 
-	while ((ld = it.Next()))
+	// A line special can change the player state. Recheck it after each
+	// contact. Unrestricted spectators collect even non-crossing specials.
+	for (;;)
 	{
-		// [AK] Spectators without physical restrictions should only be executing
-		// line specials if they reached this point.
 		if (P_IsSpectatorUnrestricted(thing))
 		{
-			if (ld->special)
-				spechit.Push(ld);
-
-			continue;
+			while ((ld = it.Next()))
+				if (ld->special)
+					spechit.Push(ld);
+			break;
 		}
-
-		good &= PIT_CheckLine(ld, box, tm);
+		ld = it.NextCrossing(box);
+		if (!ld)
+			break;
+		good &= PIT_CheckLine(ld, tm);
 	}
 	if (!good)
 	{
@@ -6993,19 +6986,8 @@ void P_CreateSecNodeList(AActor *thing, fixed_t x, fixed_t y)
 	FBlockLinesIterator it(box);
 	line_t *ld;
 
-	while ((ld = it.Next()))
+	while ((ld = it.NextCrossing(box)))
 	{
-		if (box.Right() <= ld->bbox[BOXLEFT] ||
-			box.Left() >= ld->bbox[BOXRIGHT] ||
-			box.Top() <= ld->bbox[BOXBOTTOM] ||
-			box.Bottom() >= ld->bbox[BOXTOP])
-			continue;
-
-		if (box.BoxOnLineSide(ld) != -1)
-			continue;
-
-		// This line crosses through the object.
-
 		// Collect the sector(s) from the line and add to the
 		// sector_list you're examining. If the Thing ends up being
 		// allowed to move to this position, then the sector_list

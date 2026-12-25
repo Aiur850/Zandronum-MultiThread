@@ -37,6 +37,8 @@
 **---------------------------------------------------------------------------
 **
 */
+#include "render_sprite_sort.h"
+#include "r_parallel.h"
 #include "gl/system/gl_system.h"
 #include "p_local.h"
 #include "p_effect.h"
@@ -106,69 +108,173 @@ void gl_SetRenderStyle(FRenderStyle style, bool drawopaque, bool allowcolorblend
 
 CVAR(Bool, gl_nolayer, false, 0)
 
-//==========================================================================
-//
-// 
-//
-//==========================================================================
-void GLSprite::Draw(int pass)
+EXTERN_CVAR(Bool, r_render_validate)
+
+// The owner captures a single rotation for each camera, portal or mirror.
+static const Matrix3x4 &BillboardRotation()
+{
+	const float yaw = GLRenderer->mAngles.Yaw;
+	const float pitch = GLRenderer->mAngles.Pitch;
+	static thread_local struct
+	{
+		bool valid;
+		float yaw, pitch;
+		Matrix3x4 rotation;
+	} cache{};
+	if (!cache.valid || cache.yaw != yaw || cache.pitch != pitch)
+	{
+		const float angleRad = DEG2RAD(270. - yaw);
+		cache.rotation.MakeIdentity();
+		cache.rotation.Rotate(-sin(angleRad), 0, cos(angleRad), -pitch);
+		cache.yaw = yaw;
+		cache.pitch = pitch;
+		cache.valid = true;
+	}
+	return cache.rotation;
+}
+
+static bool RotateSprite(const GLSprite &s)
+{
+	return (s.particle && gl_billboard_particles) ||
+		(!(s.actor && s.actor->renderflags & RF_FORCEYBILLBOARD) &&
+		 (gl_billboard_mode == 1 || (s.actor && s.actor->renderflags & RF_FORCEXYBILLBOARD)));
+}
+
+struct GLSprite::Quad
+{
+	Vector v1, v2, v3, v4;
+	bool rotate, outside;
+
+	void Prepare(const GLSprite &s, const Matrix3x4 *rotation)
+	{
+		v1 = Vector(s.x1, s.z1, s.y1);
+		v2 = Vector(s.x2, s.z1, s.y2);
+		v3 = Vector(s.x1, s.z2, s.y1);
+		v4 = Vector(s.x2, s.z2, s.y2);
+		if (!rotation) return;
+
+		const float x = (s.x1 + s.x2)*0.5;
+		const float y = (s.y1 + s.y2)*0.5;
+		const float z = (s.z1 + s.z2)*0.5;
+		Matrix3x4 mat = *rotation;
+		mat.SetTranslation(x, z, y);
+		mat.Translate(-x, -z, -y);
+		v1 = mat * v1;
+		v2 = mat * v2;
+		v3 = mat * v3;
+		v4 = mat * v4;
+	}
+};
+
+bool GLDrawList::DrawSpriteBatch()
+{
+#ifndef ZAN_HAS_VULKAN
+	return false;
+#else
+	zanvk::SpriteView view;
+	if (!zanvk::GetSpriteView(view)) return false;
+
+	// Strictly increasing indices exclude split sprites and ambiguous ties.
+	// Models can change the projection. Particles have no actor sort index.
+	const unsigned count = sprites.Size();
+	if (count == 0) return false;
+	const GLSprite *input = &sprites[0];
+	// A nested view must not resize an outer view's scratch space.
+	static bool inBatch = false;
+	if (inBatch) return false;
+	struct BatchGuard
+	{
+		BatchGuard() { inBatch = true; }
+		~BatchGuard() { inBatch = false; }
+	} guard;
+	static std::vector<GLSprite::Quad> quads;
+	static std::vector<RenderSpriteKey> keys;
+	quads.resize(count);
+	int low = input[0].depth, high = low;
+	for (unsigned i = 0; i < count; ++i)
+	{
+		const auto &s = input[i];
+		if (!s.actor || s.modelframe || (i && s.index <= input[i-1].index)) return false;
+		low = (std::min)(low, s.depth);
+		high = (std::max)(high, s.depth);
+		quads[i].rotate = RotateSprite(s);
+	}
+	// Preserve the original sort fallback even if culling removes an extreme.
+	if (int64_t(high) - low > INT_MAX || int64_t(input[count-1].index) - input[0].index > INT_MAX)
+		return false;
+
+	// Workers read only frozen coordinates and view matrices. All actor
+	// access, lighting, texture binding and submission stay on the owner.
+	const Matrix3x4 rotation = BillboardRotation();
+	constexpr unsigned chunk = 256;
+	auto *output = quads.data();
+	GetRenderWorkers().Run((count + chunk - 1) / chunk, [&](size_t group)
+	{
+		const size_t end = std::min<size_t>((group + 1) * chunk, count);
+		for (size_t i = group * chunk; i < end; ++i)
+		{
+			auto &q = output[i];
+			q.Prepare(input[i], q.rotate ? &rotation : nullptr);
+			q.outside = view.Outside(&q.v1[0], &q.v2[0], &q.v3[0], &q.v4[0]);
+		}
+	});
+
+	keys.clear();
+	for (unsigned i = 0; i < count; ++i)
+	{
+		auto &q = quads[i];
+		if (r_render_validate)
+		{
+			GLSprite::Quad check;
+			check.rotate = RotateSprite(input[i]);
+			check.Prepare(input[i], check.rotate ? &rotation : nullptr);
+			if (check.v1 != q.v1 || check.v2 != q.v2 || check.v3 != q.v3 || check.v4 != q.v4 ||
+				q.outside != zanvk::OutsideSpriteView(&check.v1[0], &check.v2[0], &check.v3[0], &check.v4[0]))
+				I_FatalError("Parallel sprite preparation differs from serial projection");
+		}
+		if (!q.outside) keys.push_back({input[i].depth, input[i].index, &q});
+	}
+	const bool ascending = (i_compatflags & COMPATF_SPRITESORT) != 0;
+	if (!SortRenderSprites(keys, ascending)) return false;
+	if (r_render_validate)
+	{
+		for (size_t i = 1; i < keys.size(); ++i)
+		{
+			const auto &a = keys[i-1], &b = keys[i];
+			if (a.depth < b.depth || (a.depth == b.depth && (ascending ? a.index >= b.index : a.index <= b.index)))
+				I_FatalError("Parallel sprite order differs from serial order");
+		}
+	}
+	const auto visible = static_cast<unsigned>(keys.size());
+	R_RecordRenderSort(visible, true, r_render_validate ? visible : 0);
+	RenderSprite.Clock();
+	for (const auto &key : keys)
+	{
+		auto *q = static_cast<GLSprite::Quad *>(key.node);
+		sprites[static_cast<unsigned>(q - output)].Draw(GLPASS_TRANSLUCENT, q);
+	}
+	RenderSprite.Unclock();
+	return true;
+#endif
+}
+
+void GLSprite::Draw(int pass, Quad *prepared)
 {
 	if (pass!=GLPASS_PLAIN && pass != GLPASS_ALL && pass!=GLPASS_TRANSLUCENT) return;
 
-	Vector v1, v2, v3, v4;
-	if (!modelframe)
+	Quad local;
+	if (!prepared)
 	{
-		// [BB] Billboard stuff
-		const bool drawWithXYBillboard = ( (particle && gl_billboard_particles) || (!(actor && actor->renderflags & RF_FORCEYBILLBOARD)
-		                                   && (gl_billboard_mode == 1 || (actor && actor->renderflags & RF_FORCEXYBILLBOARD ))) );
-		if (drawWithXYBillboard)
+		prepared = &local;
+		if (!modelframe)
 		{
-			// Rotate the sprite about the vector starting at the center of the sprite
-			// triangle strip and with direction orthogonal to where the player is looking
-			// in the x/y plane.
-			float xcenter = (x1 + x2)*0.5;
-			float ycenter = (y1 + y2)*0.5;
-			float zcenter = (z1 + z2)*0.5;
-			// A view shares its billboard rotation. Check both angles on each
-			// draw so camera changes, portals and mirrors use the current view.
-			const float yaw = GLRenderer->mAngles.Yaw;
-			const float pitch = GLRenderer->mAngles.Pitch;
-			static thread_local struct
-			{
-				bool valid;
-				float yaw, pitch;
-				Matrix3x4 rotation;
-			} cache{};
-			if (!cache.valid || cache.yaw != yaw || cache.pitch != pitch)
-			{
-				const float angleRad = DEG2RAD(270. - yaw);
-				cache.rotation.MakeIdentity();
-				cache.rotation.Rotate(-sin(angleRad), 0, cos(angleRad), -pitch);
-				cache.yaw = yaw;
-				cache.pitch = pitch;
-				cache.valid = true;
-			}
-
-			Matrix3x4 mat = cache.rotation;
-			mat.SetTranslation(xcenter, zcenter, ycenter);
-			mat.Translate(-xcenter, -zcenter, -ycenter);
-			v1 = mat * Vector(x1, z1, y1);
-			v2 = mat * Vector(x2, z1, y2);
-			v3 = mat * Vector(x1, z2, y1);
-			v4 = mat * Vector(x2, z2, y2);
-		}
-		else
-		{
-			v1 = Vector(x1, z1, y1);
-			v2 = Vector(x2, z1, y2);
-			v3 = Vector(x1, z2, y1);
-			v4 = Vector(x2, z2, y2);
+			local.Prepare(*this, RotateSprite(*this) ? &BillboardRotation() : nullptr);
+#ifdef ZAN_HAS_VULKAN
+			if (zanvk::OutsideSpriteView(&local.v1[0], &local.v2[0], &local.v3[0], &local.v4[0])) return;
+#endif
 		}
 	}
-#ifdef ZAN_HAS_VULKAN
-	if (!modelframe && zanvk::OutsideSpriteView(&v1[0], &v2[0], &v3[0], &v4[0]))
-		return;
-#endif
+	auto &v1 = prepared->v1, &v2 = prepared->v2, &v3 = prepared->v3, &v4 = prepared->v4;
 
 	// Hack to enable bright sprites in faded maps
 	uint32 backupfade = Colormap.FadeColor.d;
@@ -308,6 +414,14 @@ void GLSprite::Draw(int pass)
 		gl_RenderState.Apply();
 		auto drawStrip = [&]()
 		{
+#ifdef ZAN_HAS_VULKAN
+			if (zanvk::Active())
+			{
+				zanvk::DrawSprite(&v1[0], &v2[0], &v3[0], &v4[0],
+					gltexture ? ul : 0, gltexture ? ur : 0, gltexture ? vt : 0, gltexture ? vb : 0, gltexture != nullptr);
+				return;
+			}
+#endif
 			glBegin(GL_TRIANGLE_STRIP);
 			if (gltexture)
 			{

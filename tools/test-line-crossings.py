@@ -1,9 +1,9 @@
-"""Compare floor/ceiling and teleport line scans against commit 789ce07 on synthetic blockmaps.
+"""Compare movement, floor/ceiling and teleport line scans against commit 789ce07 on synthetic blockmaps.
 
 Run python tools/test-line-crossings.py [--asan] from an x64 Developer shell
 with clang-cl on PATH. Use --cc for another compiler. Requires 789ce07 in Git.
-The test extracts both iterators and the two calling loops. It checks ordered
-line contacts and visit stamps, leaving the actual floor calculations out.
+The test extracts both iterators and the calling loops. It checks ordered
+contacts, specials and visit stamps, leaving the actual floor calculations out.
 """
 import argparse
 from pathlib import Path
@@ -42,7 +42,12 @@ def fixture(root):
             loop('void P_FindFloorCeiling('),
             '} else {',
             loop('bool P_TeleportMove('),
-            '}\n}\n}',
+            '}\nreturn true;\n}',
+            part(movement, 'bool PIT_CheckLine(', '// A line has been hit'),
+            CONTACT,
+            part(movement[movement.index('static bool P_CheckPositionImpl('):],
+                 'bool good = true;', '\n\tif (!good)'),
+            'return std::make_pair(good, spechit);\n}\n}',
         ])
 
     return '\n'.join([
@@ -71,6 +76,7 @@ struct line_t
 {
     int validcount, bbox[4], dx, dy, slopetype;
     Vertex *v1;
+    bool special;
 };
 struct LineList : std::vector<line_t *>
 {
@@ -97,6 +103,8 @@ int P_PointOnLineSide(int x, int y, const line_t *ld)
 struct FCheckPosition {};
 std::vector<std::pair<line_t *, int>> contacts;
 size_t nestedAt;
+bool spectator;
+bool P_IsSpectatorUnrestricted(void *) { return spectator; }
 """
 
 CALLBACK = r"""
@@ -110,7 +118,7 @@ CALLBACK = r"""
     return true;
 }
 
-void scan(const FBoundingBox &box, bool findFloor)
+bool scan(const FBoundingBox &box, bool findFloor)
 {
     FCheckPosition tmf;
     int flags = 7;
@@ -120,18 +128,40 @@ void scan(const FBoundingBox &box, bool findFloor)
     if (findFloor) {
 """
 
+CONTACT = r"""
+    contacts.emplace_back(ld, 0);
+    if (contacts.size() == nestedAt)
+    {
+        FBlockLinesIterator nested(1, 1, 2, 2);
+        while (nested.Next()) {}
+        spectator = true;
+    }
+    return !ld->special;
+}
+
+auto move(const FBoundingBox &box, bool startSpectating)
+{
+    spectator = startSpectating;
+    void *thing = nullptr;
+    FCheckPosition tm;
+    FBlockLinesIterator it(box);
+    LineList spechit;
+    line_t *ld;
+"""
+
 TEST = r"""
-auto run(void (*scan)(const FBoundingBox &, bool), const FBoundingBox &box, bool findFloor)
+template<class Scan>
+auto run(Scan scan, const FBoundingBox &box, bool mode)
 {
     validcount = 0;
     for (auto &ld : lines) ld.validcount = 0;
     for (auto &poly : polys) poly.validcount = 0;
     contacts.clear();
-    scan(box, findFloor);
+    auto result = scan(box, mode);
     std::vector<int> stamps{validcount};
     for (auto &ld : lines) stamps.push_back(ld.validcount);
     for (auto &poly : polys) stamps.push_back(poly.validcount);
-    return std::make_tuple(stamps, contacts);
+    return std::make_tuple(stamps, contacts, result);
 }
 
 int main()
@@ -147,6 +177,7 @@ int main()
             auto &ld = lines[i];
             auto &v = vertices[i];
             ld.v1 = &v;
+            ld.special = (trial + i) % 3 == 0;
             v.x = rng() % 384;
             v.y = rng() % 384;
             ld.dx = int(rng() % 333) - 166;
@@ -184,6 +215,15 @@ int main()
 
         FBoundingBox box{int(rng() % 512) - 64, int(rng() % 512) - 64, int(rng() % 208)};
         nestedAt = rng() % 7;
+        for (bool spectating : {false, true})
+        {
+            const auto expected = run(baseline::move, box, spectating);
+            if (run(candidate::move, box, spectating) != expected)
+            {
+                std::fprintf(stderr, "Movement mismatch at trial %d, spectator %d\n", trial, spectating);
+                return 1;
+            }
+        }
         for (bool findFloor : {false, true})
         {
             const auto expected = run(baseline::scan, box, findFloor);
@@ -196,7 +236,7 @@ int main()
             totalContacts += contacts.size();
         }
     }
-    std::printf("40000 floor and 40000 teleport scans matched including stamps and %zu contacts\n",
+    std::printf("80000 movement, 40000 floor and 40000 teleport scans matched including stamps and %zu contacts\n",
                 totalContacts);
 }
 """
