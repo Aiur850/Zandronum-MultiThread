@@ -3588,7 +3588,7 @@ void P_NightmareRespawn (AActor *mobj)
 }
 
 
-AActor *AActor::TIDHash[128];
+AActor *AActor::TIDHash[AActor::TIDBucketCount];
 
 //
 // P_ClearTidHashes
@@ -3617,7 +3617,7 @@ void AActor::AddToHash ()
 	}
 	else
 	{
-		int hash = TIDHASH (tid);
+		const unsigned hash = TIDHASH (tid);
 
 		inext = TIDHash[hash];
 		iprev = &TIDHash[hash];
@@ -3660,7 +3660,7 @@ void AActor::RemoveFromHash ()
 
 bool P_IsTIDUsed(int tid)
 {
-	AActor *probe = AActor::TIDHash[tid & 127];
+	AActor *probe = AActor::TIDHash[AActor::TIDHASH(tid)];
 	while (probe != NULL)
 	{
 		if (probe->tid == tid)
@@ -4818,9 +4818,11 @@ bool AActor::UpdateWaterLevel (fixed_t oldz, bool dosplash)
 template <typename T>
 void IDList<T>::clear( void )
 {
-	for ( unsigned int i = 0; i <= ( std::numeric_limits<unsigned short>::max )( ); i++ )
-		freeID ( i );
-
+	// Slot zero is reserved. Initialize directly since the constructor also
+	// calls clear() before any entry has a valid previous state.
+	_freeIDCount = (std::numeric_limits<unsigned short>::max)();
+	for (unsigned int i = 1; i <= _freeIDCount; ++i)
+		_entries[i] = {true, nullptr};
 	_firstFreeID = 1;
 }
 
@@ -4852,6 +4854,8 @@ void IDList<T>::useID ( const unsigned short netID, T *actor )
 		if ( ( _entries[netID].bFree == false ) && ( _entries[netID].pActor != actor ) )
 			SERVER_PrintWarning ( "IDList<T>::useID is using an already used ID.\n" );
 
+		if (_entries[netID].bFree)
+			--_freeIDCount;
 		_entries[netID].bFree = false;
 		_entries[netID].pActor = actor;
 	}
@@ -4864,33 +4868,30 @@ void CountActors ( ); // [BB]
 template <typename T>
 unsigned short IDList<T>::getNewID( void )
 {
-	// Actor's network ID is the first availible net ID.
-	unsigned short id = _firstFreeID;
+	// The allocator must find a successor before handing out the current ID.
+	// A rebuild or an explicit assignment can also occupy the cursor itself.
+	// On exhaustion the old full-circle search returned to the same cursor.
+	const unsigned short id = _firstFreeID;
+	if (_freeIDCount <= (_entries[id].bFree ? 1u : 0u))
+	{
+		if (NETWORK_GetState() == NETSTATE_SERVER)
+		{
+			Printf("ACTOR_GetNewNetID: Network ID limit reached (>=%u actors)\n", (std::numeric_limits<unsigned short>::max)());
+			CountActors();
+			I_Error("Network ID limit reached (>=%u actors)!\n", (std::numeric_limits<unsigned short>::max)());
+		}
+		return 0;
+	}
 
 	do
 	{
-		if ( _firstFreeID == ( std::numeric_limits<unsigned short>::max )( ))
+		if (_firstFreeID == (std::numeric_limits<unsigned short>::max)())
 			_firstFreeID = 1;
 		else
-			_firstFreeID++;
+			++_firstFreeID;
+	} while (!_entries[_firstFreeID].bFree);
 
-		if ( _firstFreeID == id )
-		{
-			// [BB] In case there is no free netID, the server has to abort the current game.
-			if ( NETWORK_GetState( ) == NETSTATE_SERVER )
-			{
-				// [BB] We can only spawn (MAX_NETID-2) actors with netID, because ID zero is reserved and
-				// we already check that a new ID for the next actor is available when assign a net ID.
-				Printf( "ACTOR_GetNewNetID: Network ID limit reached (>=%u actors)\n", ( std::numeric_limits<unsigned short>::max )( ));
-				CountActors ( );
-				I_Error ("Network ID limit reached (>=%u actors)!\n", ( std::numeric_limits<unsigned short>::max )( ));
-			}
-
-			return ( 0 );
-		}
-	} while ( _entries[_firstFreeID].bFree == false );
-
-	return ( id );
+	return id;
 }
 
 template class IDList<AActor>;

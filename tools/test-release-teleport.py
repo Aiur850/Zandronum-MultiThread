@@ -47,6 +47,11 @@ struct AActor:DThinker {
     sector_t *Sector;
     AActor(sector_t *s,bool dest):Sector(s){teleport=dest;}
 };
+// This fixture does not run the particle pass.
+static constexpr bool EffectScanRequired=true;
+static const PClass *FreshCheckType;
+static DThinker *CheckedThrough[MAX_STATNUM+1];
+static TArray<AActor *> EffectActors;
 static std::vector<AActor> actors;
 struct FThinkerList {
     DThinker head,*Sentinel=&head;

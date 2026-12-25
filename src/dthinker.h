@@ -84,7 +84,8 @@ public:
 	static void CollectTeleportDests(TArray<AActor *> &out);
 	// Runtime writes that enable an effect must request a scan. Clearing is safe.
 	static void RequireEffectScan();
-	static bool NeedsEffectScan();
+	// Valid for the current effects pass only. Null requests a full iteration.
+	static const TArray<AActor *> *GetEffectActors();
 
 private:
 	enum no_link_type { NO_LINK };

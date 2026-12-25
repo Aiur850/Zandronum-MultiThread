@@ -168,6 +168,11 @@ IMPLEMENT_CLASS (DThinker)
 DThinker *NextToThink;
 static DThinker *NextToPrefetch;
 
+// Non-owning, in thinker iteration order. Only used on the simulation thread
+// between RunThinkers and P_RunEffects. Bound the work done on every unlink.
+static constexpr unsigned MaxEffectActors = 64;
+static TArray<AActor *> EffectActors;
+static int LastEffectStat;
 static bool EffectScanRequired = true;
 
 void DThinker::RequireEffectScan()
@@ -175,13 +180,13 @@ void DThinker::RequireEffectScan()
 	EffectScanRequired = true;
 }
 
-bool DThinker::NeedsEffectScan()
+const TArray<AActor *> *DThinker::GetEffectActors()
 {
-	if (EffectScanRequired) return true;
+	if (EffectScanRequired) return nullptr;
 	// Special processing between the two passes can spawn more thinkers.
 	for (int stat = STAT_FIRST_THINKING; stat <= MAX_STATNUM; ++stat)
-		if (FreshThinkers[stat].GetHead()) return true;
-	return false;
+		if (FreshThinkers[stat].GetHead()) return nullptr;
+	return &EffectActors;
 }
 
 // ACS ThingCount reads all eligibility fields on every call. Only cache
@@ -195,6 +200,12 @@ struct FActorMatches
 static FActorMatches ActorMatches[64];
 static bool HaveActorMatches;
 
+// Repeated ACS counts during mass deaths often look for a class that isn't
+// present. Keep only the prefix known to contain no matches for the most
+// recent class. Fresh thinkers are appended, so the suffix stays live.
+static const PClass *FreshCheckType;
+static DThinker *CheckedThrough[MAX_STATNUM + 1];
+
 static FActorMatches &MatchesFor(const PClass *type)
 {
 	return ActorMatches[unsigned(type->TypeName.GetIndex()) % countof(ActorMatches)];
@@ -202,6 +213,7 @@ static FActorMatches &MatchesFor(const PClass *type)
 
 static void ClearActorMatches()
 {
+	FreshCheckType = nullptr;
 	for (auto &entry : ActorMatches)
 	{
 		entry.type = nullptr;
@@ -228,12 +240,29 @@ void DThinker::CollectExactActors(const PClass *type, TArray<AActor *> &out)
 		HaveActorMatches = true;
 	}
 	for (auto *actor : entry.actors) out.Push(actor);
-	// Construction links a fresh thinker before its final class is known.
+	// Construction links thinkers before their final class is known. Inspect
+	// them here, at query time. Never skip a match, even if currently dead.
+	if (FreshCheckType != type)
+	{
+		for (auto &cursor : CheckedThrough) cursor = nullptr;
+		FreshCheckType = type;
+	}
 	for (int stat = STAT_FIRST_THINKING; stat <= MAX_STATNUM; ++stat)
 	{
 		auto &list = FreshThinkers[stat];
-		for (auto *it = list.GetHead(); it && it != list.Sentinel; it = it->NextThinker)
-			if (it->IsA(type)) out.Push(static_cast<AActor *>(it));
+		auto &cursor = CheckedThrough[stat];
+		auto *it = cursor ? cursor->NextThinker : list.GetHead();
+		bool found = false;
+		for (; it && it != list.Sentinel; it = it->NextThinker)
+		{
+			if (it->IsA(type))
+			{
+				found = true;
+				out.Push(static_cast<AActor *>(it));
+			}
+			else if (!found)
+				cursor = it;
+		}
 	}
 }
 
@@ -466,6 +495,28 @@ void DThinker::Destroy ()
 
 void DThinker::Remove()
 {
+	// Invalidate before destruction or a move, even if the effect was cleared.
+	if (!EffectScanRequired)
+	{
+		for (unsigned i = 0; i < EffectActors.Size(); ++i)
+			if (EffectActors[i] == this)
+			{
+				EffectActors[i] = nullptr;
+				break;
+			}
+	}
+
+	// A removed endpoint must never survive a promotion, stat change or GC.
+	if (FreshCheckType)
+	{
+		for (auto &cursor : CheckedThrough)
+			if (cursor == this)
+			{
+				cursor = (PrevThinker->ObjectFlags & OF_Sentinel) ? nullptr : PrevThinker;
+				break;
+			}
+	}
+
 	// Removal also precedes a promotion from the fresh list or a stat change.
 	if (HaveActorMatches)
 	{
@@ -558,6 +609,7 @@ void DThinker::MarkRoots()
 // Destroy every thinker
 void DThinker::DestroyAllThinkers ()
 {
+	RequireEffectScan();
 	ClearActorMatches();
 	TeleportDestType = nullptr;
 	int i;
@@ -579,6 +631,7 @@ void DThinker::DestroyAllThinkers ()
 // will be added back after serialization is complete.
 void DThinker::DestroyMostThinkers ()
 {
+	RequireEffectScan();
 	ClearActorMatches();
 	TeleportDestType = nullptr;
 	int i;
@@ -653,8 +706,9 @@ void DThinker::RunThinkers ()
 
 	ThinkCycles.Clock();
 
-	// Observe flags while the actors are already hot. Fresh thinkers are
-	// drained below, so any remaining effect is seen before P_RunEffects.
+	FreshCheckType = nullptr;
+	EffectActors.Clear();
+	LastEffectStat = STAT_FIRST_THINKING;
 	EffectScanRequired = NETWORK_GetState() == NETSTATE_SERVER;
 
 	// Tick every thinker left from last time
@@ -672,6 +726,7 @@ void DThinker::RunThinkers ()
 			count += TickThinkers (&FreshThinkers[i], &Thinkers[i]);
 		}
 	} while (count != 0);
+	FreshCheckType = nullptr;
 
 	ThinkCycles.Unclock();
 	ActorProfile::enabled = false;
@@ -736,23 +791,33 @@ int DThinker::TickThinkers (FThinkerList *list, FThinkerList *dest)
 			__builtin_prefetch(next->state);
 		}
 #endif
+		if (dest != NULL)
+		{
+			if (!(node->ObjectFlags & OF_JustSpawned))
+				I_Error("There is a thinker in the fresh list that has already ticked.\n");
+			node->Remove();
+			dest->AddTail(node);
+		}
+
+		// Capture after promotion, before callbacks can move or destroy the actor.
+		// Fresh passes can revisit earlier stats. Fall back to the iterator if
+		// that would change particle order, or if effects are dense.
 		if (!EffectScanRequired && node->IsKindOf(RUNTIME_CLASS(AActor)) &&
 			static_cast<AActor *>(node)->effects)
-			EffectScanRequired = true;
-		if (node->ObjectFlags & OF_JustSpawned)
 		{
-			// Leave OF_JustSpawn set until after Tick() so the ticker can check it.
-			if (dest != NULL)
-			{ // Move thinker from this list to the destination list
-				node->Remove();
-				dest->AddTail(node);
+			const int stat = int((dest ? dest : list) - Thinkers);
+			if (stat < LastEffectStat || EffectActors.Size() == MaxEffectActors)
+				RequireEffectScan();
+			else
+			{
+				EffectActors.Push(static_cast<AActor *>(node));
+				LastEffectStat = stat;
 			}
+		}
+
+		// Leave OF_JustSpawned set until after Tick() so the ticker can check it.
+		if (node->ObjectFlags & OF_JustSpawned)
 			node->PostBeginPlay();
-		}
-		else if (dest != NULL)
-		{
-			I_Error("There is a thinker in the fresh list that has already ticked.\n");
-		}
 
 		if (!(node->ObjectFlags & OF_EuthanizeMe))
 		{ // Only tick thinkers not scheduled for destruction

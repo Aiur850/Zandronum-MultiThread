@@ -908,6 +908,11 @@ void SERVER_Tick( void )
 			SERVERCONSOLE_UpdateStatistics( );
 		}
 
+		// Publish the final score after simulation and packet delivery.
+#ifdef GUI_SERVER_CONSOLE
+		SERVERCONSOLE_FlushScoreboardUpdates();
+#endif
+
 		//DObject::EndFrame ();
 	}
 /*

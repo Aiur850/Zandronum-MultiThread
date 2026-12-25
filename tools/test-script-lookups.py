@@ -1,4 +1,4 @@
-"""Differential checks for ACS counts and texture lookup against de550ff.
+"""Differential checks for ACS counts, actor IDs and texture lookup.
 
 Run with Python from an x64 Visual Studio shell with clang-cl on PATH.
 Pass --asan to check actor lifetimes and table bounds with AddressSanitizer.
@@ -34,7 +34,9 @@ def actors():
     for method in ("DestroyAllThinkers", "DestroyMostThinkers"):
         assert "ClearActorMatches();" in function(thinkers, "void DThinker::" + method)
     count = "int DLevelScript::ThingCount ("
-    return (COMMON + ACTORS + thinkers[start:end] +
+    effects = thinkers[thinkers.index("static constexpr unsigned MaxEffectActors"):
+                        thinkers.index("// ACS ThingCount")]
+    return (COMMON + ACTORS + effects + thinkers[start:end] +
             function(thinkers, "void DThinker::Remove()") +
             function(source("p_acs.cpp", True), count).replace("::ThingCount", "::Reference") +
             function(source("p_acs.cpp"), count) + EXERCISE)
@@ -58,7 +60,7 @@ template<class T> struct TArray : std::vector<T> {
 ACTORS = r"""
 #define countof(a) (sizeof(a)/sizeof(a[0]))
 #define RUNTIME_CLASS(x) (&x##Class)
-constexpr int STAT_FIRST_THINKING=2, MAX_STATNUM=5, OF_Sentinel=1;
+constexpr int STAT_FIRST_THINKING=2, MAX_STATNUM=5, OF_Sentinel=1, OF_JustSpawned=2;
 constexpr int STFL_HIDDEN_INSTEAD_OF_DESTROYED=4;
 struct PClass {
     struct Name { int n; int GetIndex() const {return n;} } TypeName;
@@ -81,6 +83,8 @@ struct DThinker {
     bool IsA(const PClass *t) const {return type==t;}
     bool IsKindOf(const PClass *t) const {return t==&AInventoryClass && type->item;}
     static void CollectExactActors(const PClass *, TArray<AActor *> &);
+    static void RequireEffectScan();
+    static const TArray<AActor *> *GetEffectActors();
     void Remove();
 };
 static DThinker *NextToThink,*NextToPrefetch;
@@ -133,16 +137,60 @@ struct DLevelScript {
 EXERCISE = r"""
 int main(){
     std::mt19937 rng(1124);
+    // Invalidations between ticking and the particle pass must not leave a stale actor.
+    assert(!DThinker::GetEffectActors());
+    EffectScanRequired=false;
+    assert(DThinker::GetEffectActors()->Size()==0);
+    AActor *effect=new AActor;
+    FreshThinkers[2].append(effect);
+    assert(!DThinker::GetEffectActors());
+    effect->Remove();
+    Thinkers[3].append(effect);
+    EffectActors.Push(effect);
+    assert((*DThinker::GetEffectActors())[0]==effect);
+    effect->Remove();
+    delete effect;
+    assert((*DThinker::GetEffectActors())[0]==nullptr);
+    DThinker::RequireEffectScan();
+    assert(!DThinker::GetEffectActors());
     DLevelScript script;
     for(int i=0;i<5;++i) types[i].TypeName.n=i ? i : 65; // 0 and 1 collide.
     types[2].replacement=&types[3];
     types[4].item=true;
+    // Check the same class repeatedly while new objects are appended, removed
+    // and promoted. The health of matches can change without a list change.
+    AInventory first, last, other;
+    first.ObjectFlags=last.ObjectFlags=other.ObjectFlags=OF_JustSpawned;
+    first.type=other.type=&types[1];
+    last.type=&types[2];
+    auto count=[&](){
+        auto n=script.ThingCount(3,-1,0,-1);
+        assert(n==script.Reference(3,-1,0,-1));
+        return n;
+    };
+    FreshThinkers[2].append(&first);
+    FreshThinkers[2].append(&other);
+    assert(count()==0 && count()==0);
+    other.Remove();
+    FreshThinkers[2].append(&last);
+    last.health=0;
+    assert(count()==0);
+    last.health=1;
+    assert(count()==1);
+    first.Remove();
+    last.Remove();
+    Thinkers[3].append(&last);
+    last.ObjectFlags=0;
+    assert(count()==1);
+    last.Remove();
+    assert(count()==0);
     AInventory *pool[120]={};
     unsigned comparisons=0;
     for(int i=0;i<10000;++i){
         auto &a=pool[rng()%120];
         if(!a){
             a=new AInventory;
+            a->ObjectFlags|=OF_JustSpawned;
             FreshThinkers[2+rng()%4].append(a);
             a->type=&types[rng()%5];
         } else if(i%5==0){
@@ -174,6 +222,158 @@ int main(){
     printf("%u actor counts matched\n",comparisons);
 }
 """
+
+def tids():
+    header = source("actor.h")
+    implementation = source("p_mobj.cpp")
+    fields = header[header.index("static constexpr unsigned TIDBucketCount"):
+                    header.index("static FSharedStringArena mStringPropertyData")]
+    return (COMMON + """
+struct AActor {
+    int tid=0;
+    AActor *inext=nullptr, **iprev=nullptr;
+    static void ClearTIDHashes();
+    void AddToHash();
+    void RemoveFromHash();
+""" + fields + "};\n" +
+            function(header, "class FActorIterator\n{") + ";\n" +
+            implementation[implementation.index("AActor *AActor::TIDHash["):
+                           implementation.index("bool P_IsTIDUsed(int tid)")] +
+            function(implementation, "bool P_IsTIDUsed(int tid)") + TID_TEST)
+
+
+TID_TEST = r"""
+int main(){
+    std::mt19937 rng(168);
+    AActor pool[512];
+    std::vector<AActor *> order;
+    int ids[]={0,1,129,257,8193,16385,-1,-8191,-32768,32767,65535,2147483647};
+    for(int i=0;i<20000;++i){
+        AActor *a=&pool[rng()%512];
+        a->RemoveFromHash();
+        order.erase(std::remove(order.begin(),order.end(),a),order.end());
+        a->tid=ids[rng()%(sizeof(ids)/sizeof(int))];
+        a->AddToHash();
+        if(a->tid) order.push_back(a);
+        for(int id:ids){
+            FActorIterator iter(id);
+            bool found=false;
+            for(auto it=order.rbegin();it!=order.rend();++it){
+                if((*it)->tid!=id) continue;
+                assert(iter.Next()==*it);
+                found=true;
+            }
+            assert(!iter.Next() && P_IsTIDUsed(id)==found);
+        }
+    }
+    AActor::ClearTIDHashes();
+    for(int id:ids) assert(!FActorIterator(id).Next() && !P_IsTIDUsed(id));
+    puts("TID membership and iteration order matched after 20000 mutations");
+}
+"""
+
+
+def netids():
+    def allocator(ref):
+        def get(path):
+            if ref:
+                return subprocess.check_output(["git", "show", "609b14d:src/" + path],
+                                               cwd=ROOT).decode("latin1")
+            return source(path)
+        header = get("actor.h")
+        impl = get("p_mobj.cpp")
+        start = header.index("template <typename T>\nclass IDList")
+        end = header.index("\n};", start) + 3
+        body = impl[impl.index("template <typename T>\nvoid IDList<T>::clear"):
+                    impl.index("template class IDList<AActor>")]
+        return header[start:end] + "\n" + body
+
+    return (COMMON + NETID_STUBS + "namespace Before {\n" + allocator(True) +
+            "}\nnamespace After {\n" + allocator(False) + "}\n" + NETID_TEST)
+
+
+NETID_STUBS = r"""
+#include <limits>
+struct Actor { unsigned short NetID; };
+static std::vector<Actor *> saved;
+template<class T> struct TThinkerIterator {
+    unsigned i=0;
+    T *Next(){return i<saved.size()?saved[i++]:nullptr;}
+};
+static bool server;
+static int warnings, reports;
+constexpr bool NETSTATE_SERVER=true;
+bool NETWORK_GetState(){return server;}
+void Printf(const char *, ...) {}
+void SERVER_PrintWarning(const char *) {++warnings;}
+void I_Error(const char *, ...) {throw 1;}
+"""
+
+
+NETID_TEST = r"""
+namespace Before { void CountActors(){++reports;} }
+namespace After { void CountActors(){++reports;} }
+
+static Before::IDList<Actor> oldIDs;
+static After::IDList<Actor> newIDs;
+static Actor pool[65536];
+int main(){
+    auto next=[](){
+        unsigned short id=oldIDs.getNewID();
+        assert(newIDs.getNewID()==id);
+        return id;
+    };
+    auto use=[](unsigned short id,Actor *actor){
+        warnings=0;
+        oldIDs.useID(id,actor);
+        int expected=warnings;
+        warnings=0;
+        newIDs.useID(id,actor);
+        assert(warnings==expected);
+        assert(newIDs.findPointerByID(id)==oldIDs.findPointerByID(id));
+    };
+    auto release=[](unsigned short id){
+        oldIDs.freeID(id);
+        newIDs.freeID(id);
+        assert(!newIDs.findPointerByID(id));
+    };
+    for(unsigned i=0;i<65536;++i) pool[i].NetID=i;
+    for(unsigned i=1;i<65535;++i){
+        unsigned short id=next();
+        assert(id==i);
+        use(id,&pool[i]);
+    }
+    assert(next()==0); // Only the cursor remains free.
+    use(65535,&pool[65535]);
+    assert(next()==0);
+    server=true;
+    try { next(); assert(false); } catch(int) {}
+    try { newIDs.getNewID(); assert(false); } catch(int) {}
+    assert(reports==2);
+    server=false;
+    release(2);
+    release(2);
+    assert(next()==65535); // Explicit assignment occupied the cursor.
+    assert(next()==0);
+    release(65535);
+    assert(next()==2);
+    oldIDs.clear(); newIDs.clear();
+    for(unsigned i=1;i<65536;i+=3) saved.push_back(&pool[i]);
+    oldIDs.rebuild(); newIDs.rebuild();
+    std::mt19937 rng(123);
+    for(unsigned i=0;i<100000;++i){
+        unsigned short id=rng();
+        if(i%5==0) release(id);
+        else if(i%3==0) use(id,&pool[rng()%65536]);
+        else { id=next(); use(id,&pool[id]); }
+        if(i%10000==0){oldIDs.rebuild(); newIDs.rebuild();}
+    }
+    for(unsigned i=0;i<65536;++i)
+        assert(newIDs.findPointerByID(i)==oldIDs.findPointerByID(i));
+    puts("NetID sequence, exhaustion, wraparound, rebuild and 100000 mutations matched");
+}
+"""
+
 
 def textures():
     header = source("textures/textures.h")
@@ -257,7 +457,7 @@ if __name__ == "__main__":
     parser.add_argument("--asan", action="store_true")
     args = parser.parse_args()
     OUT.mkdir(exist_ok=True, parents=True)
-    for test in (actors, textures):
+    for test in (actors, tids, netids, textures):
         filename = test.__name__ + ".cpp"
         (OUT / filename).write_text(test(), encoding="latin1")
         command = ["clang-cl", "/nologo", "/std:c++latest", "/EHsc", "/O2", "/D_CRT_SECURE_NO_WARNINGS"]

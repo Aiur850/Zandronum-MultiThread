@@ -1931,8 +1931,21 @@ void SERVERCONSOLE_UpdateBroadcasting( void )
 
 //*****************************************************************************
 //
+// Only the server tick reads the game state and builds the labels.
+// A burst of kills may request thousands of refreshes before the next tick.
+static std::atomic<bool> g_ScoreboardDirty{false};
+
 void SERVERCONSOLE_UpdateScoreboard( void )
 {
+	g_ScoreboardDirty.store(true, std::memory_order_relaxed);
+}
+
+void SERVERCONSOLE_FlushScoreboardUpdates()
+{
+	// Clear before painting so requests made during the update survive.
+	if (!g_ScoreboardDirty.exchange(false, std::memory_order_relaxed))
+		return;
+
 	int labels[4] = { IDC_SCOREBOARD1, IDC_SCOREBOARD2, IDC_SCOREBOARD3, IDC_SCOREBOARD4, };
 
 	// Clear the labels.

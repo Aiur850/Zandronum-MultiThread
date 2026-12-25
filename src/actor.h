@@ -1209,8 +1209,10 @@ public:
 	void RemoveFromHash ();
 
 private:
-	static AActor *TIDHash[128];
-	static inline int TIDHASH (int key) { return key & 127; }
+	// Keep chains short when scripts assign thousands of distinct IDs.
+	static constexpr unsigned TIDBucketCount = 8192;
+	static AActor *TIDHash[TIDBucketCount];
+	static inline unsigned TIDHASH (int key) { return static_cast<unsigned>(key) % TIDBucketCount; }
 	static FSharedStringArena mStringPropertyData;
 
 	friend class FActorIterator;
@@ -1289,7 +1291,7 @@ public:
 		if (id == 0)
 			return NULL;
 		if (!base)
-			base = AActor::TIDHash[id & 127];
+			base = AActor::TIDHash[AActor::TIDHASH(id)];
 		else
 			base = base->inext;
 
@@ -1389,6 +1391,7 @@ private:
 
 	IDNODE_t _entries[ static_cast<unsigned int>(( std::numeric_limits<unsigned short>::max )( )) + 1];
 	unsigned short _firstFreeID;
+	unsigned int _freeIDCount;
 
 	inline bool isIndexValid ( const unsigned short netID ) const
 	{
@@ -1411,6 +1414,8 @@ public:
 	{
 		if ( isIndexValid ( netID ) )
 		{
+			if (!_entries[netID].bFree)
+				++_freeIDCount;
 			_entries[netID].bFree = true;
 			_entries[netID].pActor = NULL;
 		}

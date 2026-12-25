@@ -357,17 +357,25 @@ void P_RunEffects ()
 
 	int	pnum = int(players[consoleplayer].camera->Sector - sectors) * numsectors;
 
-	if (DThinker::NeedsEffectScan())
+	auto run = [pnum](AActor *actor)
+	{
+		if (!actor || !actor->effects) return;
+		// Only run the effect if the actor is potentially visible
+		int rnum = pnum + int(actor->Sector - sectors);
+		if (rejectmatrix == NULL || !(rejectmatrix[rnum>>3] & (1 << (rnum & 7))))
+			P_RunEffect(actor, actor->effects);
+	};
+
+	if (const auto *actors = DThinker::GetEffectActors())
+	{
+		for (unsigned i = 0; i < actors->Size(); ++i)
+			run((*actors)[i]);
+	}
+	else
 	{
 		TThinkerIterator<AActor> iterator;
 		while (AActor *actor = iterator.Next())
-		{
-			if (!actor->effects) continue;
-			// Only run the effect if the actor is potentially visible
-			int rnum = pnum + int(actor->Sector - sectors);
-			if (rejectmatrix == NULL || !(rejectmatrix[rnum>>3] & (1 << (rnum & 7))))
-				P_RunEffect(actor, actor->effects);
-		}
+			run(actor);
 	}
 
 	// [CK] If the client wants to show particles at spawns, do so.
