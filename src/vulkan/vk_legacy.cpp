@@ -707,6 +707,25 @@ void APIENTRY CopyTexSubImage2D(GLenum target,GLint level,GLint dx,GLint dy,GLin
     region.dstOffsets[0]={dx,dy,0};region.dstOffsets[1]={dx+w,dy+h,1};
     c.Scene().Blit(source,dest,region);
 }
+void CaptureWallQuad(float x1, float y1, float x2, float y2, const float *top, const float *bottom,
+                     const WallUV *uv)
+{
+    auto &state = C();
+    if (state.insideBegin) throw std::logic_error("Nested scene primitive");
+
+    // Same fan origin and winding as GLWall::RenderWall. Untextured
+    // passes inherit the current texture coordinate for all four corners.
+    Vertex fan[] = {state.current, state.current, state.current, state.current};
+    fan[0].position = {x1, bottom[0], y1, 1};
+    fan[1].position = {x1, top[0], y1, 1};
+    fan[2].position = {x2, top[1], y2, 1};
+    fan[3].position = {x2, bottom[1], y2, 1};
+    if (uv)
+        for (unsigned i = 0; i < 4; ++i) fan[i].uv = {uv[i].u, uv[i].v};
+    state.current = fan[3];
+    state.Capture(GL_TRIANGLE_FAN, fan);
+}
+
 void CaptureSprite(const float *a, const float *b, const float *c, const float *d,
                 float left, float right, float top, float bottom, bool textured)
 {
@@ -750,6 +769,11 @@ struct CheckedCall<Function>
 
 bool Active(){return context!=nullptr;}
 
+void DrawWallQuad(float x1, float y1, float x2, float y2, const float *top, const float *bottom,
+                  const WallUV *uv)
+{
+    CheckedCall<&CaptureWallQuad>::Call(x1, y1, x2, y2, top, bottom, uv);
+}
 void DrawFlatFans(const unsigned *first, const unsigned *counts, unsigned size)
 {
     CheckedCall<&CaptureFlatFans>::Call(first, counts, size);

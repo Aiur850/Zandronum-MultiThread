@@ -16,9 +16,10 @@
 #include "gl/utility/gl_convert.h"
 
 
-glcycle_t RenderWall,SetupWall,ClipWall,SplitWall;
-glcycle_t RenderFlat,SetupFlat;
-glcycle_t RenderSprite,SetupSprite;
+bool gl_time_draws = false;
+GLDrawTimer RenderWall,SetupWall,ClipWall,SplitWall;
+GLDrawTimer RenderFlat,SetupFlat;
+GLDrawTimer RenderSprite,SetupSprite;
 glcycle_t All, Finish, PortalAll, Bsp;
 glcycle_t ProcessAll;
 glcycle_t RenderAll;
@@ -80,8 +81,11 @@ void gl_CalculateCPUSpeed ()
 }
 
 
+static bool TimeDraws();
+
 void ResetProfilingData()
 {
+	gl_time_draws = TimeDraws();
 	All.Reset();
 	All.Clock();
 	Bsp.Reset();
@@ -168,6 +172,12 @@ void AppendMissingTextureStats(FString &out);
 
 
 static int printstats;
+
+static bool TimeDraws()
+{
+	return printstats || Istaticstatrendertimes.IsActive();
+}
+
 static bool switchfps;
 static unsigned int waitstart;
 EXTERN_CVAR(Bool, vid_fps)

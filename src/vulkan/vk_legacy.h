@@ -5,6 +5,9 @@
 namespace zanvk
 {
 bool Active();
+struct WallUV { float u, v; };
+void DrawWallQuad(float x1, float y1, float x2, float y2, const float *top, const float *bottom,
+                  const WallUV *uv);
 void DrawFlatFans(const unsigned *first, const unsigned *counts, unsigned size);
 void DrawSprite(const float *a, const float *b, const float *c, const float *d,
                 float left, float right, float top, float bottom, bool textured);

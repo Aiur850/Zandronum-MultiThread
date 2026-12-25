@@ -5,6 +5,9 @@ source = Path('src/gl/scene/gl_drawinfo.cpp').read_text()
 begin = source.index('static int __cdecl dicmp ')
 end = source.index('\nvoid GLDrawList::Sort()', begin)
 callback = source[begin:end]
+header = Path('src/gl/scene/gl_drawinfo.h').read_text()
+item_type = header[header.index('enum GLDrawItemType'):header.index('enum DrawListType')]
+item = header[header.index('struct GLDrawItem'):header.index('struct SortNode')]
 prefix = r'''
 #include "../../src/render_workers.h"
 #include <array>
@@ -15,9 +18,9 @@ prefix = r'''
 #ifndef _MSC_VER
 #define __cdecl
 #endif
-enum { GLDIT_FLAT, GLDIT_WALL, GLDIT_SPRITE, GLDIT_POLY };
+''' + item_type + item + r'''
 struct FMaterial { int value; };
-struct GLDrawItem { int rendertype, index; };
+static_assert(sizeof(GLDrawItem) == 2 * sizeof(int));
 struct GLFlat { FMaterial *gltexture; int lightlevel; };
 struct GLWall { FMaterial *gltexture; int lightlevel, flags; };
 using GLSprite = GLFlat;
@@ -38,9 +41,14 @@ int main() {
   list.flats.push_back({&materials[rng()%64],int(rng()%256)});
   list.walls.push_back({&materials[rng()%64],int(rng()%256),int(rng()%256)});
   list.sprites.push_back({&materials[rng()%64],int(rng()%256)});
-  list.drawitems.push_back({int(rng()%3),i});
+  list.drawitems.emplace_back(GLDrawItemType(rng()%3),i);
+  assert(!list.drawitems.back().outsideView);
  }
  auto reference=lists;
+ // The original reference has no visibility flags. Mark some walls in
+ // the parallel lists only, including walls sharing a sort key.
+ for(auto &list:lists) for(auto &item:list.drawitems)
+  item.outsideView = item.rendertype == GLDIT_WALL && (item.index % 3 != 0);
  for(auto &list:reference) {
   sortinfo=&list; qsort(list.drawitems.data(),list.drawitems.size(),sizeof(GLDrawItem),dicmp);
  }
@@ -51,6 +59,7 @@ int main() {
  for(size_t i=0;i<lists.size();++i) for(size_t j=0;j<lists[i].drawitems.size();++j) {
   const auto &a=lists[i].drawitems[j], &b=reference[i].drawitems[j];
   assert(a.rendertype==b.rendertype && a.index==b.index);
+  assert(a.outsideView == (b.rendertype == GLDIT_WALL && (b.index % 3 != 0)));
  }
  std::cout << "90000 draw items: original qsort callback order identical across nine parallel lists\n";
 }

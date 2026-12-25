@@ -266,6 +266,7 @@ public:
 
 	virtual FString GetStats () = 0;
 
+	bool IsActive() const { return m_Active; }
 	void ToggleStat ();
 
 	static void PrintStat ();

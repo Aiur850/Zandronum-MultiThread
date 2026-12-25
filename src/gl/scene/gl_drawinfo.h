@@ -3,7 +3,7 @@
 
 #include "gl/scene/gl_wall.h"
 
-enum GLDrawItemType
+enum GLDrawItemType : unsigned char
 {
 	GLDIT_WALL,
 	GLDIT_FLAT,
@@ -63,6 +63,7 @@ enum Drawpasses
 struct GLDrawItem
 {
 	GLDrawItemType rendertype;
+	bool outsideView = false;
 	int index;
 
 	GLDrawItem(GLDrawItemType _rendertype,int _index) : rendertype(_rendertype),index(_index) {}

@@ -106,6 +106,50 @@ int main(int argc, char **argv)
             zanvk::DrawSprite(bl, br, tl, tr, 0, 1, 0, 1, textured);
             check(false);
         }
+        // Compare a sloped wall with the immediate fan, including the UV
+        // left behind for a second wall with no texture coordinates.
+        {
+            const float top[]{27, 31}, bottom[]{4, 1};
+            const zanvk::WallUV uv[]{{0, 0}, {0, 1}, {1, 1}, {0.75f, 0.25f}};
+            const unsigned char pattern[]{255,0,0,255, 0,255,0,255, 0,0,255,255, 255,255,255,255};
+            GLuint wallTexture;
+            glGenTextures(1, &wallTexture);
+            glBindTexture(GL_TEXTURE_2D, wallTexture);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 2, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, pattern);
+            glEnable(GL_TEXTURE_2D);
+            glColor4f(1, 1, 1, 1);
+            auto render = [&](bool fast) {
+                glClear(GL_COLOR_BUFFER_BIT);
+                glTexCoord2f(0.25f, 0.25f);
+                for (int i = 0; i < 2; ++i)
+                {
+                    const float x = i * 16.f;
+                    if (fast)
+                        zanvk::DrawWallQuad(x, 0, x+16, 0, top, bottom, i ? nullptr : uv);
+                    else
+                    {
+                        glBegin(GL_TRIANGLE_FAN);
+                        for (unsigned k = 0; k < 4; ++k)
+                        {
+                            if (!i) glTexCoord2f(uv[k].u, uv[k].v);
+                            glVertex3f(x + (k >= 2 ? 16 : 0), (k == 0 || k == 3 ? bottom : top)[k/2], 0);
+                        }
+                        glEnd();
+                    }
+                }
+                std::array<unsigned char, 32*32*4> result{};
+                glReadPixels(0, 0, 32, 32, GL_RGBA, GL_UNSIGNED_BYTE, result.data());
+                return result;
+            };
+            const auto reference = render(false);
+            if (reference[(16*32+24)*4+1] != 255 || render(true) != reference)
+                throw std::runtime_error("Vulkan wall fan or inherited texture coordinate changed");
+            glDisable(GL_TEXTURE_2D);
+            glDeleteTextures(1, &wallTexture);
+            glColor4f(1, 0, 0, 1);
+        }
         // Two disjoint ranges in an interleaved VBO, with a hidden fan between them.
         const float flats[][5] = {
             {}, {0,0}, {16,0}, {16,32}, {0,32}, {}, {}, {},

@@ -121,6 +121,25 @@ void GLFlat::DrawSubsectorLights(subsector_t * sub, int pass)
 	seg_t *v;
 
 	FLightNode * node = sub->lighthead[pass==GLPASS_LIGHT_ADDITIVE];
+	// No light can emit geometry here. With deferred blend changes
+	// preserve the state transition between successive subsectors.
+	if (!node && gl_direct_state_change) return;
+#ifdef ZAN_HAS_VULKAN
+	// Match the fan vertices below. Larger polygons use the regular light pass.
+	if (node && gl_direct_state_change && zanvk::Active() &&
+		(sub->numlines == 3 || sub->numlines == 4))
+	{
+		float corners[4][3];
+		for (unsigned i = 0; i < sub->numlines; ++i)
+		{
+			const auto *v = sub->firstline[i].v1;
+			corners[i][0] = v->fx;
+			corners[i][1] = plane.plane.ZatPoint(v->fx, v->fy) + dz;
+			corners[i][2] = v->fy;
+		}
+		if (zanvk::OutsideSpriteView(corners[0], corners[1], corners[2], corners[sub->numlines-1])) return;
+	}
+#endif
 	gl_RenderState.Apply();
 	while (node)
 	{
@@ -502,6 +521,7 @@ inline void GLFlat::PutFlat(bool fog)
 				for(int i=0;i<sector->subsectorcount;i++) if (sector->subsectors[i]->lighthead[0] != NULL)
 				{
 					light=true;
+					break;
 				}
 			}
 		}

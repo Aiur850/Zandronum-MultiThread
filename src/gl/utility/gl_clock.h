@@ -101,9 +101,19 @@ private:
 
 #endif // __APPLE__
 
-extern glcycle_t RenderWall,SetupWall,ClipWall,SplitWall;
-extern glcycle_t RenderFlat,SetupFlat;
-extern glcycle_t RenderSprite,SetupSprite;
+// These counters run once per surface or subsector. Only the main
+// renderer thread collects them, for stat rendertimes and bench.
+extern bool gl_time_draws;
+class GLDrawTimer : public glcycle_t
+{
+public:
+	void Clock() { if (gl_time_draws) glcycle_t::Clock(); }
+	void Unclock() { if (gl_time_draws) glcycle_t::Unclock(); }
+};
+
+extern GLDrawTimer RenderWall,SetupWall,ClipWall,SplitWall;
+extern GLDrawTimer RenderFlat,SetupFlat;
+extern GLDrawTimer RenderSprite,SetupSprite;
 extern glcycle_t All, Finish, PortalAll, Bsp;
 extern glcycle_t ProcessAll;
 extern glcycle_t RenderAll;

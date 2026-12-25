@@ -816,9 +816,23 @@ void GLDrawList::DrawSorted()
 //==========================================================================
 void GLDrawList::Draw(int pass)
 {
+	// Decals only belong to walls. Keep the sorted item order for
+	// overlapping decals, and avoid dispatching empty surfaces.
+	if (pass == GLPASS_DECALS)
+	{
+		for (unsigned i = 0; i < drawitems.Size(); ++i)
+		{
+			const auto &item = drawitems[i];
+			if (item.rendertype != GLDIT_WALL) continue;
+			const auto *side = walls[item.index].seg->sidedef;
+			if (side && side->AttachedDecals) DoDraw(pass, i);
+		}
+		return;
+	}
+
 	for(unsigned i=0;i<drawitems.Size();i++)
 	{
-		DoDraw(pass, i);
+		if (!drawitems[i].outsideView) DoDraw(pass, i);
 	}
 }
 
@@ -926,7 +940,8 @@ void gl_SortDrawLists(GLDrawList *lists, const int *types, unsigned count)
 			for (unsigned j = 0; j < reference[i].size(); ++j)
 			{
 				const auto &actual = lists[types[i]].drawitems[j];
-				if (reference[i][j].index != actual.index || reference[i][j].rendertype != actual.rendertype)
+				if (reference[i][j].index != actual.index || reference[i][j].rendertype != actual.rendertype ||
+					reference[i][j].outsideView != actual.outsideView)
 					I_FatalError("Parallel GL sort differs from serial qsort");
 			}
 	R_RecordRenderSort(items, parallel, reference.empty() ? 0 : items);

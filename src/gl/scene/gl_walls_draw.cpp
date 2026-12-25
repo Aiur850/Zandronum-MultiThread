@@ -247,6 +247,21 @@ void GLWall::RenderWall(int textured, float * color2, ADynamicLight * light)
 
 	gl_RenderState.Apply();
 
+#ifdef ZAN_HAS_VULKAN
+	// Split edges, glow distances and color gradients need the original
+	// per-vertex path. Ordinary walls have constant attributes except UV.
+	if (!split && !glowing && !color2 && zanvk::Active())
+	{
+		zanvk::WallUV uv[4];
+		if (textured & 1)
+			for (unsigned i = 0; i < 4; ++i) uv[i] = {tcs[i].u, tcs[i].v};
+		zanvk::DrawWallQuad(glseg.x1, glseg.y1, glseg.x2, glseg.y2, ztop, zbottom,
+			(textured & 1) ? uv : nullptr);
+		vertexcount += 4;
+		return;
+	}
+#endif
+
 	// the rest of the code is identical for textured rendering and lights
 
 	glBegin(GL_TRIANGLE_FAN);
