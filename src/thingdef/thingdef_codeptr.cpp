@@ -64,6 +64,7 @@
 #include "v_video.h"
 #include "v_font.h"
 #include "doomstat.h"
+#include "thingdef/thingdef_exp.h"
 #include "v_palette.h"
 #include "g_shared/a_specialspot.h"
 #include "actorptrselect.h"
@@ -2365,10 +2366,105 @@ DEFINE_ACTION_FUNCTION_PARAMS(AActor, A_TakeFromSiblings)
 
 //===========================================================================
 //
-// Common code for A_SpawnItem and A_SpawnItemEx
+// Optional thinning of high-volume client-only visual effects
 //
 //===========================================================================
 
+CVAR(Bool, cl_adaptiveparticles, false, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+extern FRandom pr_spawnmobj;
+DECLARE_ACTION_PARAMS(A_FadeOut)
+DECLARE_ACTION_PARAMS(A_SetTranslucent)
+
+namespace
+{
+	// A class name alone cannot identify a cosmetic effect. Other mods can
+	// redefine it, replace it or add an action with gameplay side effects.
+	enum DebrisKind { Spark, Rock, Ember, DebrisCount };
+
+	bool IsSimpleDebris(const PClass *type, unsigned kind)
+	{
+		const auto *info = type->ActorInfo;
+		if (!info || !type->bRuntimeClass || type->GetReplacement() != type ||
+			type->Size != sizeof(AActor) || info->NumOwnedStates != (kind == Rock ? 19 : 2))
+			return false;
+
+		const auto *a = GetDefaultByType(type);
+		const auto *states = info->OwnedStates;
+		if (!states || a->SpawnState != states || a->Damage || a->special || a->effects ||
+			a->lightassociations || a->SeeSound || a->DeathSound || a->BounceSound || a->WallBounceSound ||
+			a->NetworkFlags || a->tid || a->flags4 || a->flags5 || a->flags6 || a->flags7)
+			return false;
+
+		const auto *parent = type->ParentClass;
+		if (kind == Ember)
+		{
+			if (!parent || !parent->bRuntimeClass || parent->TypeName != FName("ParticleBase") ||
+				parent->ParentClass != RUNTIME_CLASS(AActor) ||
+				a->flags != (MF_NOBLOCKMAP | MF_NOGRAVITY) || a->flags2 != MF2_NOTELEPORT)
+				return false;
+		}
+		else if (parent != RUNTIME_CLASS(AActor) ||
+			a->flags != (MF_NOBLOCKMAP | MF_MISSILE | MF_DROPOFF | (kind == Spark ? MF_NOCLIP : 0)) ||
+			a->flags2 != (MF2_NOTELEPORT | MF2_PCROSS | MF2_IMPACT))
+			return false;
+
+		if (a->flags3 != (kind == Rock ? 0 : MF3_DONTSPLASH))
+			return false;
+		for (int i = 0; i < info->NumOwnedStates; ++i)
+		{
+			const FState &st = states[i];
+			const int duration = kind == Rock ? (i < 8 ? 3 : i == 8 ? 100 : 5) : (i ? 1 : 10);
+			const FState *next = kind == Rock ? (i == 7 ? states : i == 18 ? nullptr : states+i+1) : states+1;
+			if (st.Tics != duration || st.TicRange || st.NoDelay || st.Light || st.NextState != next)
+				return false;
+			const auto action = kind == Rock ? (i < 9 ? nullptr : AFP_A_SetTranslucent)
+				: (i ? AFP_A_FadeOut : nullptr);
+			if (st.ActionFunc != action)
+				return false;
+			if (action)
+			{
+				// Random or scripted expressions must still be evaluated.
+				for (int j = 0; j < 2; ++j)
+				{
+					auto *arg = StateParams.Get(st.ParameterIndex - 1 + j);
+					if (arg && !arg->isConstant()) return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	bool ReduceDebris(const PClass *type, fixed_t z)
+	{
+		static const FName names[DebrisCount] = { FName("FireSpark"), FName("BoulderSmall"), FName("FireParticleFloat") };
+		unsigned kind = 0;
+		while (kind < DebrisCount && type->TypeName != names[kind]) ++kind;
+		if (kind == DebrisCount || z == FLOATRANDZ || !IsSimpleDebris(type, kind))
+			return false;
+
+		// Retain ordinary bursts in full. Above the budget, spread the
+		// remaining samples across the burst without rolling a random number.
+		static int tick = -1;
+		static unsigned counts[DebrisCount];
+		if (tick != gametic)
+		{
+			tick = gametic;
+			for (auto &count : counts) count = 0;
+		}
+		const unsigned full = kind == Spark ? 16 : 4;
+		const unsigned count = ++counts[kind];
+		if (count <= full || (count - full) % 16 == 0)
+			return false;
+
+		// Mirror the sole random draw in StaticSpawn for these fixed-tic,
+		// non-monster classes. SpawnItemEx arguments and chance already ran.
+		if (GetDefaultByType(type)->FloatBobPhase == (BYTE)-1)
+			pr_spawnmobj();
+		return true;
+	}
+}
+
+// Common code for A_SpawnItem and A_SpawnItemEx
 enum SIX_Flags
 {
 	SIXF_TRANSFERTRANSLATION	= 1 << 0,
@@ -2649,7 +2745,13 @@ DEFINE_ACTION_FUNCTION_PARAMS(AActor, A_SpawnItemEx)
 	if ( NETWORK_ShouldActorNotBeSpawned ( self, missile, !!( flags & SIXF_CLIENTSIDE ) ) )
 		return;
 
-	AActor *mo = Spawn(missile, x, y, self->z - self->floorclip + self->GetBobOffset() + zofs, ALLOW_REPLACE);
+	const fixed_t z = self->z - self->floorclip + self->GetBobOffset() + zofs;
+	if (cl_adaptiveparticles && flags == SIXF_CLIENTSIDE && tid == 0 && !statecall &&
+		ACTION_CALL_FROM_ACTOR() && NETWORK_InClientMode() && !(zadmflags & ZADF_FORCE_VIDEO_DEFAULTS) &&
+		ReduceDebris(missile, z))
+		return;
+
+	AActor *mo = Spawn(missile, x, y, z, ALLOW_REPLACE);
 	bool res = InitSpawnedItem(self, mo, flags);
 	ACTION_SET_RESULT(res);	// for an inventory item's use state
 	if (res)

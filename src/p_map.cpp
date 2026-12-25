@@ -48,6 +48,7 @@
 // State.
 #include "doomstat.h"
 #include "r_state.h"
+#include "collision_grid.h"
 
 #include "gi.h"
 
@@ -1894,6 +1895,83 @@ static void CheckForPushSpecial(line_t *line, int side, AActor *mobj, bool windo
 			}
 		}
 	}
+}
+
+//==========================================================================
+//
+// Move simple client effects without a full collision and relink pass.
+//
+//==========================================================================
+
+// Each step in empty space still updates the render subsector,
+// sector order and floor material. Leave slopes,
+// crossings, 3D floors, spectators and possible contacts to P_TryMove.
+bool P_MoveLocalEffect(AActor *a, fixed_t x, fixed_t y)
+{
+	if (!CollisionGrid::cells || a->NetID || a->player || a->Damage ||
+		!a->sprev || a->sprev == reinterpret_cast<AActor **>(0xBeefCafe) ||
+		a->radius < 0 || a->height < 0 || !a->Sector || a->BlockNode ||
+		(a->flags & (MF_NOSECTOR | MF_SKULLFLY | MF_SPECIAL | MF_SOLID | MF_SHOOTABLE)) ||
+		(a->flags2 & (MF2_FLOORCLIP | MF2_RIP | MF2_FLY | MF2_BLASTED | MF2_CANTLEAVEFLOORPIC)) ||
+		(a->flags3 & (MF3_FLOORHUGGER | MF3_CEILINGHUGGER | MF3_ISMONSTER)) ||
+		(a->flags5 & MF5_NODROPOFF) || (a->flags6 & (MF6_INTRYMOVE | MF6_TOUCHY)) ||
+		!a->touching_sectorlist || a->touching_sectorlist->m_tnext || a->touching_sectorlist->m_thing != a || sector_list)
+		return false;
+
+	sector_t *sec = a->Sector;
+	const FBoundingBox box(x, y, a->radius);
+	if (sec != a->touching_sectorlist->m_sector || sec->heightsec || sec->SecActTarget ||
+		(sec->floorplane.a | sec->floorplane.b | sec->ceilingplane.a | sec->ceilingplane.b) ||
+		sec->e->XFloor.ffloors.Size() || CollisionGrid::MayCross(box))
+		return false;
+
+	subsector_t *sub = P_PointInSubsector(x, y);
+	if (sub->sector != sec)
+		return false;
+
+	const fixed_t floor = sec->floorplane.ZatPoint(x, y);
+	const fixed_t ceiling = sec->ceilingplane.ZatPoint(x, y);
+	const bool clip = !(a->flags & MF_NOCLIP);
+	if (clip)
+	{
+		if (a->z < floor || ceiling - floor < a->height || ceiling - a->z < a->height ||
+			floor - a->z > a->MaxStepHeight)
+			return false;
+		FCheckPosition probe;
+		probe.thing = a;
+		probe.x = x;
+		probe.y = y;
+		if (PIT_HasCandidate(box, probe))
+			return false;
+		a->BlockingMobj = nullptr;
+	}
+
+	// The regular no-contact path increments the visit stamp for the
+	// position check, the optional line scan and the sector link.
+	validcount += clip ? 4 : 2;
+	spechit.Clear();
+	a->BlockingLine = nullptr;
+	a->x = x;
+	a->y = y;
+	a->STFlags |= STFL_POSITIONCHANGED;
+	a->floorz = a->dropoffz = floor;
+	a->ceilingz = ceiling;
+	a->floorsector = a->ceilingsector = sec;
+	a->floorpic = sec->GetTexture(sector_t::floor);
+	a->ceilingpic = sec->GetTexture(sector_t::ceiling);
+	a->subsector = nodes == gamenodes && subsectors == gamesubsectors && numnodes == numgamenodes
+		? sub : R_PointInSubsector(x, y);
+
+	// Match UnlinkFromWorld + LinkToWorld without discarding the single
+	// sector node. Preserve the order observed by sector iterators.
+	if (sec->thinglist != a)
+	{
+		if ((*a->sprev = a->snext)) a->snext->sprev = a->sprev;
+		if ((a->snext = sec->thinglist)) a->snext->sprev = &a->snext;
+		a->sprev = &sec->thinglist;
+		sec->thinglist = a;
+	}
+	return true;
 }
 
 //==========================================================================

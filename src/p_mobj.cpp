@@ -36,6 +36,7 @@
 #include "m_random.h"
 #include "doomdef.h"
 #include "p_local.h"
+#include "collision_grid.h"
 #include "p_lnspec.h"
 #include "p_effect.h"
 #include "p_terrain.h"
@@ -2236,8 +2237,12 @@ fixed_t P_XYMovement (AActor *mo, fixed_t scrollx, fixed_t scrolly)
 
 	// P_SlideMove needs to know the step size before P_CheckSlopeWalk
 	// because it also calls P_CheckSlopeWalk on its clipped steps.
-	fixed_t onestepx = startxmove / steps;
-	fixed_t onestepy = startymove / steps;
+	fixed_t onestepx = startxmove, onestepy = startymove;
+	if (steps != 1)
+	{
+		onestepx /= steps;
+		onestepy /= steps;
+	}
 
 	startx = mo->x;
 	starty = mo->y;
@@ -2263,8 +2268,22 @@ fixed_t P_XYMovement (AActor *mo, fixed_t scrollx, fixed_t scrolly)
 		if (i_compatflags & COMPATF_WALLRUN) pushtime++;
 		tm.PushTime = pushtime;
 
-		ptryx = startx + Scale (xmove, step, steps);
-		ptryy = starty + Scale (ymove, step, steps);
+		// The last step is the exact endpoint, including a one-step move.
+		if (step == steps)
+		{
+			ptryx = startx + xmove;
+			ptryy = starty + ymove;
+		}
+		else
+		{
+			ptryx = startx + Scale(xmove, step, steps);
+			ptryy = starty + Scale(ymove, step, steps);
+		}
+
+		if (!walkplane && (mo->NetworkFlags & NETFL_CLIENTSIDEONLY) &&
+			(mo->flags & (MF_NOBLOCKMAP | MF_MISSILE)) == (MF_NOBLOCKMAP | MF_MISSILE) &&
+			P_MoveLocalEffect(mo, ptryx, ptryy))
+			continue;
 
 /*		if (mo->player)
 		Printf ("%d,%d/%d: %d %d %d %d %d %d %d\n", level.time, step, steps, startxmove, Scale(xmove,step,steps), startymove, Scale(ymove,step,steps), mo->x, mo->y, mo->z);

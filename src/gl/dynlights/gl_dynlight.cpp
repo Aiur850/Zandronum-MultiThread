@@ -1106,6 +1106,9 @@ void gl_AttachLight(AActor *actor, unsigned int count, const FLightDefaults *lig
 
 void gl_SetActorLights(AActor *actor)
 {
+	// gl_lights rebuilds attachments on enable. State changes in between
+	// must not continuously respawn the lights removed on disable.
+	if (!gl_lights) return;
 	// [BB] The server never displays dynamic lights.
 	if ( NETWORK_GetState( ) == NETSTATE_SERVER )
 		return;

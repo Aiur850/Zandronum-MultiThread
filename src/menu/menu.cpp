@@ -908,6 +908,16 @@ void M_Init (void)
 {
 	M_ParseMenuDefs();
 	// Add this here so the stock menu resource also exposes the client setting.
+	FMenuDescriptor **displayMenu = MenuDescriptors.CheckKey(NAME_VideoOptions);
+	if (displayMenu && (*displayMenu)->mType == MDESC_OptionsMenu)
+	{
+		auto *menu = static_cast<FOptionMenuDescriptor *>(*displayMenu);
+		if (!menu->GetItem("cl_adaptiveparticles"))
+		{
+			menu->mItems.Push(new FOptionMenuItemOption("Adaptive particle density", "cl_adaptiveparticles", "OnOff", NULL, 0));
+			menu->mItems.Push(new FOptionMenuItemStaticText("Fewer sparks and rocks in busy online fights.", false));
+		}
+	}
 	FMenuDescriptor **soundMenu = MenuDescriptors.CheckKey(NAME_AdvSoundOptions);
 	if (soundMenu && (*soundMenu)->mType == MDESC_OptionsMenu)
 	{

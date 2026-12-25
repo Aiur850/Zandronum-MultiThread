@@ -42,6 +42,7 @@
 #include "w_wad.h"
 #include "doomdef.h"
 #include "p_local.h"
+#include "collision_grid.h"
 #include "p_effect.h"
 #include "p_terrain.h"
 #include "nodebuild.h"
@@ -3708,6 +3709,51 @@ void P_RemoveThings( void )
 	}
 }
 
+namespace CollisionGrid
+{
+	Mask *cells = nullptr;
+
+	void Clear()
+	{
+		delete[] cells;
+		cells = nullptr;
+	}
+
+	// Build only after polyobjects are initialized. Moving lines, wrapped
+	// coordinates and oversized maps always use the normal live line scan.
+	void Build()
+	{
+		Clear();
+		if (po_NumPolyobjs || !blockmap || bmapwidth <= 0 || bmapheight <= 0 ||
+			bmapwidth > 256 || bmapheight > 256)
+			return;
+
+		cells = new Mask[bmapwidth * bmapheight]();
+		for (int y = 0; y < bmapheight; ++y)
+		for (int x = 0; x < bmapwidth; ++x)
+		{
+			const int at = y*bmapwidth + x;
+			const auto column = [](fixed_t v, fixed_t origin, int block) {
+				const auto local = (static_cast<long long>(v) - origin) >> (MAPBLOCKSHIFT - 3);
+				return unsigned(clamp<long long>(local - block*8, 0, 7));
+			};
+			const int *list = blockmaplump + blockmap[at];
+			if (*list == -1)
+			{
+				// No leading dummy entry. Leave this unusual block to the iterator.
+				cells[at] = ~Mask(0);
+				continue;
+			}
+			for (++list; *list != -1; ++list)
+			{
+				const auto &b = lines[*list].bbox;
+				cells[at] |= Rectangle(column(b[BOXLEFT], bmaporgx, x), column(b[BOXBOTTOM], bmaporgy, y),
+					column(b[BOXRIGHT], bmaporgx, x), column(b[BOXTOP], bmaporgy, y));
+			}
+		}
+	}
+}
+
 FPointGrid GamePointGrid, RenderPointGrid;
 
 void FPointGrid::Build(node_t *tree, int count)
@@ -3794,6 +3840,7 @@ void P_FreeLevelData ()
 		sectors = NULL;
 	}
 	numsectors = 0;
+	CollisionGrid::Clear();
 	GamePointGrid = {};
 	RenderPointGrid = {};
 	if (gamenodes != NULL && gamenodes != nodes)
@@ -4520,6 +4567,7 @@ void P_SetupLevel (char *lumpname, int position)
 	times[16].Clock();
 	if (reloop) P_LoopSidedefs (false);
 	PO_Init ();	// Initialize the polyobjs
+	if (NETWORK_InClientMode()) CollisionGrid::Build();
 	times[16].Unclock();
 
 	assert(sidetemp != NULL);
