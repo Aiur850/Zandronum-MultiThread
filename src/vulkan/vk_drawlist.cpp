@@ -12,14 +12,26 @@ void DrawList::Clear()
 }
 
 void DrawList::Append(const DrawKey &key, Primitive primitive, std::span<const Vertex> input,
-                      std::span<const std::byte> data)
+                      std::span<const std::byte> data, std::span<const uint32_t> fanSizes)
 {
     const size_t count = input.size();
     constexpr size_t maxIndex = std::numeric_limits<uint32_t>::max();
     if (count > maxIndex) throw std::length_error("Native primitive exceeds 32-bit addressing");
     Topology topology = Topology::Triangles;
     size_t indexCount = 0;
-    switch (primitive)
+    if (!fanSizes.empty())
+    {
+        if (primitive != Primitive::TriangleFan) throw std::invalid_argument("Expected triangle fans");
+        size_t remaining = count;
+        for (size_t n : fanSizes)
+        {
+            if (n > remaining) throw std::invalid_argument("Triangle fan exceeds vertex range");
+            remaining -= n;
+            if (n >= 3) indexCount += (n - 2) * 3;
+        }
+        if (remaining) throw std::invalid_argument("Incomplete triangle fan ranges");
+    }
+    else switch (primitive)
     {
     case Primitive::Points: topology = Topology::Points; indexCount = count; break;
     case Primitive::Lines: topology = Topology::Lines; indexCount = count / 2 * 2; break;
@@ -79,7 +91,19 @@ void DrawList::Append(const DrawKey &key, Primitive primitive, std::span<const V
             if (i & 1) triangle(i - 1, i - 2, i); else triangle(i - 2, i - 1, i);
         break;
     case Primitive::TriangleFan:
-        for (size_t i = 2; i < count; ++i) triangle(0, i - 1, i);
+        if (fanSizes.empty())
+        {
+            for (size_t i = 2; i < count; ++i) triangle(0, i - 1, i);
+        }
+        else
+        {
+            size_t start = 0;
+            for (size_t n : fanSizes)
+            {
+                for (size_t i = 2; i < n; ++i) triangle(start, start + i - 1, start + i);
+                start += n;
+            }
+        }
         break;
     case Primitive::Quads:
         for (size_t i = 0; i + 3 < count; i += 4) { triangle(i, i + 1, i + 2); triangle(i, i + 2, i + 3); }

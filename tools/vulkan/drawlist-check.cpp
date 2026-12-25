@@ -62,6 +62,35 @@ int main()
         std::array<uint32_t, 6> quadStrip{0, 1, 3, 0, 3, 2};
         Require(std::memcmp(list.Indices().data(), quadStrip.data(), sizeof(quadStrip)) == 0, "Quad-strip winding changed");
         list.Clear();
+        // A second fan must start at its own anchor, even after previous draws.
+        zanvk::DrawList scalar;
+        std::array<zanvk::Vertex, 12> fans{};
+        for (unsigned i = 0; i < fans.size(); ++i) fans[i].position[0] = float(i);
+        const std::array<uint32_t, 3> sizes{4, 3, 5};
+        list.Append(b, zanvk::Primitive::Quads, quad, {});
+        scalar.Append(b, zanvk::Primitive::Quads, quad, {});
+        list.Append(a, zanvk::Primitive::TriangleFan, fans, block, sizes);
+        size_t start = 0;
+        for (auto size : sizes)
+        {
+            scalar.Append(a, zanvk::Primitive::TriangleFan, std::span(fans).subspan(start, size), block);
+            start += size;
+        }
+        Require(list.Indices() == scalar.Indices() && list.Parameters() == scalar.Parameters() &&
+                list.Batches().size() == 2 && list.Batches().back().firstIndex == 6 &&
+                list.Batches().back().indexCount == 18 && list.Vertices().size() == 16,
+                "Grouped fans changed geometry, parameters or draw boundaries");
+        for (size_t i = 0; i < fans.size(); ++i)
+            Require(list.Vertices()[4 + i].position == fans[i].position, "Fan vertex order changed");
+        for (uint32_t last : {4u, 6u})
+        {
+            bool rejected = false;
+            try { list.Append(a, zanvk::Primitive::TriangleFan, fans, block, std::array{4u, 3u, last}); }
+            catch (const std::invalid_argument &) { rejected = true; }
+            Require(rejected && list.Indices() == scalar.Indices() && list.Vertices().size() == 16,
+                    "Invalid fan range modified the draw list");
+        }
+        list.Clear();
         list.Append(a, zanvk::Primitive::Triangles, std::span(quad).first(2), {});
         Require(list.Batches().empty(), "Incomplete primitive emitted a draw");
         bool invalid = false;

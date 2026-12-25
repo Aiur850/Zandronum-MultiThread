@@ -94,6 +94,36 @@ int main(int argc, char **argv)
         glDisable(GL_CLIP_PLANE0);
         glClearColor(0,0,1,1);glClear(GL_COLOR_BUFFER_BIT);glEnable(GL_CULL_FACE);glFrontFace(GL_CCW);
         glColor4f(1,0,0,1);quad();check(false);glDisable(GL_CULL_FACE);
+        // Two disjoint ranges in an interleaved VBO, with a hidden fan between them.
+        const float flats[][5] = {
+            {}, {0,0}, {16,0}, {16,32}, {0,32}, {}, {}, {},
+            {16,0}, {32,0}, {32,32}, {16,32}
+        };
+        const unsigned starts[] = {1, 8}, counts[] = {4, 4};
+        glEnableClientState(GL_VERTEX_ARRAY);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glVertexPointer(2, GL_FLOAT, sizeof(flats[0]), flats);
+        for (unsigned start : starts) glDrawArrays(GL_TRIANGLE_FAN, start, 4);
+        check(false);
+        GLuint buffer;
+        glGenBuffers(1, &buffer);
+        glBindBuffer(GL_ARRAY_BUFFER, buffer);
+        glBufferData(GL_ARRAY_BUFFER, sizeof(flats), flats, GL_STATIC_DRAW);
+        glVertexPointer(3, GL_FLOAT, sizeof(flats[0]), nullptr);
+        glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+        glTexCoordPointer(2, GL_FLOAT, sizeof(flats[0]), reinterpret_cast<void *>(3 * sizeof(float)));
+        glClear(GL_COLOR_BUFFER_BIT);
+        zanvk::DrawFlatFans(starts, counts, 2);
+        check(false);
+        bool rejected = false;
+        const unsigned invalid[] = {1, 9};
+        try { zanvk::DrawFlatFans(invalid, counts, 2); }
+        catch (const std::out_of_range &) { rejected = true; }
+        if (!rejected) throw std::runtime_error("Accepted out-of-bounds fan");
+        glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+        glDisableClientState(GL_VERTEX_ARRAY);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glDeleteBuffers(1, &buffer);
         GLuint texture,framebuffer;glGenTextures(1,&texture);glBindTexture(GL_TEXTURE_2D,texture);
         glTexParameteri(GL_TEXTURE_2D,GL_GENERATE_MIPMAP,GL_TRUE);
         std::array<unsigned char,32*32*4> red{};for(unsigned i=0;i<32*32;++i){red[i*4]=red[i*4+3]=255;}

@@ -40,6 +40,8 @@ class SoundWarmup
 	std::array<Pending, MaxPending> pending;
 	std::vector<Ready> ready;
 	std::vector<Hint> hints;
+	std::vector<Hint> predicted;
+	bool scanned = false;
 	unsigned cursor = 0, queued = 0, decoding = 0, decoded = 0;
 	uint64_t key = 0;
 	FString directory, path;
@@ -128,6 +130,8 @@ public:
 		for (auto &r : ready) GSnd->UnloadSound(r.sound);
 		Save();
 		hints.clear();
+		predicted.clear();
+		scanned = false;
 		ready.clear();
 		cursor = queued = decoding = decoded = 0;
 		active = dirty = false;
@@ -166,6 +170,25 @@ public:
 		return {};
 	}
 
+	// Look ahead only once the map has a listener and its actors are present.
+	// Only a normal load can promote a prediction into playback history.
+	void PrepareMonsters()
+	{
+		if (!active || scanned || !snd_asyncprecache) return;
+		scanned = true;
+		if (queued == MaxHints) return;
+		TArray<unsigned> ids;
+		S_CollectMonsterSounds(ids, MaxHints - queued);
+		for (unsigned i = 0; i < ids.Size(); ++i)
+		{
+			const unsigned id = ids[i];
+			const auto &s = S_sfx[id];
+			if (s.data.isValid() || Contains(id) || unsigned(s.lumpnum) >= unsigned(Wads.GetNumLumps())) continue;
+			Hint h{id, unsigned(s.lumpnum), unsigned(Wads.LumpLength(s.lumpnum))};
+			if (Valid(h)) predicted.push_back(h);
+		}
+	}
+
 	void Pump()
 	{
 		if (!snd_asyncprecache)
@@ -175,7 +198,8 @@ public:
 		}
 		// A device reset discards all handles, including the speculative ones.
 		if (!active && gamestate == GS_LEVEL) Begin();
-		if (cursor == queued && !decoding) return;
+		const auto total = queued + predicted.size();
+		if (cursor == total && !decoding) return;
 		unsigned started = 0;
 		for (auto &p : pending)
 		{
@@ -195,9 +219,10 @@ public:
 			}
 			// Limit archive reads per update. Never wait for a worker in a tic.
 			if (started >= 4 || decoded >= MaxDecoded) continue;
-			while (cursor < queued)
+			while (cursor < total)
 			{
-				const auto h = hints[cursor++];
+				const auto h = cursor < queued ? hints[cursor] : predicted[cursor - queued];
+				++cursor;
 				if (!Valid(h) || S_sfx[h.id].data.isValid()) continue;
 				++started;
 				auto data = std::make_unique_for_overwrite<BYTE[]>(h.size);

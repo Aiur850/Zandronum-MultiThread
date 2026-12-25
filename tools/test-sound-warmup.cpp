@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace fs = std::filesystem;
 using BYTE = unsigned char;
@@ -107,6 +108,18 @@ struct FakeRenderer
 	}
 } renderer, *GSnd = &renderer;
 
+template<class T> struct TArray : std::vector<T>
+{
+	unsigned Size() const { return unsigned(this->size()); }
+};
+unsigned scans = 0;
+void S_CollectMonsterSounds(TArray<unsigned> &ids, unsigned limit)
+{
+	assert(std::this_thread::get_id() == owner && limit >= 3);
+	++scans;
+	ids.insert(ids.end(), {1, 4, 5});
+}
+
 #include "../src/sound/s_warmup.h"
 
 int main(int argc, char **argv)
@@ -115,6 +128,24 @@ int main(int argc, char **argv)
 	scratch = argv[1];
 	assert(!fs::exists(scratch));
 	for (unsigned i = 1; i < S_sfx.Size(); ++i) S_sfx[i].lumpnum = i;
+	// A cold map can prepare sounds without learning unplayed predictions.
+	level.mapname = "COLD";
+	Warmup.Begin();
+	Warmup.PrepareMonsters();
+	Warmup.PrepareMonsters();
+	Warmup.Pump();
+	assert(scans == 1 && Wads.reads == 3 && renderer.outstanding == 2);
+	assert(!Warmup.Take(&S_sfx[4]).isValid());
+	renderer.busy = false;
+	Warmup.Pump();
+	auto prepared = Warmup.Take(&S_sfx[4]);
+	assert(prepared.isValid() && !Warmup.Take(&S_sfx[4]).isValid());
+	renderer.UnloadSound(prepared);
+	Warmup.End();
+	assert(!renderer.outstanding && !fs::exists(scratch));
+	Wads.reads = 0;
+	renderer.busy = true;
+	level.mapname = "MAP01";
 	Warmup.Begin();
 	for (unsigned i = 1; i < S_sfx.Size(); ++i)
 	{
@@ -137,6 +168,8 @@ int main(int argc, char **argv)
 	fclose(file);
 	network = NETSTATE_SERVER;
 	Warmup.Begin();
+	Warmup.PrepareMonsters();
+	assert(scans == 1);
 	Warmup.Pump();
 	Warmup.End();
 	network = 0;
@@ -147,6 +180,8 @@ int main(int argc, char **argv)
 	assert(!Wads.reads);
 	level.mapname = "MAP01";
 	Warmup.Begin();
+	Warmup.PrepareMonsters(); // All predictions are already in the learned queue.
+	assert(scans == 2);
 	Warmup.Pump();
 	assert(Wads.reads == 4 && renderer.outstanding == 4);
 	assert(!Warmup.Take(&S_sfx[1]).isValid());

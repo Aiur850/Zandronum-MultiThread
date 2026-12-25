@@ -286,6 +286,7 @@ void S_Sound (fixed_t x, fixed_t y, fixed_t z, int channel, FSoundID sfxid, floa
 
 int S_PickReplacement (int refid);
 void S_CacheRandomSound (sfxinfo_t *sfx);
+void S_CollectMonsterSounds(TArray<unsigned> &ids, unsigned limit);
 
 // Checks if a copy of this sound is already playing.
 bool S_CheckSingular (int sound_id);

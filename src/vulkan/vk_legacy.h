@@ -4,6 +4,7 @@
 namespace zanvk
 {
 bool Active();
+void DrawFlatFans(const unsigned *first, const unsigned *counts, unsigned size);
 void SetStandardSpriteProjection(bool standard);
 bool OutsideSpriteView(const float *a, const float *b, const float *c, const float *d);
 void Initialize(HWND window, unsigned width, unsigned height, bool validation,

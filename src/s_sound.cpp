@@ -54,6 +54,7 @@
 #include "farchive.h"
 // [BB] New #includes.
 #include "cl_demo.h"
+#include "cl_main.h"
 #include "deathmatch.h"
 #include "network.h"
 #include "sv_commands.h"
@@ -1541,6 +1542,7 @@ sfxinfo_t *S_LoadSound(sfxinfo_t *sfx)
 		{
 			GSnd->UseSample(prepared);
 			sfx->data = prepared;
+			Warmup.Learn(sfx, Wads.LumpLength(sfx->lumpnum));
 			break;
 		}
 
@@ -2257,6 +2259,9 @@ void S_UpdateSounds (AActor *listenactor)
 		return;
 
 	I_UpdateMusic();
+	if (listenactor && gamestate == GS_LEVEL &&
+		(NETWORK_GetState() != NETSTATE_CLIENT || CLIENT_GetConnectionState() == CTS_ACTIVE))
+		Warmup.PrepareMonsters();
 	Warmup.Pump();
 
 	// [RH] Update music and/or playlist. IsPlaying() must be called

@@ -34,6 +34,7 @@
 
 // HEADER FILES ------------------------------------------------------------
 
+#include <vector>
 #include "templates.h"
 #include "actor.h"
 #include "a_sharedglobal.h"
@@ -400,6 +401,47 @@ unsigned int S_GetMSLength(FSoundID sound)
 	else return 0;
 }
 
+
+// Enumerate possible alert sounds without picking a random replacement or
+// marking anything as played. Visit aliases just once, even if they cycle.
+void S_CollectMonsterSounds(TArray<unsigned> &ids, unsigned limit)
+{
+	std::vector<bool> visited(S_sfx.Size());
+	auto add = [&](unsigned id)
+	{
+		if (id && id < visited.size() && !visited[id])
+		{
+			visited[id] = true;
+			ids.Push(id);
+		}
+	};
+	TThinkerIterator<AActor> actors;
+	TArray<unsigned> active;
+	while (AActor *actor = actors.Next())
+	{
+		if (actor->health <= 0 || !(actor->flags3 & MF3_ISMONSTER)) continue;
+		add(int(actor->SeeSound));
+		active.Push(int(actor->ActiveSound));
+	}
+	for (unsigned i = 0; i < active.Size(); ++i) add(active[i]);
+
+	unsigned count = 0;
+	for (unsigned i = 0; i < ids.Size() && count < limit; ++i)
+	{
+		const unsigned id = ids[i];
+		const auto &s = S_sfx[id];
+		if (s.bPlayerReserve || s.data.isValid()) continue;
+		if (s.bRandomHeader)
+		{
+			if (s.link >= S_rnd.Size()) continue;
+			const auto &list = S_rnd[s.link];
+			for (int j = 0; j < list.NumSounds; ++j) add(list.Sounds[j]);
+		}
+		else if (s.link != sfxinfo_t::NO_LINK) add(s.link);
+		else if (!s.bLoadRAW) ids[count++] = id;
+	}
+	ids.Resize(count);
+}
 
 //==========================================================================
 //

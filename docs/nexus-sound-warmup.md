@@ -14,8 +14,13 @@ play. It skips sounds already flagged for the regular precache, raw samples,
 player reserves, alias entries and random headers. A map change, device reset
 or normal shutdown saves up to 768 hints. Returning to the map with the same
 files lets FMOD prepare these effects before a burst of monster activity.
-The first visit, a different mod order, a cold cache or a map with few
-eligible sounds may give little benefit.
+On the first visit the game can also [prepare monster sounds](snd15-performance.md).
+Once the player has a listener and the map snapshot is ready, the game thread
+checks the living monsters' alert and active sounds once. It follows aliases
+and lists possible random variants without selecting one. These candidates
+use the remaining hint slots after the learned entries. Only a normal load
+can add a candidate to the saved history. With little time before combat,
+few eligible samples or monsters that spawn later, the benefit may be small.
 
 On Windows the usual directory is `%LOCALAPPDATA%\zdoom\cache\zandronum-sfx`.
 It holds at most 32 files of 9,224 bytes each. Each contains a map and

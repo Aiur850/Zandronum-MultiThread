@@ -127,7 +127,7 @@ public:
     DrawKey key;
     DrawList draws;
     Vertex current;
-    std::vector<Vertex> primitiveVertices;
+    std::vector<Vertex> primitiveVertices, arrayVertices;
     GLenum primitive=0;
     bool insideBegin=false, targetDirty=false;
     std::array<float,4> clearColor{};
@@ -257,7 +257,7 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
         samplerIDs.emplace(reinterpret_cast<uint64_t>(result.get()),result);
         texture.samplerKey=k;return texture.sampler=result;
     }
-    void Capture(GLenum mode,std::span<const Vertex> vertices)
+    void Capture(GLenum mode, std::span<const Vertex> vertices, std::span<const uint32_t> fans = {})
     {
         ProfileScope measure(ProfilePhase::Capture,64);
         auto &program=programs.at(programID);
@@ -325,7 +325,7 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
             if(!texture.image)throw std::runtime_error("Scene uses an uninitialized texture");
             drawkey.textures[i]=id;drawkey.samplers[i]=reinterpret_cast<uint64_t>(Sampler(texture).get());
         }
-        draws.Append(drawkey,prim,vertices,program.parameters);
+        draws.Append(drawkey, prim, vertices, program.parameters, fans);
     }
     void Finish()
     {
@@ -558,7 +558,60 @@ void CaptureArray(GLenum mode,std::span<const uint32_t> indices)
 {
     auto &c=C();std::vector<Vertex> vertices;vertices.reserve(indices.size());for(auto index:indices){Vertex v=c.current;v.position={0,0,0,1};ReadArray(c.vertexArray,index,v.position.data(),4);ReadArray(c.uvArray,index,v.uv.data(),2);vertices.push_back(v);}c.Capture(mode,vertices);
 }
-void APIENTRY DrawArrays(GLenum mode,GLint first,GLsizei count){if(first<0 || count<0)throw std::invalid_argument("Invalid scene array range");std::vector<uint32_t> indices(count);for(int i=0;i<count;++i)indices[i]=first+i;CaptureArray(mode,indices);}
+// Flat geometry uses the same two arrays for thousands of small fans.
+// Resolve and bounds-check each stream once per draw on the device owner.
+static const std::byte *ArrayStart(const LegacyContext &c, const Array &a, uint32_t first, uint32_t count)
+{
+    if (!a.enabled || !count) return nullptr;
+    const uint64_t start = uint64_t(first) * a.stride;
+    if (!a.buffer)
+    {
+        if (!a.pointer) throw std::invalid_argument("Null scene vertex array");
+        return static_cast<const std::byte *>(a.pointer) + start;
+    }
+    const auto &buffer = c.buffers.at(a.buffer);
+    const auto offset = reinterpret_cast<uintptr_t>(a.pointer);
+    const uint64_t end = start + uint64_t(count - 1) * a.stride + a.size * sizeof(float);
+    if (offset > buffer.size() || end > buffer.size() - offset)
+        throw std::out_of_range("Scene vertex array read");
+    return buffer.data() + offset + start;
+}
+
+static void AppendArray(LegacyContext &c, uint32_t first, uint32_t count)
+{
+    const auto &pos = c.vertexArray;
+    const auto &uv = c.uvArray;
+    const auto *positions = ArrayStart(c, pos, first, count);
+    const auto *texcoords = ArrayStart(c, uv, first, count);
+    auto &vertices = c.arrayVertices;
+    for (size_t i = 0; i < size_t(count); ++i)
+    {
+        auto &v = vertices.emplace_back(c.current);
+        v.position = {0, 0, 0, 1};
+        if (positions) std::memcpy(v.position.data(), positions + i * pos.stride, pos.size * sizeof(float));
+        if (texcoords) std::memcpy(v.uv.data(), texcoords + i * uv.stride, sizeof(v.uv));
+    }
+}
+
+void APIENTRY DrawArrays(GLenum mode, GLint first, GLsizei count)
+{
+    if (first < 0 || count < 0) throw std::invalid_argument("Invalid scene array range");
+    auto &c = C();
+    c.arrayVertices.clear();
+    c.arrayVertices.reserve(count);
+    AppendArray(c, first, count);
+    c.Capture(mode, c.arrayVertices);
+}
+
+void CaptureFlatFans(const unsigned *first, const unsigned *counts, unsigned size)
+{
+    auto &c = C();
+    c.arrayVertices.clear();
+    for (unsigned i = 0; i < size; ++i)
+        AppendArray(c, first[i], counts[i]);
+    c.Capture(GL_TRIANGLE_FAN, c.arrayVertices, {counts, size});
+}
+
 void APIENTRY DrawElements(GLenum mode,GLsizei count,GLenum type,const void *pointer)
 {
     if(count<0 || (type!=GL_UNSIGNED_INT && type!=GL_UNSIGNED_SHORT && type!=GL_UNSIGNED_BYTE))throw std::invalid_argument("Invalid scene index array");
@@ -652,6 +705,11 @@ struct CheckedCall<Function>
 }
 
 bool Active(){return context!=nullptr;}
+
+void DrawFlatFans(const unsigned *first, const unsigned *counts, unsigned size)
+{
+    CheckedCall<&CaptureFlatFans>::Call(first, counts, size);
+}
 void SetStandardSpriteProjection(bool standard)
 {
     C().standardSpriteProjection = standard;

@@ -274,7 +274,12 @@ void GLFlat::DrawSubsectors(int pass, bool istrans)
 	{
 		if (vboindex >= 0)
 		{
-			//glColor3f( 1.f,.5f,.5f);
+			// Only combine subsectors when their entire render state is shared.
+			// GLPASS_ALL may install different light parameters for every fan.
+#ifdef ZAN_HAS_VULKAN
+			const bool batch = pass != GLPASS_ALL && zanvk::Active();
+			unsigned starts[128], counts[128], pending = 0;
+#endif
 			int index = vboindex;
 			for (int i=0; i<sector->subsectorcount; i++)
 			{
@@ -283,12 +288,31 @@ void GLFlat::DrawSubsectors(int pass, bool istrans)
 				if (gl_drawinfo->ss_renderflags[sub-subsectors]&renderflags || istrans)
 				{
 					if (pass == GLPASS_ALL) lightsapplied = SetupSubsectorLights(lightsapplied, sub);
-					glDrawArrays(GL_TRIANGLE_FAN, index, sub->numlines);
+#ifdef ZAN_HAS_VULKAN
+					if (batch)
+					{
+						if (sub->numlines >= 3)
+						{
+							starts[pending] = index;
+							counts[pending++] = sub->numlines;
+							if (pending == countof(starts))
+							{
+								zanvk::DrawFlatFans(starts, counts, pending);
+								pending = 0;
+							}
+						}
+					}
+					else
+#endif
+						glDrawArrays(GL_TRIANGLE_FAN, index, sub->numlines);
 					flatvertices += sub->numlines;
 					flatprimitives++;
 				}
 				index += sub->numlines;
 			}
+#ifdef ZAN_HAS_VULKAN
+			if (pending) zanvk::DrawFlatFans(starts, counts, pending);
+#endif
 		}
 		else
 		{

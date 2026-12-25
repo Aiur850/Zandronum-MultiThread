@@ -48,7 +48,7 @@ class DrawList
 {
 public:
     void Append(const DrawKey &key, Primitive primitive, std::span<const Vertex> input,
-                std::span<const std::byte> parameters);
+                std::span<const std::byte> parameters, std::span<const uint32_t> fanSizes = {});
     void Clear();
     const std::vector<Vertex> &Vertices() const { return vertices; }
     const std::vector<uint32_t> &Indices() const { return indices; }
