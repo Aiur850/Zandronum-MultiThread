@@ -1750,7 +1750,9 @@ void D3DFB::GetScreenshotBuffer(const BYTE *&buffer, int &pitch, ESSType &color_
 
 void D3DFB::ReleaseScreenshotBuffer()
 {
-	if (LockCount > 0)
+	// An accelerated capture locks its own surface. A framebuffer lock
+	// held during mid-frame capture belongs to the renderer.
+	if (ScreenshotSurface == NULL && LockCount > 0)
 	{
 		Super::ReleaseScreenshotBuffer();
 	}
