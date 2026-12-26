@@ -162,6 +162,10 @@ LPDIRECTINPUT			g_pdi3;
 
 
 BOOL AppActive = TRUE;
+static bool restoreGammaPending = false;
+static bool retryGammaPending = false;
+static DWORD gammaRestoreTime;
+
 int SessionState = 0;
 int BlockMouseMove; 
 
@@ -477,6 +481,7 @@ LRESULT CALLBACK WndProc (HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		break;
 
 	case WM_SETFOCUS:
+		restoreGammaPending = true;
 		I_CheckNativeMouse (false);
 		break;
 
@@ -548,6 +553,8 @@ LRESULT CALLBACK WndProc (HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 
 	case WM_ACTIVATEAPP:
 		AppActive = wParam;
+		restoreGammaPending = !!wParam;
+		retryGammaPending = false;
 		if (wParam)
 		{
 			SetPriorityClass (GetCurrentProcess (), INGAME_PRIORITY_CLASS);
@@ -829,6 +836,25 @@ void I_StartTic ()
 	I_CheckGUICapture ();
 	I_CheckNativeMouse (false);
 	I_GetEvent ();
+
+	// Focus messages can arrive during framebuffer creation or teardown.
+	// Reapply the current settings after dispatch, then once more in case
+	// Windows resets the display ramp late in the fullscreen transition.
+	if ((restoreGammaPending || retryGammaPending) && AppActive && !SessionState &&
+		!VidResizing && screen && !IsIconic(Window) && GetForegroundWindow() == Window)
+	{
+		if (I_IsBorderlessActive() || !screen->IsFullscreen())
+		{
+			restoreGammaPending = retryGammaPending = false;
+		}
+		else if (restoreGammaPending || GetTickCount() - gammaRestoreTime >= 350)
+		{
+			retryGammaPending = restoreGammaPending;
+			restoreGammaPending = false;
+			gammaRestoreTime = GetTickCount();
+			screen->SetGamma(Gamma);
+		}
+	}
 }
 
 //
