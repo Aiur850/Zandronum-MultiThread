@@ -111,6 +111,22 @@ int main()
                     "Invalid fan range modified the draw list");
         }
         list.Clear();
+        // A changed sampler is a distinct entry even for the same image.
+        zanvk::DrawKey paged{};
+        for (unsigned i = 0; i < 17; ++i)
+        {
+            paged.textures[0] = i / 2;
+            paged.samplers[0] = i % 2;
+            list.Append(paged, zanvk::Primitive::Quads, quad, block, {}, true);
+            list.Append(paged, zanvk::Primitive::Quads, quad, block, {}, true);
+        }
+        Require(list.Pages().size() == 2 && list.Pages()[0].count == 16 && list.Pages()[1].count == 1 &&
+                list.Batches().size() == 2 && list.Batches()[0].key.page == 1 &&
+                list.Batches()[1].key.page == 2, "Incorrect texture page rollover");
+        for (unsigned i = 0; i < 17 * 8; ++i)
+            Require(list.Vertices()[i].parameters == (i / 8) % 16, "Incorrect texture or parameter index");
+        list.Clear();
+        Require(list.Pages().empty(), "Stale texture page after flush");
         list.Append(a, zanvk::Primitive::Triangles, std::span(quad).first(2), {});
         Require(list.Batches().empty(), "Incomplete primitive emitted a draw");
         bool invalid = false;

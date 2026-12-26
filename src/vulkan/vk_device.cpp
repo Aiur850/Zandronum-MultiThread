@@ -152,7 +152,17 @@ void VulkanDevice::Initialize(const Options &options)
     f12.pNext = &f13; f12.bufferDeviceAddress = VK_TRUE;
     VkPhysicalDeviceFeatures features{};
     VkPhysicalDeviceFeatures2 available{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+    VkPhysicalDeviceVulkan12Features capabilities{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
+    available.pNext = &capabilities;
     getFeatures(physical, &available);
+    // Some devices require dynamically uniform indices for implicit derivatives.
+    // Keep ordinary sampler bindings there, including for legacy mod shaders.
+    VkPhysicalDeviceVulkan12Properties indexing{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES};
+    VkPhysicalDeviceProperties2 details{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
+    details.pNext = &indexing;
+    reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2>(load("vkGetPhysicalDeviceProperties2"))(physical, &details);
+    texturePages = capabilities.shaderSampledImageArrayNonUniformIndexing && indexing.quadDivergentImplicitLod;
+    f12.shaderSampledImageArrayNonUniformIndexing = texturePages;
     samplerAnisotropy = available.features.samplerAnisotropy != 0;
     features.samplerAnisotropy = available.features.samplerAnisotropy;
     features.shaderInt64 = features.shaderClipDistance = features.depthClamp = VK_TRUE;

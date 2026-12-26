@@ -3,15 +3,46 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 #include "m_bbox.h"
 #include "p_local.h"
 
 bool P_MoveLocalEffect(AActor *a, fixed_t x, fixed_t y);
 
+namespace CollisionCandidates
+{
+	// A read-only rejection pass can visit the block in any order. Keep
+	// live pointers only, since flags and radii can change without a relink.
+	struct Candidate
+	{
+		AActor *actor;
+		FBlockNode *node;
+	};
+	using Bucket = std::vector<Candidate>;
+	extern Bucket *actors;
+
+	inline void Link(FBlockNode *node)
+	{
+		auto &bucket = actors[node->BlockIndex];
+		node->candidateIndex = unsigned(bucket.size());
+		bucket.push_back({node->Me, node});
+	}
+
+	inline void Unlink(FBlockNode *node)
+	{
+		auto &bucket = actors[node->BlockIndex];
+		auto &last = bucket.back();
+		last.node->candidateIndex = node->candidateIndex;
+		bucket[node->candidateIndex] = last;
+		bucket.pop_back();
+	}
+}
+
 namespace CollisionGrid
 {
 	using Mask = std::uint64_t;
 	extern Mask *cells;
+
 	void Build();
 	void Clear();
 

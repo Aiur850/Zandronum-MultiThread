@@ -31,7 +31,17 @@ struct DrawKey
     std::array<float, 6> viewport{};
     std::array<int32_t, 4> scissor{};
     uint32_t stencilReference = 0;
+    uint32_t page = 0; // One-based index, zero uses ordinary bindings.
     bool operator==(const DrawKey &) const = default;
+};
+
+struct TexturePage
+{
+    struct Entry { uint64_t texture, sampler; };
+    // Four low bits of the aligned parameter offset (see vk_effect.cpp).
+    static constexpr unsigned Capacity = 16;
+    std::array<Entry, Capacity> entries;
+    unsigned count = 0;
 };
 
 struct Batch
@@ -48,17 +58,19 @@ class DrawList
 {
 public:
     void Append(const DrawKey &key, Primitive primitive, std::span<const Vertex> input,
-                std::span<const std::byte> parameters, std::span<const uint32_t> fanSizes = {});
+                std::span<const std::byte> parameters, std::span<const uint32_t> fanSizes = {}, bool usePage = false);
     void Clear();
     const std::vector<Vertex> &Vertices() const { return vertices; }
     const std::vector<uint32_t> &Indices() const { return indices; }
     const std::vector<std::byte> &Parameters() const { return parameters; }
+    const std::vector<TexturePage> &Pages() const { return pages; }
     const std::vector<Batch> &Batches() const { return batches; }
 private:
     std::vector<Vertex> vertices;
     std::vector<uint32_t> indices;
     std::vector<std::byte> parameters;
     std::vector<Batch> batches;
+    std::vector<TexturePage> pages;
     struct ParameterBlock { uint32_t offset = 0, size = 0; };
     ParameterBlock previous{};
     std::array<ParameterBlock, 128> recent{};

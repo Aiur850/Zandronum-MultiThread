@@ -43,6 +43,7 @@
 #include "doomdef.h"
 #include "p_local.h"
 #include "collision_grid.h"
+#include "unlagged.h"
 #include "p_effect.h"
 #include "p_terrain.h"
 #include "nodebuild.h"
@@ -190,6 +191,7 @@ fixed_t 		bmaporgy;
 int				bmapnegx;		// min negs of block map before wrapping
 int				bmapnegy;
 
+CollisionCandidates::Bucket *CollisionCandidates::actors = nullptr;
 FBlockNode**	blocklinks;		// for thing chains
 
 
@@ -3192,6 +3194,7 @@ void P_LoadBlockMap (MapData * map)
 	// clear out mobj chains
 	count = bmapwidth*bmapheight;
 	blocklinks = new FBlockNode *[count];
+	CollisionCandidates::actors = new CollisionCandidates::Bucket[count];
 	memset (blocklinks, 0, count*sizeof(*blocklinks));
 	blockmap = blockmaplump+4;
 }
@@ -3840,6 +3843,7 @@ void P_FreeLevelData ()
 		sectors = NULL;
 	}
 	numsectors = 0;
+	UNLAGGED_ClearSectorHistory();
 	CollisionGrid::Clear();
 	GamePointGrid = {};
 	RenderPointGrid = {};
@@ -3903,6 +3907,8 @@ void P_FreeLevelData ()
 	}
 	if (blocklinks != NULL)
 	{
+		delete[] CollisionCandidates::actors;
+		CollisionCandidates::actors = nullptr;
 		delete[] blocklinks;
 		blocklinks = NULL;
 	}

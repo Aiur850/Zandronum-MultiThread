@@ -159,6 +159,36 @@ int main(int argc, char **argv)
                 Require(!std::memcmp(static_cast<const uint8_t *>(pixels->mapped)+4*i,expected.data(),4),
                         "Repeated or colliding bindings changed the texture or scissor");
             }
+            if (device.texturePages)
+            {
+                const auto paged = zanvk::CompileLegacyEffect("pages",
+                    "void main(){gl_Position=gl_Vertex;}",
+                    "uniform sampler2D image0; void main(){gl_FragColor=texture2D(image0,vec2(0.5));}", true);
+                auto combined = std::make_shared<zanvk::ScenePipeline>(device,paged,zanvk::PipelineState{});
+                scene.Reset(frame.Begin());
+                scene.Target(color);
+                scene.Clear(VK_IMAGE_ASPECT_COLOR_BIT,{0,0,0,0},1,0,{{0,0},{8,8}});
+                list.Clear();
+                key.scissor={0,0,8,8};
+                for(unsigned column=0;column<8;++column)
+                {
+                    key.textures[0]=column%2;
+                    quad[0].position[0]=quad[3].position[0]=column*0.25f-1;
+                    quad[1].position[0]=quad[2].position[0]=column*0.25f-0.75f;
+                    state.alpha[0]=float(column);
+                    list.Append(key,zanvk::Primitive::Quads,quad,paged.Parameters(state),{},true);
+                }
+                const auto before=scene.DrawCalls();
+                scene.Draw(list,[&](const auto &k){
+                    return zanvk::SceneBindings{combined,{k.textures[0] ? other : texture,{}},{sampler,{}}};
+                });
+                auto result=scene.Readback(color);frame.Submit();frame.Wait();
+                Require(scene.DrawCalls()==before+1,"Texture page split a compatible batch");
+                for(unsigned i=0;i<64;++i)
+                    Require(!std::memcmp(static_cast<const uint8_t *>(result->mapped)+4*i,
+                            (i%2 ? black : white).data(),4),"Nonuniform texture page pixel mismatch");
+                std::cout<<"64 exact alternating texture page pixels passed in one draw\n";
+            }
         }
         Require(device.ValidationErrors()==0,"Vulkan validation reported errors");
         std::cout<<"3072 exact scene pixels passed: engine effect, texture upload, alpha, depth, stencil, orientation, copy and retained lifetime\n";

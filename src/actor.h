@@ -624,6 +624,7 @@ struct FBlockNode
 {
 	AActor *Me;						// actor this node references
 	int BlockIndex;					// index into blocklinks for the block this node is in
+	unsigned candidateIndex;
 	FBlockNode **PrevActor;			// previous actor in this block
 	FBlockNode *NextActor;			// next actor in this block
 	FBlockNode **PrevBlock;			// previous block this actor is in

@@ -22,6 +22,9 @@ def fixture(root):
     ).decode('latin1')
     header = (root / 'src/p_local.h').read_text(encoding='latin1')
     util = (root / 'src/p_maputl.cpp').read_text(encoding='latin1')
+    grid = (root / 'src/collision_grid.h').read_text(encoding='latin1')
+    buckets = (part(grid, 'namespace CollisionCandidates', 'namespace CollisionGrid') +
+               'namespace CollisionCandidates { Bucket storage[16]; Bucket *actors = storage; }')
     assert 'if (PIT_HasCandidate(box, tm))' in source
     assert 'if (PIT_MayTouch(th, tm) && !PIT_CheckThing(th, tm))' in source
     # Stop at the first branch involving player or species behavior. The
@@ -47,7 +50,7 @@ def fixture(root):
         'namespace now {', method(source, create), '}',
         SECTOR_TEST,
     ])
-    return '\n'.join([PREFIX, bounds, iterator, traversal, previous, probe, TESTS]), sector
+    return '\n'.join([PREFIX, bounds, iterator, traversal, previous, buckets, probe, TESTS]), sector
 
 
 PREFIX = r'''
@@ -77,6 +80,8 @@ struct FBlockNode
 {
     AActor *Me;
     FBlockNode *NextActor, *NextBlock, **PrevBlock;
+    int BlockIndex;
+    unsigned candidateIndex;
 };
 struct AActor
 {
@@ -186,8 +191,19 @@ int main()
                     *prev = &node;
                     prev = &node.NextBlock;
                     blocklinks[b] = &node;
+                    node.BlockIndex = b;
+                    CollisionCandidates::Link(&node);
                 }
             }
+            // Exercise swap-and-pop on a non-tail entry, then reinsert it
+            // without changing the authoritative contact list.
+            for (auto &bucket : CollisionCandidates::storage)
+                if (!bucket.empty())
+                {
+                    auto *node = bucket.front().node;
+                    CollisionCandidates::Unlink(node);
+                    CollisionCandidates::Link(node);
+                }
             auto clean = world;
             for (int test = 0; test < 128; ++test)
             {
@@ -215,6 +231,15 @@ int main()
                 callbacks += unsigned(stock.size());
                 ++count;
             }
+            for (auto &node : nodes)
+                if (node.Me)
+                {
+                    auto &bucket = CollisionCandidates::actors[node.BlockIndex];
+                    assert(bucket.at(node.candidateIndex).node == &node);
+                    CollisionCandidates::Unlink(&node);
+                    node.Me = nullptr;
+                }
+            for (const auto &bucket : CollisionCandidates::storage) assert(bucket.empty());
         }
     }
     printf(

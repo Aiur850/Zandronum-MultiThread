@@ -125,20 +125,26 @@ void GLFlat::DrawSubsectorLights(subsector_t * sub, int pass)
 	// preserve the state transition between successive subsectors.
 	if (!node && gl_direct_state_change) return;
 #ifdef ZAN_HAS_VULKAN
-	// Match the fan vertices below. Larger polygons use the regular light pass.
-	if (node && gl_direct_state_change && zanvk::Active() &&
-		(sub->numlines == 3 || sub->numlines == 4))
+	const bool native = gl_direct_state_change && zanvk::Active();
+	zanvk::FlatPoint points[16];
+	const bool batchFan = native && sub->numlines >= 3 && sub->numlines <= countof(points);
+	if (batchFan)
 	{
-		float corners[4][3];
+		zanvk::SpriteView view;
+		const bool canCull = zanvk::GetSpriteView(view);
+		unsigned mask = 15;
 		for (unsigned i = 0; i < sub->numlines; ++i)
 		{
-			const auto *v = sub->firstline[i].v1;
-			corners[i][0] = v->fx;
-			corners[i][1] = plane.plane.ZatPoint(v->fx, v->fy) + dz;
-			corners[i][2] = v->fy;
+			const auto *corner = sub->firstline[i].v1;
+			auto &point = points[i];
+			point.x = corner->fx;
+			point.y = corner->fy;
+			point.z = plane.plane.ZatPoint(point.x, point.y) + dz;
+			if (canCull && mask) mask &= zanvk::SideMask(view, point.x, point.z, point.y);
 		}
-		if (zanvk::OutsideSpriteView(corners[0], corners[1], corners[2], corners[sub->numlines-1])) return;
+		if (canCull && mask) return;
 	}
+	else if (native) zanvk::FinishFlatLights();
 #endif
 	gl_RenderState.Apply();
 	while (node)
@@ -169,6 +175,22 @@ void GLFlat::DrawSubsectorLights(subsector_t * sub, int pass)
 		}
 		draw_dlightf++;
 
+#ifdef ZAN_HAS_VULKAN
+		if (batchFan)
+		{
+			for (unsigned i = 0; i < sub->numlines; ++i)
+			{
+				auto &point = points[i];
+				t1.Set(point.x, point.z, point.y);
+				Vector delta = t1 - nearPt;
+				point.u = delta.Dot(right) * scale + 0.5f;
+				point.v = delta.Dot(up) * scale + 0.5f;
+			}
+			zanvk::DrawFlatLight(points, sub->numlines);
+			node = node->nextLight;
+			continue;
+		}
+#endif
 		// Render the light
 		glBegin(GL_TRIANGLE_FAN);
 		for(k = 0, v = sub->firstline; k < sub->numlines; k++, v++)
@@ -449,6 +471,9 @@ void GLFlat::Draw(int pass)
 				}
 			}
 		}
+#ifdef ZAN_HAS_VULKAN
+		if (gl_direct_state_change && zanvk::Active()) zanvk::FinishFlatLights();
+#endif
 		break;
 
 	case GLPASS_TRANSLUCENT:

@@ -20,7 +20,19 @@ int main(int argc, char **argv)
     {
         const std::filesystem::path root = argc > 1 ? argv[1] : "wadsrc/static/shaders/glsl";
         const auto vertex = Read(root / "main.vp");
-        unsigned count = 0;
+        unsigned count = 0, pages = 0;
+        auto check = [&](const std::string &name, const std::string &vs, const std::string &fs) {
+            const auto ordinary = zanvk::CompileLegacyEffect(name, vs, fs);
+            const auto indexed = zanvk::CompileLegacyEffect(name, vs, fs, true);
+            Require(!ordinary.code.vertex.empty() && !ordinary.code.fragment.empty() &&
+                    !indexed.code.vertex.empty() && !indexed.code.fragment.empty(), "Missing SPIR-V");
+            unsigned samplers = 0;
+            for (const auto &u : ordinary.uniforms) samplers += u.samplerBinding >= 0;
+            Require(!ordinary.texturePage && indexed.texturePage == (samplers == 1) &&
+                    ordinary.parameterBytes == indexed.parameterBytes, "Wrong sampler layout or parameter size");
+            ++count;
+            pages += indexed.texturePage;
+        };
         for (const auto &entry : std::filesystem::directory_iterator(root))
         {
             const auto filename = entry.path().filename().string();
@@ -32,20 +44,18 @@ int main(int argc, char **argv)
                 if (!(variant & 2)) defines += "#define NO_DESATURATE\n";
                 if (variant & 4) defines += "#define DYNLIGHT\n";
                 if (variant & 8) defines += "#define SOFTLIGHT\n";
-                const auto effect = zanvk::CompileLegacyEffect(filename + std::to_string(variant),
-                    defines + vertex, defines + Read(root / "main.fp") + Read(entry.path()));
-                Require(!effect.code.vertex.empty() && !effect.code.fragment.empty(), "Missing SPIR-V");
-                ++count;
+                check(filename + std::to_string(variant), defines + vertex,
+                      defines + Read(root / "main.fp") + Read(entry.path()));
             }
         }
         for (const char *fragment : {"main_colormap.fp", "main_foglayer.fp", "fogboundary.fp"})
         {
             auto code = Read(root / fragment);
             if (std::string(fragment) != "fogboundary.fp") code += Read(root / "func_normal.fp");
-            zanvk::CompileLegacyEffect(fragment, vertex, code); ++count;
+            check(fragment, vertex, code);
         }
-        zanvk::CompileLegacyEffect("spheremap", "#define SPHEREMAP\n#define SPHEREMAP_0\n" + vertex,
-            Read(root / "main.fp") + Read(root / "func_normal.fp")); ++count;
+        check("spheremap", "#define SPHEREMAP\n#define SPHEREMAP_0\n" + vertex,
+            Read(root / "main.fp") + Read(root / "func_normal.fp"));
         const auto uniform = zanvk::CompileLegacyEffect("uniform storage", vertex,
             "uniform vec3 customVector; uniform float customScalar; uniform vec4 customArray[2];\n"
             "void main(){gl_FragColor=vec4(customVector,customScalar)+customArray[1];}");
@@ -68,7 +78,9 @@ int main(int argc, char **argv)
             "uniform vec4 bad; void main(){gl_FragColor=bad;}"); }
         catch (const std::runtime_error &) { rejected = true; }
         Require(rejected, "Mismatched stage uniforms were accepted");
-        std::cout << count << " engine effect variants compiled; uniform packing and rejection checks passed\n";
+        Require(pages != 0, "No single sampler engine effects tested");
+        std::cout << count << " engine variants checked in both modes, " << pages
+                  << " used texture pages. Uniform packing and rejection checks passed\n";
     }
     catch (const std::exception &error) { std::cerr << error.what() << '\n'; return 1; }
 }

@@ -915,8 +915,8 @@ static bool PIT_HasCandidate(const FBoundingBox &box, const FCheckPosition &tm)
 
 	for (int y = y0; y <= y1; ++y)
 		for (int x = x0; x <= x1; ++x)
-			for (auto *node = blocklinks[y * bmapwidth + x]; node; node = node->NextActor)
-				if (PIT_MayTouch(node->Me, tm))
+			for (const auto &entry : CollisionCandidates::actors[y * bmapwidth + x])
+				if (PIT_MayTouch(entry.actor, tm))
 					return true;
 	return false;
 }

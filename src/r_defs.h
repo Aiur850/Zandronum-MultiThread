@@ -247,8 +247,7 @@ struct secplane_t
 
 	fixed_t a, b, c, d, ic;
 
-	// [Spleen] Store the old D's of the plane for unlagged support
-	fixed_t		unlaggedD[UNLAGGEDTICS];
+	// Temporary distance while the server reconciles a shot.
 	fixed_t		restoreD;
 
 	// Returns < 0 : behind; == 0 : on; > 0 : in front

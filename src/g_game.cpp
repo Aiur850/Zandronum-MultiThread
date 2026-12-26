@@ -65,6 +65,7 @@
 #include "r_main.h"
 #include "r_sky.h"
 #include "g_game.h"
+#include "unlagged.h"
 #include "g_level.h"
 #include "sbar.h"
 #include "m_swap.h"
@@ -3637,6 +3638,7 @@ void GAME_ResetMap( bool bRunEnterScripts )
 		if ( sectors[ulIdx].bCeilingHeightChange )
 		{
 			sectors[ulIdx].ceilingplane = sectors[ulIdx].SavedCeilingPlane;
+			UNLAGGED_ResetPlaneHistory(ulIdx, true);
 			sectors[ulIdx].SetPlaneTexZ(sector_t::ceiling, sectors[ulIdx].SavedCeilingTexZ);
 			sectors[ulIdx].bCeilingHeightChange = false;
 
@@ -3656,6 +3658,7 @@ void GAME_ResetMap( bool bRunEnterScripts )
 		if ( sectors[ulIdx].bFloorHeightChange )
 		{
 			sectors[ulIdx].floorplane = sectors[ulIdx].SavedFloorPlane;
+			UNLAGGED_ResetPlaneHistory(ulIdx, false);
 			sectors[ulIdx].SetPlaneTexZ(sector_t::floor, sectors[ulIdx].SavedFloorTexZ);
 			sectors[ulIdx].bFloorHeightChange = false;
 			// [BB] Break any stair locks. This does not happen when the corresponding movers are destroyed.

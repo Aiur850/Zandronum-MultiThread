@@ -35,6 +35,7 @@
 #include "doomdef.h"
 #include "doomstat.h"
 #include "p_local.h"
+#include "collision_grid.h"
 #include "p_3dmidtex.h"
 
 // State.
@@ -629,6 +630,7 @@ FBlockNode *FBlockNode::Create (AActor *who, int x, int y)
 	}
 	block->BlockIndex = x + y*bmapwidth;
 	block->Me = who;
+	CollisionCandidates::Link(block);
 	block->NextActor = NULL;
 	block->PrevActor = NULL;
 	block->PrevBlock = NULL;
@@ -638,6 +640,7 @@ FBlockNode *FBlockNode::Create (AActor *who, int x, int y)
 
 void FBlockNode::Release ()
 {
+	CollisionCandidates::Unlink(this);
 	NextBlock = FreeBlocks;
 	FreeBlocks = this;
 }

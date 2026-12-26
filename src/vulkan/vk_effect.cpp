@@ -106,7 +106,7 @@ void EffectProgram::SetUniform(std::span<std::byte> parameters, int location, ui
                     static_cast<const std::byte *>(values) + i * components * 4, components * 4);
 }
 
-EffectProgram CompileLegacyEffect(const std::string &name, const std::string &vertex, const std::string &fragment)
+EffectProgram CompileLegacyEffect(const std::string &name, const std::string &vertex, const std::string &fragment, bool allowTexturePage)
 {
     const auto vs = ReadStage(name + " vertex", vertex, true);
     const auto fs = ReadStage(name + " fragment", fragment, false);
@@ -125,6 +125,8 @@ mat4 modelView; mat4 projection; mat4 textureMatrix[8]; mat4 normalMatrix;
 vec4 clipPlanes[6]; uvec4 control; vec4 alpha;
 )";
     std::map<std::string, std::string> substitutions;
+    result.texturePage = allowTexturePage && std::count_if(uniformDeclarations.begin(), uniformDeclarations.end(),
+        [](const auto &entry) { return entry.second.type == "sampler2D"; }) == 1;
     unsigned sampler = 0;
     std::string descriptors;
     for (const auto &[key, d] : uniformDeclarations)
@@ -134,7 +136,12 @@ vec4 clipPlanes[6]; uvec4 control; vec4 alpha;
         {
             if (d.array) throw std::runtime_error(name + ": sampler arrays are unsupported");
             u.samplerBinding = sampler++;
-            descriptors += "layout(set=0,binding=" + std::to_string(u.samplerBinding) + ") uniform sampler2D " + key + ";\n";
+            if (result.texturePage)
+            {
+                descriptors = "layout(set=0,binding=0) uniform sampler2D zan_textures[16];\n";
+                substitutions[key] = "zan_textures[nonuniformEXT(zan_offset & 15u)]";
+            }
+            else descriptors += "layout(set=0,binding=" + std::to_string(u.samplerBinding) + ") uniform sampler2D " + key + ";\n";
         }
         else
         {
@@ -152,10 +159,13 @@ vec4 clipPlanes[6]; uvec4 control; vec4 alpha;
     }
     auto stageSource = [&](const Stage &stage, bool vertexStage) {
         std::string out = "#version 450\n#extension GL_EXT_buffer_reference : require\n#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require\n";
+        if (result.texturePage) out += "#extension GL_EXT_nonuniform_qualifier : require\n";
         out += "layout(buffer_reference,std430,buffer_reference_align=16) readonly buffer ZanParameters {\n" + fields + "};\n";
         out += "layout(push_constant) uniform ZanAddress { uint64_t address; } zan_address;\n" + descriptors;
         out += vertexStage ? "layout(location=30) flat out uint zan_offset;\n" : "layout(location=30) flat in uint zan_offset;\n";
-        out += "#define zan_params ZanParameters(zan_address.address + uint64_t(zan_offset))\n";
+        if (result.texturePage)
+            out += "#define zan_params ZanParameters(zan_address.address + uint64_t(zan_offset & ~15u))\n";
+        else out += "#define zan_params ZanParameters(zan_address.address + uint64_t(zan_offset))\n";
         const std::string direction = vertexStage ? "out" : "in";
         out += "layout(location=0) " + direction + " vec4 zan_color;\nlayout(location=1) " + direction + " vec4 zan_texcoord[8];\n";
         unsigned location = 9;

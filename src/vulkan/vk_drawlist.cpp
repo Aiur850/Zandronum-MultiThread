@@ -10,12 +10,15 @@ void DrawList::Clear()
 {
     vertices.clear(); indices.clear(); parameters.clear(); batches.clear();
     previous = {};
+    pages.clear();
     recent.fill({});
 }
 
-void DrawList::Append(const DrawKey &key, Primitive primitive, std::span<const Vertex> input,
-                      std::span<const std::byte> data, std::span<const uint32_t> fanSizes)
+void DrawList::Append(const DrawKey &inputKey, Primitive primitive, std::span<const Vertex> input,
+                      std::span<const std::byte> data, std::span<const uint32_t> fanSizes, bool usePage)
 {
+    if (inputKey.page || (usePage && (inputKey.textures[1] || inputKey.samplers[1])))
+        throw std::invalid_argument("Invalid input bindings for texture page");
     const size_t count = input.size();
     constexpr size_t maxIndex = std::numeric_limits<uint32_t>::max();
     if (count > maxIndex) throw std::length_error("Native primitive exceeds 32-bit addressing");
@@ -90,6 +93,33 @@ void DrawList::Append(const DrawKey &key, Primitive primitive, std::span<const V
     grow(indices, indices.size() + indexCount);
     grow(parameters, offset + data.size());
     grow(batches, batches.size() + 1);
+    DrawKey key = inputKey;
+    uint32_t vertexOffset = paramOffset;
+    // All programs with a single sampler share the same descriptor layout.
+    // Keep order across pipeline and blend changes, rolling the page only
+    // when a seventeenth distinct (image, sampler) pair is needed.
+    if (usePage)
+    {
+        if (pages.empty()) pages.emplace_back();
+        const auto &page = pages.back();
+        unsigned slot = 0;
+        for (; slot < page.count; ++slot)
+            if (page.entries[slot].texture == key.textures[0] && page.entries[slot].sampler == key.samplers[0])
+                break;
+        if (slot == page.entries.size())
+        {
+            pages.emplace_back();
+            slot = 0;
+        }
+        auto &current = pages.back();
+        if (slot == current.count)
+            current.entries[current.count++] = {key.textures[0], key.samplers[0]};
+        key.page = static_cast<uint32_t>(pages.size());
+        key.textures[0] = key.samplers[0] = 0;
+        // Parameter blocks are 16-byte aligned. The shader strips the
+        // texture index before dereferencing the device address.
+        vertexOffset |= slot;
+    }
     if (!reuse)
     {
         parameters.resize(offset, std::byte{0});
@@ -98,7 +128,7 @@ void DrawList::Append(const DrawKey &key, Primitive primitive, std::span<const V
     previous = {paramOffset, static_cast<uint32_t>(data.size())};
     if (slot) *slot = previous;
     vertices.insert(vertices.end(), input.begin(), input.end());
-    for (size_t i = base; i < vertices.size(); ++i) vertices[i].parameters = paramOffset;
+    for (size_t i = base; i < vertices.size(); ++i) vertices[i].parameters = vertexOffset;
     auto emit = [&](size_t n) { indices.push_back(base + static_cast<uint32_t>(n)); };
     auto triangle = [&](size_t a, size_t b, size_t c) { emit(a); emit(b); emit(c); };
     switch (primitive)

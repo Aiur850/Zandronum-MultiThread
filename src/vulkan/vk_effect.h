@@ -29,6 +29,7 @@ struct EffectUniform
 struct EffectProgram
 {
     ShaderCode code;
+    bool texturePage = false;
     std::string vertexSource, fragmentSource;
     std::vector<EffectUniform> uniforms;
     uint32_t parameterBytes = sizeof(EffectState);
@@ -42,5 +43,5 @@ struct EffectProgram
 // Keeps the original effect body, translating its legacy interface to native
 // Vulkan attributes, varyings, descriptors and immutable draw parameters.
 EffectProgram CompileLegacyEffect(const std::string &name, const std::string &vertex,
-                                  const std::string &fragment);
+                                  const std::string &fragment, bool allowTexturePage = false);
 }

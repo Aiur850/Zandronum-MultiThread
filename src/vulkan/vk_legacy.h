@@ -17,6 +17,10 @@ struct SpriteView
     std::array<float, 16> modelView, projection;
     bool Outside(const float *a, const float *b, const float *c, const float *d) const;
 };
+struct FlatPoint { float x, z, y, u, v; };
+void DrawFlatLight(const FlatPoint *vertices, unsigned count);
+void FinishFlatLights();
+unsigned SideMask(const SpriteView &view, float x, float z, float y);
 bool GetSpriteView(SpriteView &view);
 bool OutsideSpriteView(const float *a, const float *b, const float *c, const float *d);
 void Initialize(HWND window, unsigned width, unsigned height, bool validation,

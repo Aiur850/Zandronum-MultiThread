@@ -61,9 +61,48 @@
 #include "sv_commands.h"
 #include "templates.h"
 #include "d_netinf.h"
+#include <vector>
 
 CVAR(Flag, sv_nounlagged, zadmflags, ZADF_NOUNLAGGED);
 CVAR( Bool, sv_unlagged_debugactors, false, 0 )
+
+namespace
+{
+	struct PlaneDistances
+	{
+		fixed_t floor, ceiling;
+	};
+
+	// Only the server uses these snapshots. Record and rewind one contiguous
+	// row per tic instead of writing into every plane in the map. Unrecorded
+	// slots read as zero, just like a freshly loaded sector.
+	std::vector<PlaneDistances> sectorHistory;
+
+	PlaneDistances *SectorRow(int index)
+	{
+		if (numsectors == 0) return nullptr;
+		const size_t count = size_t(numsectors) * UNLAGGEDTICS;
+		if (sectorHistory.size() != count) sectorHistory.assign(count, {});
+		return sectorHistory.data() + size_t(index) * numsectors;
+	}
+}
+
+void UNLAGGED_ClearSectorHistory()
+{
+	std::vector<PlaneDistances>().swap(sectorHistory);
+}
+
+void UNLAGGED_ResetPlaneHistory(int sector, bool ceiling)
+{
+	// GAME_ResetMap restores only changed planes from the level's original
+	// snapshot. Unchanged planes must retain their full history.
+	if (sector < 0 || sector >= numsectors) return;
+	for (size_t i = sector; i < sectorHistory.size(); i += numsectors)
+	{
+		auto &distances = sectorHistory[i];
+		(ceiling ? distances.ceiling : distances.floor) = 0;
+	}
+}
 
 bool reconciledGame = false;
 int reconciliationBlockers = 0;
@@ -159,13 +198,14 @@ void UNLAGGED_Reconcile( AActor *actor )
 	const int unlaggedIndex = unlaggedGametic % UNLAGGEDTICS;
 
 	//reconcile the sectors
+	const auto *history = SectorRow(unlaggedIndex);
 	for (int i = 0; i < numsectors; ++i)
 	{
 		sectors[i].floorplane.restoreD = sectors[i].floorplane.d;
 		sectors[i].ceilingplane.restoreD = sectors[i].ceilingplane.d;
 
-		sectors[i].floorplane.d = sectors[i].floorplane.unlaggedD[unlaggedIndex];
-		sectors[i].ceilingplane.d = sectors[i].ceilingplane.unlaggedD[unlaggedIndex];
+		sectors[i].floorplane.d = history[i].floor;
+		sectors[i].ceilingplane.d = history[i].ceiling;
 	}
 
 	//reconcile the players
@@ -357,12 +397,9 @@ void UNLAGGED_RecordSectors( )
 	//find the index
 	const int unlaggedIndex = gametic % UNLAGGEDTICS;
 
-	//record the sectors
+	auto *history = SectorRow(unlaggedIndex);
 	for (int i = 0; i < numsectors; ++i)
-	{
-		sectors[i].floorplane.unlaggedD[unlaggedIndex] = sectors[i].floorplane.d;
-		sectors[i].ceilingplane.unlaggedD[unlaggedIndex] = sectors[i].ceilingplane.d;
-	}
+		history[i] = {sectors[i].floorplane.d, sectors[i].ceilingplane.d};
 }
 
 bool UNLAGGED_DrawRailClientside ( AActor *attacker )

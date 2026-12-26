@@ -50,6 +50,7 @@ public:
     VkPhysicalDeviceMemoryProperties memoryProperties{};
     PFN_vkGetPhysicalDeviceFormatProperties GetFormatProperties = nullptr;
     bool samplerAnisotropy = false;
+    bool texturePages = false;
 
 #define ZAN_VK_DEVICE_FUNCTIONS(X) \
     X(DestroyDevice) X(DeviceWaitIdle) X(GetDeviceQueue) \

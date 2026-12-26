@@ -28,6 +28,7 @@ public:
     std::unique_ptr<GraphicsPipeline> graphics;
     VkDescriptorSetLayout descriptorLayout = VK_NULL_HANDLE;
     unsigned textureCount = 0;
+    bool texturePage = false;
 private:
     VulkanDevice &device;
 };
@@ -65,6 +66,9 @@ public:
 private:
     void BeginRendering();
     std::shared_ptr<Buffer> UploadBuffer(const void *source, size_t bytes, VkBufferUsageFlags usage);
+    VkDescriptorSet AllocateSet(VkDescriptorSetLayout layout);
+    VkDescriptorSet PageDescriptors(const TexturePage &page, DrawKey key,
+        const std::function<SceneBindings(const DrawKey &)> &resolve);
     VkDescriptorSet Descriptors(const SceneBindings &bindings);
     void Transition(Image &image, VkImageLayout layout, VkPipelineStageFlags2 stage, VkAccessFlags2 access);
     VulkanDevice &device;

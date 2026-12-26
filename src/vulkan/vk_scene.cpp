@@ -18,10 +18,13 @@ ScenePipeline::ScenePipeline(VulkanDevice &device, const EffectProgram &effect, 
 {
     device.RequireOwner();
     for (const auto &uniform : effect.uniforms) if (uniform.samplerBinding >= 0) ++textureCount;
+    texturePage = effect.texturePage;
+    if (texturePage && (!device.texturePages || textureCount != 1))
+        throw std::invalid_argument("Unsupported texture page pipeline");
     if (textureCount > 2) throw std::runtime_error("Scene effect exceeds two texture bindings");
     std::array<VkDescriptorSetLayoutBinding, 2> bindings{};
     for (unsigned i = 0; i < textureCount; ++i)
-        bindings[i] = {i, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
+        bindings[i] = {i, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, texturePage ? TexturePage::Capacity : 1u,
             VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     info.bindingCount = textureCount; info.pBindings = bindings.data();
@@ -221,6 +224,68 @@ void SceneFrame::Upload(std::shared_ptr<Image> image, std::span<const std::byte>
         VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
 }
 
+VkDescriptorSet SceneFrame::AllocateSet(VkDescriptorSetLayout layout)
+{
+    VkDescriptorSet set;
+    for (;;)
+    {
+        if (poolIndex == pools.size())
+        {
+            VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 2048};
+            VkDescriptorPoolCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
+            info.maxSets = 1024; info.poolSizeCount = 1; info.pPoolSizes = &size;
+            VkDescriptorPool pool;
+            Check(device.CreateDescriptorPool(device.device, &info, nullptr, &pool), "Create scene descriptor pool");
+            pools.push_back(pool);
+        }
+        VkDescriptorSetAllocateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+        info.descriptorPool = pools[poolIndex]; info.descriptorSetCount = 1; info.pSetLayouts = &layout;
+        const auto result = device.AllocateDescriptorSets(device.device, &info, &set);
+        if (result == VK_ERROR_OUT_OF_POOL_MEMORY || result == VK_ERROR_FRAGMENTED_POOL) { ++poolIndex; continue; }
+        Check(result, "Allocate scene descriptor set"); break;
+    }
+    ++descriptorAllocations;
+    return set;
+}
+
+VkDescriptorSet SceneFrame::PageDescriptors(const TexturePage &page, DrawKey key,
+    const std::function<SceneBindings(const DrawKey &)> &resolve)
+{
+    ProfileScope measure(ProfilePhase::Descriptors,64);
+    std::array<VkDescriptorImageInfo, TexturePage::Capacity> images{};
+    VkDescriptorSetLayout layout = VK_NULL_HANDLE;
+    for (unsigned i = 0; i < page.count; ++i)
+    {
+        key.textures[0] = page.entries[i].texture;
+        key.samplers[0] = page.entries[i].sampler;
+        const auto binding = resolve(key);
+        const auto &image = binding.textures[0];
+        if (!binding.pipeline || !binding.pipeline->texturePage || !image || !binding.samplers[0] || image == color || image == this->resolve)
+            throw std::invalid_argument("Invalid scene texture page or attachment feedback loop");
+        layout = binding.pipeline->descriptorLayout;
+        retained.push_back(image);
+        retained.push_back(binding.samplers[0]);
+        if (image->layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL)
+        {
+            EndRendering();
+            Transition(*image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        }
+        images[i] = {binding.samplers[0]->handle, image->view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    }
+    // Fully initialize even the unused descriptors. No partially bound or
+    // update-after-bind support is required.
+    std::fill(images.begin() + page.count, images.end(), images.front());
+    const auto set = AllocateSet(layout);
+    VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+    write.dstSet = set;
+    write.descriptorCount = static_cast<uint32_t>(images.size());
+    write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    write.pImageInfo = images.data();
+    device.UpdateDescriptorSets(device.device, 1, &write, 0, nullptr);
+    return set;
+}
+
 VkDescriptorSet SceneFrame::Descriptors(const SceneBindings &bindings)
 {
     ProfileScope measure(ProfilePhase::Descriptors,64);
@@ -239,24 +304,7 @@ VkDescriptorSet SceneFrame::Descriptors(const SceneBindings &bindings)
     {
         retained.push_back(bindings.textures[i]);retained.push_back(bindings.samplers[i]);
     }
-    VkDescriptorSet set;
-    for (;;)
-    {
-        if (poolIndex == pools.size())
-        {
-            VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 2048};
-            VkDescriptorPoolCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
-            info.maxSets = 1024; info.poolSizeCount = 1; info.pPoolSizes = &size;
-            VkDescriptorPool pool;
-            Check(device.CreateDescriptorPool(device.device, &info, nullptr, &pool), "Create scene descriptor pool");
-            pools.push_back(pool);
-        }
-        VkDescriptorSetAllocateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
-        info.descriptorPool = pools[poolIndex]; info.descriptorSetCount = 1; info.pSetLayouts = &bindings.pipeline->descriptorLayout;
-        const auto result = device.AllocateDescriptorSets(device.device, &info, &set);
-        if (result == VK_ERROR_OUT_OF_POOL_MEMORY || result == VK_ERROR_FRAGMENTED_POOL) { ++poolIndex; continue; }
-        Check(result, "Allocate scene descriptor set"); break;
-    }
+    const auto set = AllocateSet(bindings.pipeline->descriptorLayout);
     std::array<VkDescriptorImageInfo, 2> images{};
     std::array<VkWriteDescriptorSet, 2> writes{};
     for (unsigned i=0; i<bindings.pipeline->textureCount; ++i)
@@ -267,7 +315,6 @@ VkDescriptorSet SceneFrame::Descriptors(const SceneBindings &bindings)
         writes[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER; writes[i].pImageInfo = &images[i];
     }
     device.UpdateDescriptorSets(device.device, bindings.pipeline->textureCount, writes.data(), 0, nullptr);
-    ++descriptorAllocations;
     descriptors.emplace(key,set);
     return set;
 }
@@ -308,9 +355,16 @@ void SceneFrame::Draw(const DrawList &list, const std::function<SceneBindings(co
     constexpr size_t slots = 128;
     std::array<const DrawKey *,slots> keys{};
     std::array<Binding,slots> bindings;
+    uint32_t currentPage = 0;
+    VkDescriptorSet pageSet = VK_NULL_HANDLE;
     for (const auto &batch : list.Batches())
     {
         const auto &key = batch.key;
+        if (key.page && key.page != currentPage)
+        {
+            pageSet = PageDescriptors(list.Pages().at(key.page - 1), key, resolve);
+            currentPage = key.page;
+        }
         const auto slot = (key.textures[0] ^ (key.pipeline >> 5) ^ (key.samplers[0] >> 4) ^
                            (key.textures[1] * 31) ^ (key.samplers[1] >> 4)) % slots;
         auto &binding = bindings[slot];
@@ -318,17 +372,26 @@ void SceneFrame::Draw(const DrawList &list, const std::function<SceneBindings(co
         if (!previous || previous->pipeline != key.pipeline || previous->textures != key.textures ||
             previous->samplers != key.samplers)
         {
-            const auto resources = resolve(key);
-            if (!resources.pipeline) throw std::invalid_argument("Missing scene pipeline");
+            auto lookup = key;
+            if (key.page)
+            {
+                const auto &entry = list.Pages()[key.page - 1].entries[0];
+                lookup.textures[0] = entry.texture;
+                lookup.samplers[0] = entry.sampler;
+            }
+            const auto resources = resolve(lookup);
+            if (!resources.pipeline || resources.pipeline->texturePage != bool(key.page))
+                throw std::invalid_argument("Missing or incompatible scene pipeline");
             binding.pipeline = resources.pipeline->graphics.get();
-            binding.textureCount = resources.pipeline->textureCount;
+            binding.textureCount = key.page ? 0 : resources.pipeline->textureCount;
             for (unsigned i=0; i<binding.textureCount; ++i)
             {
                 if (!resources.textures[i] || !resources.samplers[i] || resources.textures[i] == color || resources.textures[i] == this->resolve)
                     throw std::invalid_argument("Invalid scene texture or attachment feedback loop");
                 binding.textures[i] = resources.textures[i].get();
             }
-            binding.descriptor = Descriptors(resources);
+            if (key.page) retained.push_back(resources.pipeline);
+            else binding.descriptor = Descriptors(resources);
             keys[slot] = &key;
         }
         for (unsigned i=0; i<binding.textureCount; ++i)
@@ -340,7 +403,7 @@ void SceneFrame::Draw(const DrawList &list, const std::function<SceneBindings(co
                     VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
             }
         }
-        const auto descriptor = binding.descriptor;
+        const auto descriptor = key.page ? pageSet : binding.descriptor;
         BeginRendering();
         // The existing scene frontend uses bottom-origin GL viewport/scissor coordinates.
         VkViewport viewport{key.viewport[0], float(color->extent.height)-key.viewport[1],

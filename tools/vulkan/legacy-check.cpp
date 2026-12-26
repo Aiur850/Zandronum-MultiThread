@@ -106,6 +106,25 @@ int main(int argc, char **argv)
             zanvk::DrawSprite(bl, br, tl, tr, 0, 1, 0, 1, textured);
             check(false);
         }
+        // Changing blend equation must flush the old batch with its own
+        // operation, even when the next group also varies vertex colors.
+        {
+            const zanvk::FlatPoint fan[]{{0,0,0,0,0}, {32,0,0,0,0}, {32,32,0,0,0}, {0,32,0,0,0}};
+            glClear(GL_COLOR_BUFFER_BIT);
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_ONE,GL_ONE);
+            glBlendEquation(GL_FUNC_REVERSE_SUBTRACT);
+            glColor4f(0,0,1,0);
+            zanvk::DrawFlatLight(fan,4);
+            glBlendEquation(GL_FUNC_ADD);
+            glColor4f(1,0,0,0);
+            zanvk::DrawFlatLight(fan,4);
+            glColor4f(0,0,0,0);
+            zanvk::DrawFlatLight(fan,4);
+            zanvk::FinishFlatLights();
+            glDisable(GL_BLEND);
+            check(false);
+        }
         // Compare a sloped wall with the immediate fan, including the UV
         // left behind for a second wall with no texture coordinates.
         {
@@ -168,6 +187,20 @@ int main(int argc, char **argv)
         glVertexPointer(3, GL_FLOAT, sizeof(flats[0]), nullptr);
         glEnableClientState(GL_TEXTURE_COORD_ARRAY);
         glTexCoordPointer(2, GL_FLOAT, sizeof(flats[0]), reinterpret_cast<void *>(3 * sizeof(float)));
+        glClear(GL_COLOR_BUFFER_BIT);
+        zanvk::DrawFlatFans(starts, counts, 2);
+        check(false);
+        // The game uses the same layout with a fourth float of padding.
+        // Reuse the VBO name and change its contents and layout.
+        float padded[12][6]{};
+        for (unsigned i = 0; i < 12; ++i)
+        {
+            std::memcpy(padded[i], flats[i], 3 * sizeof(float));
+            padded[i][3] = -1;
+        }
+        glBufferData(GL_ARRAY_BUFFER, sizeof(padded), padded, GL_DYNAMIC_DRAW);
+        glVertexPointer(3, GL_FLOAT, sizeof(padded[0]), nullptr);
+        glTexCoordPointer(2, GL_FLOAT, sizeof(padded[0]), reinterpret_cast<void *>(4 * sizeof(float)));
         glClear(GL_COLOR_BUFFER_BIT);
         zanvk::DrawFlatFans(starts, counts, 2);
         check(false);

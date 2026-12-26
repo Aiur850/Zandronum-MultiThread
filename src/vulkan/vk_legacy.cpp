@@ -141,6 +141,9 @@ public:
     DrawList draws;
     Vertex current;
     std::vector<Vertex> primitiveVertices, arrayVertices;
+    std::vector<Vertex> lightVertices;
+    std::vector<uint32_t> lightFans;
+    VkBlendOp lightBlend = VK_BLEND_OP_ADD;
     GLenum primitive=0;
     bool insideBegin=false, targetDirty=false;
     std::array<float,4> clearColor{};
@@ -270,7 +273,8 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
         samplerIDs.emplace(reinterpret_cast<uint64_t>(result.get()),result);
         texture.samplerKey=k;return texture.sampler=result;
     }
-    void Capture(GLenum mode, std::span<const Vertex> vertices, std::span<const uint32_t> fans = {})
+    void Capture(GLenum mode, std::span<const Vertex> vertices, std::span<const uint32_t> fans = {},
+                 const VkBlendOp *overrideBlend = nullptr)
     {
         ProfileScope measure(ProfilePhase::Capture,64);
         auto &program=programs.at(programID);
@@ -311,6 +315,7 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
         }
         const auto prim=ConvertPrimitive(mode);
         auto ps=state;ps.samples=targetID?VK_SAMPLE_COUNT_1_BIT:samples;
+        if (overrideBlend) ps.blendOperation = *overrideBlend;
         if(targetID)ps.front=ps.front==VK_FRONT_FACE_CLOCKWISE?VK_FRONT_FACE_COUNTER_CLOCKWISE:VK_FRONT_FACE_CLOCKWISE;
         ps.topology=prim==Primitive::Points?VK_PRIMITIVE_TOPOLOGY_POINT_LIST:(prim==Primitive::Lines || prim==Primitive::LineStrip)?VK_PRIMITIVE_TOPOLOGY_LINE_LIST:VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
         ps.depthTest=enabled.contains(GL_DEPTH_TEST);ps.depthClamp=enabled.contains(GL_DEPTH_CLAMP);
@@ -346,7 +351,7 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
             if(!texture.image)throw std::runtime_error("Scene uses an uninitialized texture");
             drawkey.textures[i]=id;drawkey.samplers[i]=reinterpret_cast<uint64_t>(Sampler(texture).get());
         }
-        draws.Append(drawkey, prim, vertices, program.parameters, fans);
+        draws.Append(drawkey, prim, vertices, program.parameters, fans, program.effect->texturePage);
     }
     void Finish()
     {
@@ -529,7 +534,22 @@ void APIENTRY AttachShader(GLuint program,GLuint shader){auto &c=C();auto &p=c.p
 void APIENTRY LinkProgram(GLuint id)
 {
     auto &c=C();auto &p=c.programs.at(id);p.error.clear();p.effect.reset();p.matrixRevision=0;
-    try {p.effect=std::make_unique<EffectProgram>(CompileLegacyEffect("game effect "+std::to_string(id),c.shaders.at(p.vertex).source,c.shaders.at(p.fragment).source));p.parameters=p.effect->Parameters(c.effectState);}
+    try
+    {
+        auto compile = [&](bool pages) {
+            return CompileLegacyEffect("game effect " + std::to_string(id),
+                c.shaders.at(p.vertex).source, c.shaders.at(p.fragment).source, pages);
+        };
+        // A custom legacy effect may be incompatible with rewriting its
+        // sampler. Retain the regular single-image path in that case.
+        if (c.device.texturePages)
+        {
+            try { p.effect = std::make_unique<EffectProgram>(compile(true)); }
+            catch (const std::runtime_error &) {}
+        }
+        if (!p.effect) p.effect = std::make_unique<EffectProgram>(compile(false));
+        p.parameters = p.effect->Parameters(c.effectState);
+    }
     catch(const std::exception &e){p.error=e.what();}
 }
 void APIENTRY UseProgram(GLuint id){if(!C().programs.at(id).effect)throw std::runtime_error(C().programs.at(id).error);C().programID=id;}
@@ -628,8 +648,36 @@ void CaptureFlatFans(const unsigned *first, const unsigned *counts, unsigned siz
 {
     auto &c = C();
     c.arrayVertices.clear();
-    for (unsigned i = 0; i < size; ++i)
-        AppendArray(c, first[i], counts[i]);
+    const auto &pos = c.vertexArray;
+    const auto &uv = c.uvArray;
+    // FFlatVertex stores xyz, one float of padding and uv. Resolve the
+    // resident buffer once per group. Read its live bytes on every draw,
+    // including after moving planes update the VBO.
+    constexpr size_t stride = 6 * sizeof(float);
+    if (pos.enabled && uv.enabled && pos.buffer && pos.buffer == uv.buffer &&
+        pos.size == 3 && uv.size == 2 && pos.stride == stride && uv.stride == stride &&
+        !pos.pointer && reinterpret_cast<uintptr_t>(uv.pointer) == 4 * sizeof(float))
+    {
+        const auto &buffer = c.buffers.at(pos.buffer);
+        for (unsigned i = 0; i < size; ++i)
+        {
+            if (uint64_t(first[i]) + counts[i] > buffer.size() / stride)
+                throw std::out_of_range("Scene flat fan read");
+            for (unsigned j = 0; j < counts[i]; ++j)
+            {
+                const auto *p = buffer.data() + (size_t(first[i]) + j) * stride;
+                auto &v = c.arrayVertices.emplace_back(c.current);
+                std::memcpy(v.position.data(), p, 3 * sizeof(float));
+                v.position[3] = 1;
+                std::memcpy(v.uv.data(), p + 4 * sizeof(float), sizeof(v.uv));
+            }
+        }
+    }
+    else
+    {
+        for (unsigned i = 0; i < size; ++i)
+            AppendArray(c, first[i], counts[i]);
+    }
     c.Capture(GL_TRIANGLE_FAN, c.arrayVertices, {counts, size});
 }
 
@@ -707,6 +755,32 @@ void APIENTRY CopyTexSubImage2D(GLenum target,GLint level,GLint dx,GLint dy,GLin
     region.dstOffsets[0]={dx,dy,0};region.dstOffsets[1]={dx+w,dy+h,1};
     c.Scene().Blit(source,dest,region);
 }
+// Adjacent light fans of one GLFlat share the shader, textures and
+// projection. gl_SetupLight only varies vertex color and blend operation.
+void EndFlatLights()
+{
+    auto &c = C();
+    if (c.lightFans.empty()) return;
+    c.Capture(GL_TRIANGLE_FAN, c.lightVertices, c.lightFans, &c.lightBlend);
+    c.lightVertices.clear();
+    c.lightFans.clear();
+}
+
+void CaptureFlatLight(const FlatPoint *vertices, unsigned count)
+{
+    auto &c = C();
+    if (c.lightBlend != c.state.blendOperation) EndFlatLights();
+    c.lightBlend = c.state.blendOperation;
+    for (unsigned i = 0; i < count; ++i)
+    {
+        const auto &point = vertices[i];
+        c.current.position = {point.x, point.z, point.y, 1};
+        c.current.uv = {point.u, point.v};
+        c.lightVertices.push_back(c.current);
+    }
+    c.lightFans.push_back(count);
+}
+
 void CaptureWallQuad(float x1, float y1, float x2, float y2, const float *top, const float *bottom,
                      const WallUV *uv)
 {
@@ -769,6 +843,16 @@ struct CheckedCall<Function>
 
 bool Active(){return context!=nullptr;}
 
+void DrawFlatLight(const FlatPoint *vertices, unsigned count)
+{
+    CheckedCall<&CaptureFlatLight>::Call(vertices, count);
+}
+
+void FinishFlatLights()
+{
+    CheckedCall<&EndFlatLights>::Call();
+}
+
 void DrawWallQuad(float x1, float y1, float x2, float y2, const float *top, const float *bottom,
                   const WallUV *uv)
 {
@@ -801,6 +885,30 @@ bool GetSpriteView(SpriteView &view)
     return true;
 }
 
+static unsigned ClipMask(const Matrix &mv, const Matrix &pr, const float *v)
+{
+    auto eye = [&](unsigned i) {
+        return mv[i] * v[0] + mv[i+4] * v[1] + mv[i+8] * v[2] + mv[i+12];
+    };
+    const float x=eye(0), y=eye(1), z=eye(2), w=eye(3);
+    auto clip = [&](unsigned i) {
+        return pr[i] * x + pr[i+4] * y + pr[i+8] * z + pr[i+12] * w;
+    };
+    const float cx=clip(0), cy=clip(1), cw=clip(3);
+    // Allow for rounding in both projection * (view * v) and
+    // (projection * view) * v, especially near the edge of large maps.
+    const float guard = 1.0f + 0.0001f * std::abs(cw);
+    const float boundary = cw + guard;
+    return unsigned(cx < -boundary) | (unsigned(cx > boundary) << 1) |
+               (unsigned(cy < -boundary) << 2) | (unsigned(cy > boundary) << 3);
+}
+
+unsigned SideMask(const SpriteView &view, float x, float z, float y)
+{
+    const float point[] = {x, z, y};
+    return ClipMask(view.modelView, view.projection, point);
+}
+
 static bool Outside(const Matrix &mv, const Matrix &pr,
                     const float *a, const float *b, const float *c, const float *d)
 {
@@ -810,20 +918,7 @@ static bool Outside(const Matrix &mv, const Matrix &pr,
     unsigned outside = 15;
     for (const float *v : {a, b, c, d})
     {
-        auto eye = [&](unsigned i) {
-            return mv[i] * v[0] + mv[i+4] * v[1] + mv[i+8] * v[2] + mv[i+12];
-        };
-        const float x=eye(0), y=eye(1), z=eye(2), w=eye(3);
-        auto clip = [&](unsigned i) {
-            return pr[i] * x + pr[i+4] * y + pr[i+8] * z + pr[i+12] * w;
-        };
-        const float cx=clip(0), cy=clip(1), cw=clip(3);
-        // Allow for rounding in both projection * (view * v) and
-        // (projection * view) * v, especially near the edge of large maps.
-        const float guard = 1.0f + 0.0001f * std::abs(cw);
-        const float boundary = cw + guard;
-        outside &= unsigned(cx < -boundary) | (unsigned(cx > boundary) << 1) |
-                   (unsigned(cy < -boundary) << 2) | (unsigned(cy > boundary) << 3);
+        outside &= ClipMask(mv, pr, v);
         if (!outside) return false;
     }
     return true;
