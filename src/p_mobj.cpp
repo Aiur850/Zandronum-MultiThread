@@ -75,6 +75,7 @@
 #include "farchive.h"
 #include "r_data/colormaps.h"
 #include "r_renderer.h"
+#include "r_utility.h"
 // [BB] New #includes.
 #include "deathmatch.h"
 #include "duel.h"
@@ -2919,20 +2920,17 @@ void P_ZMovement (AActor *mo, fixed_t oldfloorz)
 	fixed_t dist;
 	fixed_t delta;
 	fixed_t oldz = mo->z;
-	fixed_t grav = mo->GetGravity();
 
 //
 // check for smooth step up
 //
 	// [BC] Don't adjust viewheight while predicting.
 	// [AK] Don't do this while using the unrestricted spectator mode either.
-	if (CLIENT_PREDICT_IsPredicting() == false && P_IsSpectatorUnrestricted(mo) == false)
+	if (mo->player && mo->player->mo == mo && mo->z < mo->floorz &&
+		!CLIENT_PREDICT_IsPredicting() && !P_IsSpectatorUnrestricted(mo))
 	{
-		if (mo->player && mo->player->mo == mo && mo->z < mo->floorz)
-		{
-			mo->player->viewheight -= mo->floorz - mo->z;
-			mo->player->deltaviewheight = mo->player->GetDeltaViewHeight();
-		}
+		mo->player->viewheight -= mo->floorz - mo->z;
+		mo->player->deltaviewheight = mo->player->GetDeltaViewHeight();
 	}
 
 	// [W] Added old ZDoom physics compatibility
@@ -2949,6 +2947,7 @@ void P_ZMovement (AActor *mo, fixed_t oldfloorz)
 		if (mo->waterlevel == 0 || (mo->player &&
 			!(mo->player->cmd.ucmd.forwardmove | mo->player->cmd.ucmd.sidemove)))
 		{
+			const fixed_t grav = mo->GetGravity();
 			// [RH] Double gravity only if running off a ledge. Coming down from
 			// an upward thrust (e.g. a jump) should not double it.
 			// [AM] Old versions of ZDoom didn't have double gravity.
@@ -3313,7 +3312,7 @@ void P_ZMovement (AActor *mo, fixed_t oldfloorz)
 	P_CheckFakeFloorTriggers (mo, oldz);
 
 	// [TIHan/BB] If it's a missile that is bounceable and it bounced, send info to the client
-	if ( ( NETWORK_GetState( ) == NETSTATE_SERVER ) && ( mo->NetworkFlags & NETFL_BOUNCED_OFF_ACTOR ) )
+	if ((mo->NetworkFlags & NETFL_BOUNCED_OFF_ACTOR) && NETWORK_GetState() == NETSTATE_SERVER)
 	{
 		SERVERCOMMANDS_MoveThingExact( mo, CM_X|CM_Y|CM_Z|CM_VELX|CM_VELY|CM_VELZ|CM_ANGLE );
 		// [BB] Remove the mark, the syncing is done now.
@@ -4732,7 +4731,7 @@ bool AActor::UpdateWaterLevel (fixed_t oldz, bool dosplash)
 	}
 	else
 	{
-		const sector_t *hsec = Sector->GetHeightSec();
+		const sector_t *hsec = Sector->heightsec ? Sector->GetHeightSec() : nullptr;
 		if (hsec != NULL)
 		{
 			fh = hsec->floorplane.ZatPoint (x, y);
@@ -4920,6 +4919,25 @@ void AActor::FreeNetID ()
 //
 //==========================================================================
 
+// StaticSpawn has already computed both plane heights. Without 3D floors,
+// an empty static block has no midtextures to check and no lines to stamp.
+static bool HasOnlySpawnPlanes(const AActor *actor)
+{
+	if (po_NumPolyobjs || actor->Sector->e->XFloor.ffloors.Size())
+		return false;
+
+	const FBoundingBox box(actor->x, actor->y, actor->radius);
+	const int bx = GetSafeBlockX(box.Left() - bmaporgx);
+	const int by = GetSafeBlockY(box.Bottom() - bmaporgy);
+	if (unsigned(bx) >= unsigned(bmapwidth) || unsigned(by) >= unsigned(bmapheight) ||
+		bx != GetSafeBlockX(box.Right() - bmaporgx) ||
+		by != GetSafeBlockY(box.Top() - bmaporgy))
+		return false;
+
+	const int *list = blockmaplump + blockmap[by * bmapwidth + bx];
+	return *list != -1 && list[1] == -1;
+}
+
 AActor *AActor::StaticSpawn (const PClass *type, fixed_t ix, fixed_t iy, fixed_t iz, replace_t allowreplacement, bool SpawningMapThing)
 {
 	g_lSpawnCount++;
@@ -4973,11 +4991,10 @@ AActor *AActor::StaticSpawn (const PClass *type, fixed_t ix, fixed_t iy, fixed_t
 
 	FRandom &rng = pr_spawnmobj;
 
-	if (actor->isFast() && actor->flags3 & MF3_ISMONSTER)
-		actor->reactiontime = 0;
-
 	if (actor->flags3 & MF3_ISMONSTER)
 	{
+		if (actor->isFast())
+			actor->reactiontime = 0;
 		actor->LastLookPlayerNumber = rng() % MAXPLAYERS;
 		actor->TIDtoHate = 0;
 	}
@@ -5022,12 +5039,15 @@ AActor *AActor::StaticSpawn (const PClass *type, fixed_t ix, fixed_t iy, fixed_t
 		// Check if there's something solid to stand on between the current position and the
 		// current sector's floor. For map spawns this must be delayed until after setting the
 		// z-coordinate.
-		if (!SpawningMapThing) 
+		if (!SpawningMapThing && !HasOnlySpawnPlanes(actor))
 		{
 			P_FindFloorCeiling(actor, FFCF_ONLYSPAWNPOS);
 		}
 		else
 		{
+			// Preserve P_FindFloorCeiling's and FBlockLinesIterator's stamps.
+			if (!SpawningMapThing)
+				validcount += 2u;
 			actor->floorsector = actor->Sector;
 			actor->floorpic = actor->floorsector->GetTexture(sector_t::floor);
 			actor->ceilingsector = actor->Sector;
@@ -5136,8 +5156,8 @@ AActor *AActor::StaticSpawn (const PClass *type, fixed_t ix, fixed_t iy, fixed_t
 	actor->FixedColormap = NOFIXEDCOLORMAP;
 
 	// Check if the flag or skull has spawned in an instant return zone.
-	if (( TEAM_SpawningTemporaryTeamItem( ) == false ) &&
-		( actor->Sector->MoreFlags & SECF_RETURNZONE ) &&
+	if ((actor->Sector->MoreFlags & SECF_RETURNZONE) &&
+		!TEAM_SpawningTemporaryTeamItem() &&
 		( NETWORK_InClientMode() == false ))
 	{
 		for ( ULONG i = 0; i < teams.Size( ); i++ )

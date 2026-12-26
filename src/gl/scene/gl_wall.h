@@ -319,11 +319,16 @@ public:
 
 	FMaterial *gltexture;
 	float trans;
+	fixed_t deferredFrac = 0;
 	AActor * actor;
 	particle_t * particle;
 
 	void SplitSprite(sector_t * frontsector, bool translucent);
 	void SetLowerParam();
+
+private:
+	void PrepareAppearance(AActor *thing, sector_t *rendersector,
+		fixed_t thingx, fixed_t thingy, fixed_t thingz, BYTE pending);
 
 public:
 

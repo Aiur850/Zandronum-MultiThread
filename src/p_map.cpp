@@ -915,9 +915,27 @@ static bool PIT_HasCandidate(const FBoundingBox &box, const FCheckPosition &tm)
 
 	for (int y = y0; y <= y1; ++y)
 		for (int x = x0; x <= x1; ++x)
-			for (const auto &entry : CollisionCandidates::actors[y * bmapwidth + x])
-				if (PIT_MayTouch(entry.actor, tm))
+		{
+			const auto &bucket = CollisionCandidates::actors[y * bmapwidth + x];
+			for (const auto &entry : bucket)
+			{
+				const AActor *other = entry.actor;
+				if (other == tm.thing) continue;
+				// Reject distant actors before loading their live flags. Probe
+				// both axes together, even for non-interacting effects. Wrap
+				// differences in fixed-point space and widen before taking abs.
+				const fixed_t radius = fixed_t(unsigned(other->radius) + unsigned(tm.thing->radius));
+				auto inside = [radius](fixed_t a, fixed_t b)
+				{
+					const fixed_t delta = fixed_t(unsigned(a) - unsigned(b));
+					return std::abs(static_cast<long long>(delta)) < radius;
+				};
+				if ((unsigned(inside(other->x, tm.x)) & unsigned(inside(other->y, tm.y))) &&
+					((other->flags & (MF_SOLID | MF_SPECIAL | MF_SHOOTABLE)) || (other->flags6 & MF6_TOUCHY)) &&
+					!(other->flags2 & MF2_THRUACTORS))
 					return true;
+			}
+		}
 	return false;
 }
 

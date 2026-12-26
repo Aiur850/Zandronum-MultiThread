@@ -61,7 +61,9 @@ class SightCheck
 	int myseethrough;
 
 	bool PTR_SightTraverse (intercept_t *in);
+	bool CheckCrossing(line_t *ld);
 	bool P_SightCheckLine (line_t *ld);
+	bool CheckPolyobjects(int offset);
 	bool P_SightBlockLinesIterator (int x, int y);
 	bool P_SightTraverseIntercepts ();
 
@@ -236,10 +238,8 @@ bool SightCheck::PTR_SightTraverse (intercept_t *in)
 ===================
 */
 
-bool SightCheck::P_SightCheckLine (line_t *ld)
+inline bool SightCheck::P_SightCheckLine (line_t *ld)
 {
-	divline_t dl;
-
 	if (ld->validcount == validcount)
 	{
 		return true;
@@ -250,9 +250,15 @@ bool SightCheck::P_SightCheckLine (line_t *ld)
 	{
 		return true;		// line isn't crossed
 	}
-	P_MakeDivline (ld, &dl);
-	if (P_PointOnDivlineSide (trace.x, trace.y, &dl) ==
-		P_PointOnDivlineSide (trace.x+trace.dx, trace.y+trace.dy, &dl))
+	return CheckCrossing(ld);
+}
+
+// Keep the common same-side rejection in the block loop. Only lines
+// straddling the trace need the reciprocal test and live blocking flags.
+bool SightCheck::CheckCrossing(line_t *ld)
+{
+	if (P_PointOnLineSide(trace.x, trace.y, ld) ==
+		P_PointOnLineSide(trace.x + trace.dx, trace.y + trace.dy, ld))
 	{
 		return true;		// line isn't crossed
 	}
@@ -302,23 +308,15 @@ bool SightCheck::P_SightCheckLine (line_t *ld)
 /*
 ==================
 =
-= P_SightBlockLinesIterator
+= CheckPolyobjects
 =
 ===================
 */
 
-bool SightCheck::P_SightBlockLinesIterator (int x, int y)
+bool SightCheck::CheckPolyobjects(int offset)
 {
-	int offset;
-	int *list;
-
-	polyblock_t *polyLink;
-	unsigned int i;
 	extern polyblock_t **PolyBlockMap;
-
-	offset = y*bmapwidth+x;
-
-	polyLink = PolyBlockMap[offset];
+	polyblock_t *polyLink = PolyBlockMap[offset];
 	while (polyLink)
 	{
 		if (polyLink->polyobj)
@@ -326,7 +324,7 @@ bool SightCheck::P_SightBlockLinesIterator (int x, int y)
 			if (polyLink->polyobj->validcount != validcount)
 			{
 				polyLink->polyobj->validcount = validcount;
-				for (i = 0; i < polyLink->polyobj->Linedefs.Size(); i++)
+				for (unsigned i = 0; i < polyLink->polyobj->Linedefs.Size(); i++)
 				{
 					if (!P_SightCheckLine (polyLink->polyobj->Linedefs[i]))
 						return false;
@@ -336,9 +334,15 @@ bool SightCheck::P_SightBlockLinesIterator (int x, int y)
 		polyLink = polyLink->next;
 	}
 
-	offset = *(blockmap + offset);
+	return true;
+}
 
-	for (list = blockmaplump + offset + 1; *list != -1; list++)
+inline bool SightCheck::P_SightBlockLinesIterator(int x, int y)
+{
+	const int cell = y * bmapwidth + x;
+	if (po_NumPolyobjs && !CheckPolyobjects(cell)) return false;
+
+	for (const int *list = blockmaplump + blockmap[cell] + 1; *list != -1; ++list)
 	{
 		if (!P_SightCheckLine (&lines[*list]))
 			return false;

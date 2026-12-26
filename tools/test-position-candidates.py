@@ -179,6 +179,25 @@ std::vector<int> visits(AActor *world, int size, FCheckPosition tm, bool mutate)
 }
 int main()
 {
+    // Keep one live bucket while flags and coordinates change without
+    // relinking. Include both signed limits and the exact tangency boundary.
+    AActor mover{}, other{};
+    FBlockNode node{&other};
+    CollisionCandidates::Link(&node);
+    for (int radius : {0, 1, 7, 15})
+        for (int dx : {INT32_MIN, -16, -15, -1, 0, 1, 15, 16, INT32_MAX})
+            for (int dy : {INT32_MIN, -14, 0, 14, INT32_MAX})
+                for (int flags : {0, int(MF_SOLID), int(MF_SPECIAL), int(MF_SHOOTABLE)})
+                {
+                    mover.radius = radius;
+                    other.flags = flags;
+                    other.x = int(unsigned(dx) + 64u);
+                    other.y = int(unsigned(dy) + 64u);
+                    bool hit = flags && -radius < dx && dx < radius && -radius < dy && dy < radius;
+                    assert(PIT_HasCandidate({64, 64, radius}, {&mover, 64, 64}) == hit);
+                }
+    CollisionCandidates::Unlink(&node);
+
     std::mt19937 rng(2341256);
     auto r = [&](int n) { return int(rng() % n); };
     unsigned vertical = 0, hits = 0;

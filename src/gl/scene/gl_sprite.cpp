@@ -45,6 +45,7 @@
 #include "p_effect.h"
 #include "g_level.h"
 #include "doomstat.h"
+#include "w_wad.h"
 #include "gl/gl_functions.h"
 #include "r_defs.h"
 #include "r_sky.h"
@@ -94,6 +95,8 @@ enum HWRenderStyle
 	STYLEHW_Normal,			// default
 	STYLEHW_Solid,			// drawn solid (needs special treatment for sprites)
 	STYLEHW_NoAlphaTest,	// disable alpha test
+	STYLEHW_Deferred,
+	STYLEHW_DeferredAlpha,
 };
 
 
@@ -175,13 +178,41 @@ struct GLSprite::Quad
 	}
 };
 
+#ifdef ZAN_HAS_VULKAN
+// Share the Vulkan projection test only for the stock OpenGL transform.
+// Read driver state on the owner before projection and after each model.
+static bool GetOpenGLSpriteView(zanvk::SpriteView &view)
+{
+	if (GLRenderer->mCurrentPortal || GLPortal::GetRecursion()) return false;
+	const int vp = Wads.CheckNumForFullName("shaders/glsl/main.vp");
+	if (vp < 0 || Wads.GetLumpFile(vp) != 0) return false;
+
+	// Shader model 4 uses texture matrix 7 as a model transformation.
+	if (gl.shadermodel >= 4)
+	{
+		GLint active = GL_TEXTURE0;
+		glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+		glActiveTexture(GL_TEXTURE7);
+		std::array<float, 16> model{};
+		glGetFloatv(GL_TEXTURE_MATRIX, model.data());
+		glActiveTexture(active);
+		constexpr std::array<float, 16> identity{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+		if (model != identity) return false;
+	}
+	glGetFloatv(GL_MODELVIEW_MATRIX, view.modelView.data());
+	glGetFloatv(GL_PROJECTION_MATRIX, view.projection.data());
+	return true;
+}
+#endif
+
 bool GLDrawList::DrawSpriteBatch()
 {
 #ifndef ZAN_HAS_VULKAN
 	return false;
 #else
-	zanvk::SpriteView view;
-	if (!zanvk::GetSpriteView(view)) return false;
+	const bool native = zanvk::Active();
+	zanvk::SpriteView view{};
+	if (native && !zanvk::GetSpriteView(view)) return false;
 
 	// Strictly increasing indices exclude split sprites and ambiguous ties.
 	// Particles have no actor sort index. Models must draw on the owner.
@@ -211,6 +242,8 @@ bool GLDrawList::DrawSpriteBatch()
 	// Preserve the original sort fallback even if culling removes an extreme.
 	if (int64_t(high) - low > INT_MAX || int64_t(input[count-1].index) - input[0].index > INT_MAX)
 		return false;
+
+	if (!native && !GetOpenGLSpriteView(view)) return false;
 
 	// Workers read only frozen coordinates and view matrices. All actor
 	// access, lighting, texture binding and submission stay on the owner.
@@ -244,7 +277,9 @@ bool GLDrawList::DrawSpriteBatch()
 			check.rotate = RotateSprite(input[i]);
 			check.Prepare(input[i], check.rotate ? &rotation : nullptr);
 			if (check.v1 != q.v1 || check.v2 != q.v2 || check.v3 != q.v3 || check.v4 != q.v4 ||
-				q.outside != zanvk::OutsideSpriteView(&check.v1[0], &check.v2[0], &check.v3[0], &check.v4[0]))
+				q.outside != (native
+					? zanvk::OutsideSpriteView(&check.v1[0], &check.v2[0], &check.v3[0], &check.v4[0])
+					: view.Outside(&check.v1[0], &check.v2[0], &check.v3[0], &check.v4[0])))
 				I_FatalError("Parallel sprite preparation differs from serial projection");
 		}
 		if (!q.outside) order.Add(i, input[i].depth, high);
@@ -261,7 +296,7 @@ bool GLDrawList::DrawSpriteBatch()
 	}
 	// Never lead the simulation or interpolate a portal, paused view or
 	// a capped presentation stream. Restrict this to unsplit billboards.
-	const bool interpolate = vk_sprite_interpolation && !vid_vsync &&
+	const bool interpolate = native && vk_sprite_interpolation && !vid_vsync &&
 		vid_maxfps == 0 && r_TicFrac > 0 && r_TicFrac < FRACUNIT &&
 		!paused && !GLRenderer->mCurrentPortal && !GLPortal::GetRecursion() && !C_ShouldForceInterpolation();
 	const auto sortedCount = static_cast<unsigned>(order.Size());
@@ -278,11 +313,12 @@ bool GLDrawList::DrawSpriteBatch()
 		}
 		sprites[i].Draw(GLPASS_TRANSLUCENT);
 		zanvk::SpriteView after;
-		if (zanvk::GetSpriteView(after) && after.modelView == view.modelView &&
-			after.projection == view.projection) continue;
+		const bool valid = native ? zanvk::GetSpriteView(after) : GetOpenGLSpriteView(after);
+		if (valid && after.modelView == view.modelView && after.projection == view.projection) continue;
 
 		// A model changed the view. Restore all entries after this model,
-		// including rejected ones, and test each at its actual draw time.
+		// including rejected ones. Vulkan retests at draw time. OpenGL
+		// leaves further clipping in this list to the driver.
 		order.RestoreAfter(i, count, ascending, high,
 			[input](unsigned k) { return input[k].depth; });
 		for (size_t k = 0; k < order.Size(); ++k)
@@ -312,6 +348,18 @@ void GLSprite::Draw(int pass, Quad *prepared)
 	}
 	auto &v1 = prepared->v1, &v2 = prepared->v2, &v3 = prepared->v3, &v4 = prepared->v4;
 
+#ifdef ZAN_HAS_VULKAN
+	if (hw_styleflags == STYLEHW_Deferred || hw_styleflags == STYLEHW_DeferredAlpha)
+	{
+		// Draw runs on the owner after the projection jobs join. Actors
+		// and real sectors stay live and stationary throughout this scene.
+		PrepareAppearance(actor, actor->Sector,
+			actor->PrevX + FixedMul(deferredFrac, actor->x - actor->PrevX),
+			actor->PrevY + FixedMul(deferredFrac, actor->y - actor->PrevY),
+			actor->PrevZ + FixedMul(deferredFrac, actor->z - actor->PrevZ),
+			hw_styleflags);
+	}
+#endif
 	// Hack to enable bright sprites in faded maps
 	uint32 backupfade = Colormap.FadeColor.d;
 	if (gl_spritebrightfog && fullbright)
@@ -979,8 +1027,64 @@ void GLSprite::Process(AActor* thing,sector_t * sector)
 
 	depth = DMulScale20 (thing->x-viewx, viewtancos, thing->y-viewy, viewtansin);
 
-	// light calculation
+#ifdef ZAN_HAS_VULKAN
+	// Nonpositive sort depth is only a hint. Keep the original geometry
+	// and slot so camera pitch, splits and view changes still get the full
+	// projection test. Avoid delaying lighting on likely visible sprites.
+	if (depth <= 0 && zanvk::Active() && !modelframe && !gl_fixedcolormap &&
+		rendersector == thing->Sector && !rendersector->e->XFloor.lightlist.Size() &&
+		thing->alpha && !(thing->RenderStyle.Flags & STYLEF_TransSoulsAlpha) &&
+		!GLRenderer->mCurrentPortal && GLPortal::renderdepth == 1)
+	{
+		// GetTransparent may initialize the material. A translated texture
+		// upload later in this scene can change its answer.
+		hw_styleflags = gltexture->GetTransparent() ? STYLEHW_DeferredAlpha : STYLEHW_Deferred;
+		deferredFrac = ticFracToUse;
+		actor = thing;
+		particle = nullptr;
+		index = GLRenderer->gl_spriteindex++;
+		fullbright = false;
+		lightlevel = foglevel = 0;
+		Colormap.Clear();
+		ThingColor = 0;
+		RenderStyle.AsDWORD = 0;
+		OverrideShader = translation = 0;
+		trans = 0;
+		gl_drawinfo->drawlists[GLDL_TRANSLUCENT].AddSprite(this);
+		rendered_sprites++;
+		return;
+	}
+#endif
+	PrepareAppearance(thing, rendersector, thingx, thingy, thingz, STYLEHW_Normal);
+	if (trans == 0.0f) return;
 
+	actor=thing;
+	index = GLRenderer->gl_spriteindex++;
+	particle=NULL;
+
+	const bool drawWithXYBillboard = ( !(actor->renderflags & RF_FORCEYBILLBOARD)
+									   && players[consoleplayer].camera
+									   && (gl_billboard_mode == 1 || actor->renderflags & RF_FORCEXYBILLBOARD ) );
+
+	if (drawWithXYBillboard || modelframe)
+	{
+		if (!gl_fixedcolormap && !fullbright) SetSpriteColor(actor->Sector, actor->y + (actor->height>>1));
+		PutSprite(hw_styleflags != STYLEHW_Solid);
+	}
+	else if (thing->Sector->e->XFloor.lightlist.Size()==0 || gl_fixedcolormap || fullbright)
+	{
+		PutSprite(hw_styleflags != STYLEHW_Solid);
+	}
+	else
+	{
+		SplitSprite(thing->Sector, hw_styleflags != STYLEHW_Solid);
+	}
+	rendered_sprites++;
+}
+
+void GLSprite::PrepareAppearance(AActor *thing, sector_t *rendersector,
+	fixed_t thingx, fixed_t thingy, fixed_t thingz, BYTE pending)
+{
 	bool enhancedvision=false;
 
 	// allow disabling of the fullbright flag by a brightmap definition
@@ -1109,7 +1213,9 @@ void GLSprite::Process(AActor* thing,sector_t * sector)
 
 
 	}
-	if ((gltexture && gltexture->GetTransparent()) || (RenderStyle.Flags & STYLEF_RedIsAlpha))
+	const bool transparent = pending == STYLEHW_Normal
+		? (gltexture && gltexture->GetTransparent()) : pending == STYLEHW_DeferredAlpha;
+	if (transparent || (RenderStyle.Flags & STYLEF_RedIsAlpha))
 	{
 		if (hw_styleflags == STYLEHW_Solid)
 		{
@@ -1133,34 +1239,6 @@ void GLSprite::Process(AActor* thing,sector_t * sector)
 			if (trans < 0.5f) trans = 0.5f;
 		}
 	}
-
-	if (trans==0.0f) return;
-
-	// end of light calculation
-
-	actor=thing;
-	index = GLRenderer->gl_spriteindex++;
-	particle=NULL;
-	
-	const bool drawWithXYBillboard = ( !(actor->renderflags & RF_FORCEYBILLBOARD)
-									   && players[consoleplayer].camera
-									   && (gl_billboard_mode == 1 || actor->renderflags & RF_FORCEXYBILLBOARD ) );
-
-
-	if (drawWithXYBillboard || modelframe)
-	{
-		if (!gl_fixedcolormap && !fullbright) SetSpriteColor(actor->Sector, actor->y + (actor->height>>1));
-		PutSprite(hw_styleflags != STYLEHW_Solid);
-	}
-	else if (thing->Sector->e->XFloor.lightlist.Size()==0 || gl_fixedcolormap || fullbright) 
-	{
-		PutSprite(hw_styleflags != STYLEHW_Solid);
-	}
-	else
-	{
-		SplitSprite(thing->Sector, hw_styleflags != STYLEHW_Solid);
-	}
-	rendered_sprites++;
 }
 
 
