@@ -203,6 +203,11 @@ static bool GetOpenGLSpriteView(zanvk::SpriteView &view)
 	glGetFloatv(GL_PROJECTION_MATRIX, view.projection.data());
 	return true;
 }
+
+bool gl_GetSurfaceView(zanvk::SpriteView &view)
+{
+	return zanvk::Active() ? zanvk::GetSpriteView(view) : GetOpenGLSpriteView(view);
+}
 #endif
 
 bool GLDrawList::DrawSpriteBatch()
@@ -313,7 +318,7 @@ bool GLDrawList::DrawSpriteBatch()
 		}
 		sprites[i].Draw(GLPASS_TRANSLUCENT);
 		zanvk::SpriteView after;
-		const bool valid = native ? zanvk::GetSpriteView(after) : GetOpenGLSpriteView(after);
+		const bool valid = gl_GetSurfaceView(after);
 		if (valid && after.modelView == view.modelView && after.projection == view.projection) continue;
 
 		// A model changed the view. Restore all entries after this model,

@@ -144,13 +144,17 @@ public:
 } ;
 
 
+#ifdef ZAN_HAS_VULKAN
+namespace zanvk { struct SpriteView; }
+bool gl_GetSurfaceView(zanvk::SpriteView &view);
+#endif
+void gl_SortDrawLists(GLDrawList *lists, const int *types, unsigned count);
+
 //==========================================================================
 //
 // these are used to link faked planes due to missing textures to a sector
 //
 //==========================================================================
-void gl_SortDrawLists(GLDrawList *lists, const int *types, unsigned count);
-
 struct gl_subsectorrendernode
 {
 	gl_subsectorrendernode *	next;

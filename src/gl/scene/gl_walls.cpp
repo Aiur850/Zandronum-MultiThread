@@ -187,25 +187,7 @@ void GLWall::PutWall(bool translucent)
 			if (gltexture->tex->gl_info.Brightmap && gl_BrightmapsActive()) list = GLDL_LIGHTBRIGHT;
 			if (flags & GLWF_GLOW) list = GLDL_LIGHTBRIGHT;
 		}
-		// Keep offscreen walls in the sort, including equal-key ties.
-		GLDrawList &target = gl_drawinfo->drawlists[list];
-		target.AddWall(this);
-#ifdef ZAN_HAS_VULKAN
-		// Only ordinary opaque-list quads have exactly these four corners.
-		// Keep split edges, decals, camera textures and special surfaces.
-		if (zanvk::Active() && !gl_seamless && !(flags & GLWF_SKYHACK) &&
-			(type == RENDERWALL_TOP || type == RENDERWALL_BOTTOM ||
-			 type == RENDERWALL_M1S || type == RENDERWALL_M2S) &&
-			seg->sidedef && !seg->sidedef->AttachedDecals && gltexture && !gltexture->tex->bHasCanvas)
-		{
-			const float a[] = {glseg.x1, zbottom[0], glseg.y1};
-			const float b[] = {glseg.x1, ztop[0], glseg.y1};
-			const float c[] = {glseg.x2, ztop[1], glseg.y2};
-			const float d[] = {glseg.x2, zbottom[1], glseg.y2};
-			target.drawitems.Last().outsideView = zanvk::OutsideSpriteView(a, b, c, d);
-		}
-#endif
-
+		gl_drawinfo->drawlists[list].AddWall(this);
 	}
 	else switch (type)
 	{

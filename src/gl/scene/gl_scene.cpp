@@ -38,6 +38,7 @@
 **
 */
 
+#include "render_workers.h"
 #include "gl/system/gl_system.h"
 #include "gl/scene/gl_lightgrid.h"
 #include "gi.h"
@@ -92,6 +93,8 @@ CVAR(Bool, gl_forcemultipass, false, 0)
 EXTERN_CVAR (Int, screenblocks)
 EXTERN_CVAR (Bool, cl_capfps)
 EXTERN_CVAR (Bool, r_deathcamera)
+EXTERN_CVAR (Bool, r_threaded_render)
+EXTERN_CVAR (Bool, r_render_validate)
 
 // [BB]
 CUSTOM_CVAR( Bool, cl_disallowfullpitch, false, CVAR_ARCHIVE )
@@ -334,6 +337,117 @@ void FGLRenderer::SetupView(fixed_t viewx, fixed_t viewy, fixed_t viewz, angle_t
 	SetViewMatrix(mirror, planemirror);
 }
 
+#ifdef ZAN_HAS_VULKAN
+static bool OutsideWall(const GLWall &wall, const zanvk::SpriteView &view)
+{
+	// Only ordinary quads have exactly these four corners.
+	if ((wall.flags & GLWall::GLWF_SKYHACK) ||
+		(wall.type != RENDERWALL_TOP && wall.type != RENDERWALL_BOTTOM &&
+		 wall.type != RENDERWALL_M1S && wall.type != RENDERWALL_M2S) ||
+		!wall.seg || !wall.seg->sidedef || wall.seg->sidedef->AttachedDecals ||
+		!wall.gltexture || wall.gltexture->tex->bHasCanvas) return false;
+
+	const auto &line = wall.glseg;
+	const float a[] = {line.x1, wall.zbottom[0], line.y1};
+	const float b[] = {line.x1, wall.ztop[0], line.y1};
+	const float c[] = {line.x2, wall.ztop[1], line.y2};
+	const float d[] = {line.x2, wall.zbottom[1], line.y2};
+	return view.Outside(a, b, c, d);
+}
+
+static bool OutsideFlat(const GLFlat &flat, const zanvk::SpriteView &view, FDrawInfo &info,
+	const TArray<FFlatVertex> &vertices)
+{
+	if (flat.renderflags != SSRF_RENDERFLOOR && flat.renderflags != SSRF_RENDERCEILING) return false;
+	if (flat.sub || flat.stack || !flat.gltexture || flat.gltexture->tex->bHasCanvas) return false;
+	const auto &sector = *flat.sector;
+	if (flat.renderflags == SSRF_RENDERFLOOR ? info.GetOtherFloorPlanes(sector.sectornum)
+		: info.GetOtherCeilingPlanes(sector.sectornum)) return false;
+
+	// Lights use the live plane, while the texture pass may use buffered
+	// geometry. Keep the flat if these disagree, e.g. at transparent doors.
+	size_t index = flat.vboindex >= 0 ? flat.vboindex : 0;
+	for (int i = 0; i < sector.subsectorcount; ++i)
+	{
+		const auto *sub = sector.subsectors[i];
+		if (info.ss_renderflags[sub - subsectors] & flat.renderflags)
+		{
+			if (flat.vboindex >= 0 && index + sub->numlines > vertices.Size()) return false;
+			unsigned outside = 15;
+			for (unsigned k = 0; k < sub->numlines; ++k)
+			{
+				const auto *v = sub->firstline[k].v1;
+				const float z = flat.plane.plane.ZatPoint(v->fx, v->fy) + flat.dz;
+				if (flat.vboindex >= 0)
+				{
+					const auto &p = vertices[index + k];
+					if (p.x != v->fx || p.z != z || p.y != v->fy) return false;
+				}
+				outside &= zanvk::SideMask(view, v->fx, z, v->fy);
+				if (!outside) return false;
+			}
+		}
+		index += sub->numlines;
+	}
+	return true;
+}
+
+// After all BSP repairs and before sorting, the scene is read-only. Keep
+// every item in its original sort input so equal-key ties stay unchanged.
+static void CullOpaqueSurfaces(bool mainView)
+{
+	FDrawInfo &info = *gl_drawinfo;
+	size_t count = 0;
+	for (int i = 0; i < GLDL_TRANSLUCENT; ++i) count += info.drawlists[i].drawitems.Size();
+	// Small scenes and secondary views keep only the original Vulkan wall test.
+	const bool extended = mainView && count >= 512 && gl_direct_state_change;
+	const bool quads = !gl_seamless;
+	if (!count || (!extended && (!quads || !zanvk::Active()))) return;
+	zanvk::SpriteView view;
+	if (!gl_GetSurfaceView(view)) return;
+	const auto &vertices = GLRenderer->mVBO->vbo_shadowdata;
+	auto outside = [&](const GLDrawList &list, const GLDrawItem &item)
+	{
+		if (item.rendertype == GLDIT_WALL && quads) return OutsideWall(list.walls[item.index], view);
+		if (item.rendertype == GLDIT_FLAT && extended) return OutsideFlat(list.flats[item.index], view, info, vertices);
+		return false;
+	};
+
+	// Workers own disjoint item ranges. All graphics calls and the serial
+	// validation pass stay on the owner, outside the fork/join interval.
+	const size_t groups = count >= 2048 && r_threaded_render ? 16 : 1;
+	auto cull = [&](size_t group)
+	{
+		for (int i = 0; i < GLDL_TRANSLUCENT; ++i)
+		{
+			auto &list = info.drawlists[i];
+			const size_t n = list.drawitems.Size();
+			const size_t end = n * (group + 1) / groups;
+			for (size_t j = n * group / groups; j < end; ++j)
+			{
+				auto &item = list.drawitems[j];
+				item.outsideView = outside(list, item);
+			}
+		}
+	};
+	if (groups == 1) cull(0);
+	else GetRenderWorkers().Run(groups, cull);
+	if (groups > 1 && r_render_validate)
+	{
+		for (int i = 0; i < GLDL_TRANSLUCENT; ++i)
+		{
+			const auto &list = info.drawlists[i];
+			for (unsigned j = 0; j < list.drawitems.Size(); ++j)
+			{
+				const auto &item = list.drawitems[j];
+				if (item.outsideView != outside(list, item))
+					I_FatalError("Surface visibility mismatch in list %d at %u", i, j);
+			}
+		}
+	}
+}
+#endif
+
 //-----------------------------------------------------------------------------
 //
 // CreateScene
@@ -347,8 +461,6 @@ void FGLRenderer::CreateScene()
 	// reset the portal manager
 	GLPortal::StartFrame();
 	PO_LinkToSubsectors();
-
-	ProcessAll.Clock();
 
 	// clip the scene and fill the drawlists
 	for(unsigned i=0;i<portals.Size(); i++) portals[i]->glportal = NULL;
@@ -364,8 +476,6 @@ void FGLRenderer::CreateScene()
 	gl_drawinfo->ProcessSectorStacks();		// merge visplanes of sector stacks
 
 	GLRenderer->mVBO->UnmapVBO ();
-	ProcessAll.Unclock();
-
 }
 
 //-----------------------------------------------------------------------------
@@ -609,7 +719,12 @@ void FGLRenderer::DrawScene(bool toscreen)
 {
 	static int recursion=0;
 
+	ProcessAll.Clock();
 	CreateScene();
+#ifdef ZAN_HAS_VULKAN
+	CullOpaqueSurfaces(toscreen && !recursion && !GLRenderer->mCurrentPortal);
+#endif
+	ProcessAll.Unclock();
 	GLRenderer->mCurrentPortal = NULL;	// this must be reset before any portal recursion takes place.
 
 	// Up to this point in the main draw call no rendering is performed so we can wait
