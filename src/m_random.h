@@ -96,6 +96,42 @@ public:
 		}
 		return sfmt.u[idx++];
 	}
+
+	// Consume exactly the same sequence as repeated operator()(64). Peek
+	// only within already-generated state, and never advance past a new
+	// occupied slot or the last first visit, even for an empty search.
+	int NextRandomSlot64(QWORD &unvisited, QWORD occupied)
+	{
+		assert(initialized);
+		while (unvisited)
+		{
+			if (idx >= SFMT::N32)
+			{
+				GenRandAll();
+				idx = 0;
+			}
+			const auto bit = [](unsigned word) { return QWORD{1} << (word & 63); };
+			const QWORD pending = occupied & unvisited;
+			while (idx <= SFMT::N32 - 4)
+			{
+				const auto *words = sfmt.u + idx;
+				const QWORD group = bit(words[0]) | bit(words[1]) | bit(words[2]) | bit(words[3]);
+				const QWORD left = unvisited & ~group;
+				// Only batch draws which cannot stop the search. A scalar
+				// step handles a possible match or the final unseen slot.
+				if (!left || (pending & group)) break;
+				unvisited = left;
+				idx += 4;
+			}
+			if (idx == SFMT::N32) continue;
+			const int slot = sfmt.u[idx++] & 63;
+			const QWORD mask = bit(slot);
+			unvisited &= ~mask;
+			if (pending & mask) return slot;
+		}
+		return 64;
+	}
+
 	QWORD GenRand64();
 	void FillArray32(DWORD *array, int size);
 	void FillArray64(QWORD *array, int size);

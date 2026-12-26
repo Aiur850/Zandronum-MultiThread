@@ -214,8 +214,20 @@ int main(int argc, char **argv)
             const auto reference = render(false);
             if (reference[(16*32+24)*4+1] != 255 || render(true) != reference)
                 throw std::runtime_error("Vulkan wall fan or inherited texture coordinate changed");
+            // The texture stays bound across sampler changes. A queued
+            // sampler can outlive a change, but subsequent draws must see it.
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            if (render(true) == reference) throw std::runtime_error("Stale magnification filter");
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            if (render(true) != reference) throw std::runtime_error("Failed to restore texture sampler");
             glDisable(GL_TEXTURE_2D);
+            glActiveTexture(GL_TEXTURE7);
+            glBindTexture(GL_TEXTURE_2D, wallTexture);
             glDeleteTextures(1, &wallTexture);
+            // Deletion must clear every binding before the map entry dies.
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+            glActiveTexture(GL_TEXTURE0);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
             glColor4f(1, 0, 0, 1);
         }
         // Two disjoint ranges in an interleaved VBO, with a hidden fan between them.

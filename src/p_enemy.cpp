@@ -28,6 +28,7 @@
 
 #include "templates.h"
 #include "m_random.h"
+#include "p_playersearch.h"
 #include "i_system.h"
 #include "doomdef.h"
 #include "p_local.h"
@@ -1797,21 +1798,11 @@ bool P_LookForPlayers (AActor *actor, INTBOOL allaround, FLookExParams *params)
 	// Begin searching for players.
 	while ( 1 )
 	{
-		if ( unvisited == 0 )
-		{
-			pnum = MAXPLAYERS;
+		// Use the SFMT stream even in old-RNG compatibility mode. The
+		// original Doom table cannot produce all 64 slot numbers.
+		pnum = M_Random.NextRandomSlot64(unvisited, PlayerSearchMask(playeringame));
+		if (pnum == MAXPLAYERS)
 			break;
-		}
-
-		// [BB] We have to make sure that P_Random (the old RNG from Doom) is not used here
-		// (it is called by M_Random() if ZACOMPATF_OLD_RANDOM_GENERATOR) since it never
-		// returns a few of the integers in [0,255] causing this while loop to never terminate.
-		pnum = M_Random( MAXPLAYERS );
-		const uint64_t slot = uint64_t{1} << pnum;
-		const bool firstVisit = (unvisited & slot) != 0;
-		unvisited &= ~slot;
-		if (!playeringame[pnum] || !firstVisit)
-			continue;
 
 		if (actor->TIDtoHate == 0)
 		{

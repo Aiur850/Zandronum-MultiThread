@@ -57,8 +57,11 @@ struct Batch
 class DrawList
 {
 public:
+    // Within this list, equal nonzero matrix revisions guarantee identical
+    // EffectState matrix bytes. Unstamped submissions compare all bytes.
     void Append(const DrawKey &key, Primitive primitive, std::span<const Vertex> input,
-                std::span<const std::byte> parameters, std::span<const uint32_t> fanSizes = {}, bool usePage = false);
+                std::span<const std::byte> parameters, std::span<const uint32_t> fanSizes = {}, bool usePage = false,
+                uint64_t matrixRevision = 0);
     void Clear();
     // The original vertices have already been copied to the frame upload.
     // Only the exclusive owner can edit the retained CPU copy for a redraw.
@@ -79,7 +82,7 @@ private:
     std::vector<std::byte> parameters;
     std::vector<Batch> batches;
     std::vector<TexturePage> pages;
-    struct ParameterBlock { uint32_t offset = 0, size = 0; };
+    struct ParameterBlock { uint32_t offset = 0, size = 0; uint64_t matrixRevision = 0; };
     ParameterBlock previous{};
     std::array<ParameterBlock, 128> recent{};
 };

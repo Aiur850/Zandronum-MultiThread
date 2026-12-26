@@ -1,4 +1,5 @@
 #include "vk_drawlist.h"
+#include "vk_effect.h"
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -54,6 +55,37 @@ int main()
         list.Append(b, zanvk::Primitive::Quads, quad, std::span(block).first(32));
         Require(list.Vertices().back().parameters == 96, "A matching prefix reused a different size block");
         list.Clear();
+        // Compare the stamped path against a full comparison after every
+        // draw, including same-hash changes and transitions to generic draws.
+        {
+            zanvk::DrawList full;
+            std::array<std::byte, sizeof(zanvk::EffectState) + 32> data{};
+            auto append = [&](uint64_t revision) {
+                list.Append(a, zanvk::Primitive::TriangleStrip, quad, data, {}, false, revision);
+                full.Append(a, zanvk::Primitive::TriangleStrip, quad, data);
+                Require(list.Vertices().back().parameters == full.Vertices().back().parameters &&
+                        list.Parameters() == full.Parameters(), "Matrix revision changed the parameter stream");
+            };
+            append(1);
+            append(1);
+            data[offsetof(zanvk::EffectState, clipPlanes) + 1] = std::byte{1};
+            append(1);
+            data[offsetof(zanvk::EffectState, alpha)] = std::byte{2};
+            append(1);
+            data.back() = std::byte{3};
+            append(1);
+            data[0] = std::byte{4};
+            append(2);
+            append(3);
+            data[1] = std::byte{5};
+            append(0);
+            data[1] = std::byte{0};
+            append(3);
+            list.Clear();
+            full.Clear();
+            append(3);
+            list.Clear();
+        }
         // Alternating sprite states must keep exact bytes across growth,
         // collisions, an intervening empty draw and a list reset.
         std::array<std::byte, 960> effect{};

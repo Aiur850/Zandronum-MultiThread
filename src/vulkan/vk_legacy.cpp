@@ -33,7 +33,6 @@ struct Texture
     GLint minFilter=GL_NEAREST_MIPMAP_LINEAR, magFilter=GL_LINEAR, wrapS=GL_REPEAT, wrapT=GL_REPEAT;
     float anisotropy=1;
     bool mipmap=false;
-    std::array<uint64_t,5> samplerKey{};
     std::shared_ptr<SceneSampler> sampler;
 };
 struct Shader { GLenum stage=0; std::string source, error; };
@@ -106,7 +105,9 @@ public:
     std::map<GLuint,std::vector<std::byte>> buffers;
     std::map<GLuint,Target> targets;
     std::map<GLuint,std::shared_ptr<Image>> renderbuffers;
-    using PipelineKey=std::array<uint64_t,31>;
+    // Every component is a 32-bit flag, enum, ID or exact float bit pattern.
+    // Pipeline and sampler handles in the draw stream remain 64-bit.
+    using PipelineKey=std::array<uint32_t,31>;
     using SamplerKey=std::array<uint64_t,5>;
     std::map<PipelineKey,std::shared_ptr<ScenePipeline>> pipelines;
     // Sprite effects alternate a small number of blend modes and programs.
@@ -117,7 +118,26 @@ public:
     std::unordered_map<uint64_t,std::shared_ptr<ScenePipeline>> pipelineIDs;
     std::unordered_map<uint64_t,std::shared_ptr<SceneSampler>> samplerIDs;
     GLuint nextID=1,programID=0,arrayBuffer=0,indexBuffer=0,targetID=0,renderbufferID=0;
-    std::array<GLuint,8> boundTextures{};
+    // Map element addresses survive insertions and rehash. Clear bindings
+    // before erasing their entries. Queued draws still resolve their own IDs.
+    Program *currentProgram = nullptr;
+    struct TextureBinding { GLuint id; Texture *texture; };
+    TextureBinding defaultTexture{};
+    std::array<TextureBinding,8> boundTextures{};
+    struct FixedUniforms
+    {
+        int textureEnabled, secondaryMode, sphereMap, fogEnabled, textureMode, fogDensity, fogColor;
+    } fixedUniforms{};
+
+    void CacheFixedUniforms(const EffectProgram &effect)
+    {
+        fixedUniforms = {
+            effect.FindUniform("textureEnabled"), effect.FindUniform("secondaryMode"),
+            effect.FindUniform("sphereMap"), effect.FindUniform("fogEnabled"),
+            effect.FindUniform("textureMode"), effect.FindUniform("fogDensity"),
+            effect.FindUniform("fogColor")
+        };
+    }
     std::array<bool,8> textureEnabled{};
     // Core and extension capabilities fit in 16 bits. Preserve the old
     // behavior for unknown larger values passed through the GL dispatch.
@@ -198,6 +218,8 @@ public:
         textures[0].image=std::make_shared<Image>(device,1,1,VK_FORMAT_R8G8B8A8_UNORM,ImageUsage);
         std::array<std::byte,4> white{std::byte{255},std::byte{255},std::byte{255},std::byte{255}};
         Scene().Upload(textures[0].image,white);
+        defaultTexture = {0, &textures.at(0)};
+        boundTextures.fill(defaultTexture);
         Program fixed;
         fixed.effect=std::make_unique<EffectProgram>(CompileLegacyEffect("fixed scene state",R"(
 varying vec4 pixelpos;
@@ -220,7 +242,10 @@ if(secondaryMode==1)gl_FragColor.rgb=texture2D(texture2,gl_TexCoord[1].xy).rgb;
 else if(secondaryMode==2)gl_FragColor*=texture2D(texture2,gl_TexCoord[1].xy);
 if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-fogDensity*abs(pixelpos.z)),0,1));}
 )"));
-        fixed.textureUnits[1]=1;fixed.parameters=fixed.effect->Parameters(effectState);programs.emplace(0,std::move(fixed));
+        fixed.textureUnits[1]=1;
+        fixed.parameters=fixed.effect->Parameters(effectState);
+        CacheFixedUniforms(*fixed.effect);
+        currentProgram = &programs.emplace(0, std::move(fixed)).first->second;
     }
     ~LegacyContext()
     {
@@ -290,10 +315,12 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
     const std::shared_ptr<SceneSampler> &Sampler(Texture &texture)
     {
         ProfileScope measure(ProfilePhase::Sampler,64);
+        // Texture parameter setters invalidate this cache on a bitwise
+        // change. The context still owns the old sampler through samplerIDs.
+        if (texture.sampler) return texture.sampler;
         SamplerKey k{uint64_t(texture.minFilter),uint64_t(texture.magFilter),uint64_t(texture.wrapS),uint64_t(texture.wrapT),std::bit_cast<uint32_t>(texture.anisotropy)};
-        if(texture.sampler && texture.samplerKey==k)return texture.sampler;
-        if(auto it=samplerCache.find(k);it!=samplerCache.end())
-        {texture.samplerKey=k;return texture.sampler=it->second;}
+        if (auto it = samplerCache.find(k); it != samplerCache.end())
+            return texture.sampler = it->second;
         VkSamplerCreateInfo info{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
         info.magFilter=texture.magFilter==GL_NEAREST?VK_FILTER_NEAREST:VK_FILTER_LINEAR;
         info.minFilter=(texture.minFilter==GL_NEAREST || texture.minFilter==GL_NEAREST_MIPMAP_NEAREST || texture.minFilter==GL_NEAREST_MIPMAP_LINEAR)?VK_FILTER_NEAREST:VK_FILTER_LINEAR;
@@ -306,13 +333,13 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
         info.maxAnisotropy=std::clamp(texture.anisotropy,1.f,device.properties.limits.maxSamplerAnisotropy);
         auto result=std::make_shared<SceneSampler>(device,info);samplerCache.emplace(k,result);
         samplerIDs.emplace(reinterpret_cast<uint64_t>(result.get()),result);
-        texture.samplerKey=k;return texture.sampler=result;
+        return texture.sampler=result;
     }
     void Capture(GLenum mode, std::span<const Vertex> vertices, std::span<const uint32_t> fans = {},
                  const VkBlendOp *overrideBlend = nullptr)
     {
         ProfileScope measure(ProfilePhase::Capture,64);
-        auto &program=programs.at(programID);
+        auto &program = *currentProgram;
         if(!program.effect)throw std::runtime_error("Drawing with an unlinked native effect");
         // Each program owns its parameter bytes. The matrix prefix stays
         // valid across draws and program switches until a stack changes.
@@ -333,10 +360,11 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
                     sizeof(effectState)-matrixBytes);
         if(!programID)
         {
-            auto integer=[&](const char *n,int v){program.effect->SetUniform(program.parameters,program.effect->FindUniform(n),1,1,true,&v);};
-            integer("textureEnabled",textureEnabled[0]);
-            integer("secondaryMode",textureEnabled[1]?(textureEnvMode[1]==GL_COMBINE?1:2):0);
-            integer("sphereMap",enabled.contains(GL_TEXTURE_GEN_S) && enabled.contains(GL_TEXTURE_GEN_T));integer("fogEnabled",enabled.contains(GL_FOG));
+            auto integer=[&](int location,int v){program.effect->SetUniform(program.parameters,location,1,1,true,&v);};
+            integer(fixedUniforms.textureEnabled,textureEnabled[0]);
+            integer(fixedUniforms.secondaryMode,textureEnabled[1]?(textureEnvMode[1]==GL_COMBINE?1:2):0);
+            integer(fixedUniforms.sphereMap, enabled.contains(GL_TEXTURE_GEN_S) && enabled.contains(GL_TEXTURE_GEN_T));
+            integer(fixedUniforms.fogEnabled, enabled.contains(GL_FOG));
             const auto &env=textureEnv[0];int textureMode=0;
             if(textureEnvMode[0]==GL_COMBINE)
             {
@@ -344,9 +372,9 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
                 else if(auto it=env.find(GL_OPERAND0_RGB);it!=env.end() && it->second==GL_ONE_MINUS_SRC_COLOR)textureMode=3;
                 if(auto it=env.find(GL_COMBINE_ALPHA);it!=env.end() && it->second==GL_REPLACE)textureMode=textureMode==3?4:2;
             }
-            integer("textureMode",textureMode);
-            program.effect->SetUniform(program.parameters,program.effect->FindUniform("fogDensity"),1,1,false,&fogDensity);
-            program.effect->SetUniform(program.parameters,program.effect->FindUniform("fogColor"),1,4,false,fogColor.data());
+            integer(fixedUniforms.textureMode,textureMode);
+            program.effect->SetUniform(program.parameters,fixedUniforms.fogDensity,1,1,false,&fogDensity);
+            program.effect->SetUniform(program.parameters,fixedUniforms.fogColor,1,4,false,fogColor.data());
         }
         const auto prim=ConvertPrimitive(mode);
         auto ps=state;ps.samples=targetID?VK_SAMPLE_COUNT_1_BIT:samples;
@@ -359,10 +387,23 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
         ps.depthBias=enabled.contains(GL_POLYGON_OFFSET_FILL);
         const auto targetDepth=targetID?(targets.at(targetID).depthImage!=nullptr):true;
         ps.depth=ps.stencil=targetDepth?VK_FORMAT_D32_SFLOAT_S8_UINT:VK_FORMAT_UNDEFINED;
-        PipelineKey pkey{programID,uint64_t(ps.samples),uint64_t(ps.topology),ps.cull,uint64_t(ps.front),ps.depthTest,ps.depthWrite,ps.depthClamp,uint64_t(ps.depthCompare),ps.stencilTest,ps.blend,uint64_t(ps.sourceBlend),uint64_t(ps.destinationBlend),uint64_t(ps.blendOperation),ps.colorMask,ps.depthBias,std::bit_cast<uint32_t>(ps.biasConstant),std::bit_cast<uint32_t>(ps.biasSlope),uint64_t(ps.depth)};
-        size_t keyIndex=19;
-        for(auto s:{ps.stencilFront,ps.stencilBack})
-            for(uint64_t value:{uint64_t(s.failOp),uint64_t(s.passOp),uint64_t(s.depthFailOp),uint64_t(s.compareOp),uint64_t(s.compareMask),uint64_t(s.writeMask)})pkey[keyIndex++]=value;
+        PipelineKey pkey{
+            programID, uint32_t(ps.samples), uint32_t(ps.topology), ps.cull, uint32_t(ps.front),
+            ps.depthTest, ps.depthWrite, ps.depthClamp, uint32_t(ps.depthCompare), ps.stencilTest,
+            ps.blend, uint32_t(ps.sourceBlend), uint32_t(ps.destinationBlend), uint32_t(ps.blendOperation),
+            ps.colorMask, ps.depthBias, std::bit_cast<uint32_t>(ps.biasConstant),
+            std::bit_cast<uint32_t>(ps.biasSlope), uint32_t(ps.depth)
+        };
+        size_t keyIndex = 19;
+        for (const auto &s : {ps.stencilFront, ps.stencilBack})
+        {
+            pkey[keyIndex++] = uint32_t(s.failOp);
+            pkey[keyIndex++] = uint32_t(s.passOp);
+            pkey[keyIndex++] = uint32_t(s.depthFailOp);
+            pkey[keyIndex++] = uint32_t(s.compareOp);
+            pkey[keyIndex++] = s.compareMask;
+            pkey[keyIndex++] = s.writeMask;
+        }
         const size_t slot = (programID * 13u + ps.sourceBlend + ps.destinationBlend * 7u +
                              ps.blendOperation * 17u + ps.depthWrite * 3u) % recentPipelines.size();
         auto &cached = recentPipelines[slot];
@@ -382,11 +423,14 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
         if(!enabled.contains(GL_SCISSOR_TEST))drawkey.scissor={0,0,int(extent.width),int(extent.height)};
         for(unsigned i=0;i<pipeline->textureCount;++i)
         {
-            auto unit=program.textureUnits[i];auto id=(!programID && !textureEnabled[unit])?0:boundTextures.at(unit);auto &texture=textures.at(id);
+            const auto unit = program.textureUnits[i];
+            const auto &binding = (!programID && !textureEnabled[unit]) ? defaultTexture : boundTextures.at(unit);
+            auto &texture = *binding.texture;
             if(!texture.image)throw std::runtime_error("Scene uses an uninitialized texture");
-            drawkey.textures[i]=id;drawkey.samplers[i]=reinterpret_cast<uint64_t>(Sampler(texture).get());
+            drawkey.textures[i] = binding.id;
+            drawkey.samplers[i] = reinterpret_cast<uint64_t>(Sampler(texture).get());
         }
-        draws.Append(drawkey, prim, vertices, program.parameters, fans, program.effect->texturePage);
+        draws.Append(drawkey, prim, vertices, program.parameters, fans, program.effect->texturePage, program.matrixRevision);
     }
     void Finish()
     {
@@ -578,13 +622,21 @@ void APIENTRY ClipPlane(GLenum plane,const GLdouble *equation)
 }
 
 void APIENTRY GenTextures(GLsizei count,GLuint *ids){auto &c=C();for(int i=0;i<count;++i){ids[i]=c.nextID++;c.textures.emplace(ids[i],Texture{});}}
-void APIENTRY BindTexture(GLenum target,GLuint id){if(target!=GL_TEXTURE_2D)throw std::invalid_argument("Invalid texture target");auto &c=C();c.textures.try_emplace(id);c.boundTextures[c.activeTexture]=id;}
+void APIENTRY BindTexture(GLenum target,GLuint id)
+{
+    if (target != GL_TEXTURE_2D) throw std::invalid_argument("Invalid texture target");
+    auto &c = C();
+    auto &binding = c.boundTextures[c.activeTexture];
+    if (binding.id != id)
+        binding = {id, &c.textures.try_emplace(id).first->second};
+}
 void APIENTRY DeleteTextures(GLsizei count,const GLuint *ids)
 {
     auto &c=C();c.Flush();
     for(int i=0;i<count;++i)if(ids[i])
     {
-        for(auto &id:c.boundTextures)if(id==ids[i])id=0;
+        for (auto &binding : c.boundTextures)
+            if (binding.id == ids[i]) binding = c.defaultTexture;
         for(auto &[id,target]:c.targets)if(target.texture==ids[i])
         {
             target.texture=0;
@@ -595,14 +647,42 @@ void APIENTRY DeleteTextures(GLsizei count,const GLuint *ids)
 }
 void APIENTRY TexParameteri(GLenum target,GLenum pname,GLint value)
 {
-    if(target!=GL_TEXTURE_2D)throw std::invalid_argument("Invalid texture parameter target");auto &c=C();auto &t=c.textures.at(c.boundTextures[c.activeTexture]);
-    switch(pname){case GL_GENERATE_MIPMAP:t.mipmap=value!=0;break;case GL_TEXTURE_MIN_FILTER:t.minFilter=value;break;case GL_TEXTURE_MAG_FILTER:t.magFilter=value;break;case GL_TEXTURE_WRAP_S:t.wrapS=value;break;case GL_TEXTURE_WRAP_T:t.wrapT=value;break;default:throw std::invalid_argument("Unsupported texture parameter");}
+    if (target != GL_TEXTURE_2D) throw std::invalid_argument("Invalid texture parameter target");
+    auto &c = C();
+    auto &t = *c.boundTextures[c.activeTexture].texture;
+    auto update = [&](GLint &field)
+    {
+        if (field != value)
+        {
+            field = value;
+            t.sampler.reset();
+        }
+    };
+    switch (pname)
+    {
+    case GL_GENERATE_MIPMAP: t.mipmap = value != 0; break;
+    case GL_TEXTURE_MIN_FILTER: update(t.minFilter); break;
+    case GL_TEXTURE_MAG_FILTER: update(t.magFilter); break;
+    case GL_TEXTURE_WRAP_S: update(t.wrapS); break;
+    case GL_TEXTURE_WRAP_T: update(t.wrapT); break;
+    default: throw std::invalid_argument("Unsupported texture parameter");
+    }
 }
-void APIENTRY TexParameterf(GLenum target,GLenum pname,GLfloat value){if(pname!=GL_TEXTURE_MAX_ANISOTROPY_EXT){TexParameteri(target,pname,GLint(value));return;}auto &c=C();c.textures.at(c.boundTextures[c.activeTexture]).anisotropy=value;}
+void APIENTRY TexParameterf(GLenum target,GLenum pname,GLfloat value)
+{
+    if (pname != GL_TEXTURE_MAX_ANISOTROPY_EXT) { TexParameteri(target,pname,GLint(value)); return; }
+    auto &c = C();
+    auto &t = *c.boundTextures[c.activeTexture].texture;
+    if (std::bit_cast<uint32_t>(t.anisotropy) != std::bit_cast<uint32_t>(value))
+    {
+        t.anisotropy = value;
+        t.sampler.reset();
+    }
+}
 void APIENTRY TexImage2D(GLenum target,GLint level,GLint internal,GLsizei w,GLsizei h,GLint border,GLenum format,GLenum type,const void *data)
 {
     if(target!=GL_TEXTURE_2D || level || border || w<=0 || h<=0 || type!=GL_UNSIGNED_BYTE || (format!=GL_RGBA && format!=GL_RGB && format!=GL_ALPHA))throw std::invalid_argument("Unsupported scene texture upload");
-    auto &c=C();c.Flush();auto &t=c.textures.at(c.boundTextures[c.activeTexture]);
+    auto &c=C();c.Flush();auto &t=*c.boundTextures[c.activeTexture].texture;
     t.image=std::make_shared<Image>(c.device,w,h,VK_FORMAT_R8G8B8A8_UNORM,ImageUsage,VK_IMAGE_ASPECT_COLOR_BIT,t.mipmap?std::bit_width(unsigned(std::max(w,h))):1);
     std::vector<std::byte> pixels(size_t(w)*h*4);
     unsigned components=format==GL_RGBA?4:format==GL_RGB?3:1;
@@ -615,7 +695,7 @@ void APIENTRY TexImage2D(GLenum target,GLint level,GLint internal,GLsizei w,GLsi
         if(internal==GL_ALPHA8)out[0]=out[1]=out[2]=std::byte{255};
     }
     c.Scene().Upload(t.image,pixels);
-    for(auto &[id,target]:c.targets)if(target.texture==c.boundTextures[c.activeTexture])
+    for(auto &[id,target]:c.targets)if(target.texture==c.boundTextures[c.activeTexture].id)
     {target.color=t.image;if(id==c.targetID)c.targetDirty=true;}
 }
 void APIENTRY PixelStorei(GLenum name,GLint value){if(value!=1 && value!=2 && value!=4 && value!=8)throw std::invalid_argument("Invalid pixel alignment");if(name==GL_PACK_ALIGNMENT)C().packAlignment=value;else if(name==GL_UNPACK_ALIGNMENT)C().unpackAlignment=value;else throw std::invalid_argument("Unsupported pixel store");}
@@ -655,11 +735,29 @@ void APIENTRY LinkProgram(GLuint id)
         }
         if (!p.effect) p.effect = std::make_unique<EffectProgram>(compile(false));
         p.parameters = p.effect->Parameters(c.effectState);
+        if (!id) c.CacheFixedUniforms(*p.effect);
     }
     catch(const std::exception &e){p.error=e.what();}
 }
-void APIENTRY UseProgram(GLuint id){if(!C().programs.at(id).effect)throw std::runtime_error(C().programs.at(id).error);C().programID=id;}
-void APIENTRY DeleteProgram(GLuint id){auto &c=C();c.Flush();if(c.programID==id)c.programID=0;if(id)c.programs.erase(id);}
+void APIENTRY UseProgram(GLuint id)
+{
+    auto &c = C();
+    auto &program = c.programs.at(id);
+    if (!program.effect) throw std::runtime_error(program.error);
+    c.programID = id;
+    c.currentProgram = &program;
+}
+void APIENTRY DeleteProgram(GLuint id)
+{
+    auto &c = C();
+    c.Flush();
+    if (c.programID == id)
+    {
+        c.programID = 0;
+        c.currentProgram = &c.programs.at(0);
+    }
+    if (id) c.programs.erase(id);
+}
 void APIENTRY DeleteShader(GLuint id){C().shaders.erase(id);}
 void APIENTRY BindAttribLocation(GLuint,GLuint,const GLchar *){} // Known engine attributes have explicit native locations.
 void CopyLog(const std::string &text,GLsizei capacity,GLsizei *length,GLchar *output){auto size=capacity>0?std::min<size_t>(text.size(),capacity-1):0;if(size)std::memcpy(output,text.data(),size);if(capacity>0)output[size]=0;if(length)*length=GLsizei(size);}
@@ -669,7 +767,9 @@ void APIENTRY GetObjectParameteriv(GLhandleARB id,GLenum name,GLint *value){if(n
 GLint APIENTRY GetUniformLocation(GLuint id,const GLchar *name){auto &p=C().programs.at(id);return p.effect?p.effect->FindUniform(name):-1;}
 void Uniform(GLint location,GLsizei count,unsigned components,bool integer,const void *values)
 {
-    if(location<0)return;auto &p=C().programs.at(C().programID);const auto &u=p.effect->uniforms.at(location);
+    if (location < 0) return;
+    auto &p = *C().currentProgram;
+    const auto &u = p.effect->uniforms.at(location);
     if(u.samplerBinding>=0){if(!integer || count!=1 || components!=1)throw std::invalid_argument("Invalid sampler uniform");int unit=*static_cast<const int *>(values);if(unit<0 || unit>=8)throw std::invalid_argument("Invalid sampler unit");p.textureUnits.at(u.samplerBinding)=unit;}
     else p.effect->SetUniform(p.parameters,location,count,components,integer,values);
 }
@@ -849,7 +949,7 @@ void APIENTRY ReadPixels(GLint x,GLint y,GLsizei w,GLsizei h,GLenum format,GLenu
 void APIENTRY CopyTexSubImage2D(GLenum target,GLint level,GLint dx,GLint dy,GLint sx,GLint sy,GLsizei w,GLsizei h)
 {
     if(target!=GL_TEXTURE_2D || level)throw std::invalid_argument("Unsupported texture copy");auto &c=C();c.Flush();
-    auto source=c.ColorTarget(),dest=c.textures.at(c.boundTextures[c.activeTexture]).image;
+    auto source=c.ColorTarget(),dest=c.boundTextures[c.activeTexture].texture->image;
     if(!dest || dx<0 || dy<0 || sx<0 || sy<0 || w<0 || h<0 ||
         uint64_t(dx)+w>dest->extent.width || uint64_t(dy)+h>dest->extent.height ||
         uint64_t(sx)+w>source->extent.width || uint64_t(sy)+h>source->extent.height)

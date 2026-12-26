@@ -1,4 +1,5 @@
 #include "vk_drawlist.h"
+#include "vk_effect.h"
 #include <algorithm>
 #include <cstring>
 #include <limits>
@@ -15,7 +16,8 @@ void DrawList::Clear()
 }
 
 void DrawList::Append(const DrawKey &inputKey, Primitive primitive, std::span<const Vertex> input,
-                      std::span<const std::byte> data, std::span<const uint32_t> fanSizes, bool usePage)
+                      std::span<const std::byte> data, std::span<const uint32_t> fanSizes, bool usePage,
+                      uint64_t matrixRevision)
 {
     if (inputKey.page || (usePage && (inputKey.textures[1] || inputKey.samplers[1])))
         throw std::invalid_argument("Invalid input bindings for texture page");
@@ -51,11 +53,17 @@ void DrawList::Append(const DrawKey &inputKey, Primitive primitive, std::span<co
     if (!indexCount) return;
     // Translucent sprites often alternate between a few effects. Reuse the
     // immutable bytes, never reorder the draws. Sample the varying uniform
-    // tail to pick a slot, then compare the entire block including matrices.
-    auto matches = [&](ParameterBlock block) {
-        return block.size == data.size() && block.offset <= parameters.size() &&
-            block.size <= parameters.size() - block.offset &&
-            std::memcmp(parameters.data() + block.offset, data.data(), block.size) == 0;
+    // tail to pick a slot. Only skip the matrix prefix for a known
+    // identical revision. Clip planes and uniforms always participate.
+    auto matches = [&](const ParameterBlock &block) {
+        if (block.size != data.size() || block.offset > parameters.size() ||
+            block.size > parameters.size() - block.offset)
+            return false;
+        constexpr size_t matrixBytes = offsetof(EffectState, clipPlanes);
+        const size_t start = matrixRevision && matrixRevision == block.matrixRevision &&
+            data.size() >= sizeof(EffectState) ? matrixBytes : 0;
+        return std::memcmp(parameters.data() + block.offset + start,
+                           data.data() + start, block.size - start) == 0;
     };
     ParameterBlock *slot = nullptr;
     bool reuse = !data.empty() && matches(previous);
@@ -125,7 +133,7 @@ void DrawList::Append(const DrawKey &inputKey, Primitive primitive, std::span<co
         parameters.resize(offset, std::byte{0});
         parameters.insert(parameters.end(), data.begin(), data.end());
     }
-    previous = {paramOffset, static_cast<uint32_t>(data.size())};
+    previous = {paramOffset, static_cast<uint32_t>(data.size()), matrixRevision};
     if (slot) *slot = previous;
     vertices.insert(vertices.end(), input.begin(), input.end());
     for (size_t i = base; i < vertices.size(); ++i) vertices[i].parameters = vertexOffset;
