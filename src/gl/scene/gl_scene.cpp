@@ -1095,6 +1095,10 @@ void FGLRenderer::WriteSavePic (player_t *player, FILE *file, int width, int hei
 	glFlush();
 	SetFixedColormap(player);
 
+	// A save can follow a simulation tick that expired or reused particles
+	// since the last view. Rebuild the lists before traversing the BSP.
+	P_FindParticleSubsectors ();
+
 	// Check if there's some lights. If not some code can be skipped.
 	TThinkerIterator<ADynamicLight> it(STAT_DLIGHT);
 	GLRenderer->mLightCount = ((it.Next()) != NULL);

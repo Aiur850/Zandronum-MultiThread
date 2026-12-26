@@ -869,7 +869,11 @@ void SERVERCOMMANDS_SetPlayerPSprite( ULONG ulPlayer, FState *pState, LONG lPosi
 	if ( players[ulPlayer].ReadyWeapon == NULL )
 		return;
 
-	const PClass *stateOwner = FState::StaticFindStateOwner( pState );
+	// Weapon and flash jumps normally target this weapon or one of its ancestors.
+	const FActorInfo *weaponInfo = players[ulPlayer].ReadyWeapon->GetClass()->ActorInfo;
+	const PClass *stateOwner = FState::StaticFindStateOwner( pState, weaponInfo );
+	if ( stateOwner == NULL )
+		stateOwner = FState::StaticFindStateOwner( pState );
 
 	if ( stateOwner && stateOwner->ActorInfo && stateOwner->ActorInfo->OwnsState( pState ))
 	{

@@ -64,6 +64,8 @@
 #include "gl/gl_functions.h"
 
 void InitGLRMapinfoData();
+void gl_PrepareLightLinks();
+void gl_ClearLightLinks();
 
 // Large connected maps can exhaust the client thread's stack. Keep the
 // next line of each parent on the heap so traversal order stays unchanged.
@@ -613,6 +615,7 @@ void gl_PreprocessLevel()
 
 	gl_ClearBSPProjection();
 	PrepareSegs();
+	gl_PrepareLightLinks();
 	PrepareSectorData();
 	InitVertexData();
 	for(i=0;i<numsectors;i++) 
@@ -646,6 +649,7 @@ void gl_PreprocessLevel()
 
 void gl_CleanLevelData()
 {
+	gl_ClearLightLinks();
 	gl_ClearBSPProjection();
 	// Dynamic lights must be destroyed before the sector information here is deleted.
 	TThinkerIterator<ADynamicLight> it(STAT_DLIGHT);

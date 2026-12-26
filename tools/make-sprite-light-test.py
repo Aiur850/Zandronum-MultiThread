@@ -115,6 +115,30 @@ int main() {
   assert(ca==cb && std::memcmp(a,b,sizeof(a))==0);
   assert(SpriteLightCaches.empty());
  }
+ // Reuse hint slots across different subsectors and force map rehashes.
+ // Revisit earlier grids after slot collisions and cache growth.
+ {
+  FScopedSpriteLightCache scope;
+  std::vector<subsector_t> views(1024);
+  ADynamicLight light = {};
+  light.radius=8; light.r=170; light.b=48;
+  std::vector<FLightNode> nodes(65);
+  for (unsigned i=0;i<nodes.size();++i)
+   nodes[i]={&light, i+1<nodes.size() ? &nodes[i+1] : nullptr};
+  for (unsigned j=0;j<views.size();++j) views[j].lighthead[j%2]=&nodes[j%3];
+  for (int pass=0;pass<2;++pass) {
+   for (unsigned j=0;j<views.size();++j) {
+    auto *sub=&views[pass?views.size()-j-1:j];
+    float a[3],b[3];
+    bool expected=Baseline_GetSpriteLight(nullptr,0,0,0,sub,0,a,nullptr,0);
+    for (int rep=0;rep<3;++rep) {
+     bool got=gl_GetSpriteLight(nullptr,0,0,0,sub,0,b,nullptr,0);
+     assert(got==expected && std::memcmp(a,b,sizeof(a))==0);
+     ++checks;
+    }
+   }
+  }
+ }
  std::printf("PASS: %u bitwise sprite-light comparisons\n",checks);
 }
 '''.replace('unsigned[]{0,1,63,64,65,66}[trial]', '(trial==0?0:trial==1?1:61+trial)')]

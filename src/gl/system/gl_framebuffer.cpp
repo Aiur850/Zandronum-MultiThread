@@ -94,6 +94,21 @@ OpenGLFrameBuffer::OpenGLFrameBuffer(void *hMonitor, int width, int height, int 
 	LastCamera = NULL;
 
 	InitializeState();
+#ifdef _WIN32
+	// Native Vulkan and older contexts do not advertise RFL_GL_40.
+	if (gl.flags & RFL_GL_40)
+	{
+		auto optionalProc = [](const char *name) -> PROC
+		{
+			PROC proc = wglGetProcAddress(name);
+			const auto value = reinterpret_cast<INT_PTR>(proc);
+			return (value >= -1 && value <= 3) ? nullptr : proc;
+		};
+		fenceSync = reinterpret_cast<PFNGLFENCESYNCPROC>(optionalProc("glFenceSync"));
+		clientWaitSync = reinterpret_cast<PFNGLCLIENTWAITSYNCPROC>(optionalProc("glClientWaitSync"));
+		deleteSync = reinterpret_cast<PFNGLDELETESYNCPROC>(optionalProc("glDeleteSync"));
+	}
+#endif
 	gl_SetupMenu();
 	gl_GenerateGlobalBrightmapFromColormap();
 	DoSetGamma();
@@ -105,6 +120,9 @@ OpenGLFrameBuffer::OpenGLFrameBuffer(void *hMonitor, int width, int height, int 
 
 OpenGLFrameBuffer::~OpenGLFrameBuffer()
 {
+#ifdef _WIN32
+	if (previousFrame) deleteSync(previousFrame);
+#endif
 	delete GLRenderer;
 	GLRenderer = NULL;
 }
@@ -217,6 +235,29 @@ void OpenGLFrameBuffer::Update()
 }
 
 
+// Wait for the previous frame instead of serializing the current frame's
+// draws with the CPU. Keep at most one outstanding fence per GL context.
+void OpenGLFrameBuffer::PaceOpenGL()
+{
+#ifdef _WIN32
+	if (previousFrame)
+	{
+		const GLenum status = clientWaitSync(previousFrame, GL_SYNC_FLUSH_COMMANDS_BIT, 1000000000ULL);
+		deleteSync(previousFrame);
+		previousFrame = nullptr;
+		if (status != GL_ALREADY_SIGNALED && status != GL_CONDITION_SATISFIED)
+			fenceSync = nullptr;
+	}
+	if (gl_draw_sync && fenceSync && clientWaitSync && deleteSync)
+	{
+		previousFrame = fenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+		if (previousFrame) return;
+		fenceSync = nullptr;
+	}
+#endif
+	glFinish();
+}
+
 //==========================================================================
 //
 // Swap the buffers
@@ -230,7 +271,7 @@ void OpenGLFrameBuffer::Swap()
 #ifdef ZAN_HAS_VULKAN
 	if (!zanvk::Active())
 #endif
-	glFinish();
+		PaceOpenGL();
 	if (needsetgamma) 
 	{
 		//DoSetGamma();

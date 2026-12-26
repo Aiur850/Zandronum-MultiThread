@@ -81,6 +81,13 @@ public:
 
 
 private:
+	void PaceOpenGL();
+#ifdef _WIN32
+	GLsync previousFrame = nullptr;
+	PFNGLFENCESYNCPROC fenceSync = nullptr;
+	PFNGLCLIENTWAITSYNCPROC clientWaitSync = nullptr;
+	PFNGLDELETESYNCPROC deleteSync = nullptr;
+#endif
 	PalEntry Flash;
 
 	// Texture creation info

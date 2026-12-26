@@ -36,9 +36,12 @@
 */
 
 #include <cstdint>
+#include <memory>
+#include <new>
 #include "templates.h"
 #include "m_random.h"
 #include "p_local.h"
+#include "r_state.h"
 #include "c_dispatch.h"
 #include "g_level.h"
 #include "thingdef/thingdef.h"
@@ -424,21 +427,97 @@ size_t ADynamicLight::PointerSubstitution (DObject *old, DObject *notOld)
 	return ret;
 }
 
-//=============================================================================
-//
-// LinkLight owns this temporary index for one traversal. Both target lists
-// keep their original order, including new links at the head. A full probe
-// falls back to the original list, even on exceptionally large light radii.
-//
-//=============================================================================
+// The render BSP's XY geometry and partner links are fixed after PrepareSegs
+// except on maps with polyobjects. Keep the same fixed-point differences and
+// projection divisions as the live path, including zero-length segments.
+namespace
+{
+	struct LightSeg
+	{
+		fixed_t x, y, dx, dy;
+		float fx, fy, fdx, fdy, length2;
+		side_t *side;
+		line_t *line;
+		subsector_t *other;
+
+		void Init(const seg_t &seg)
+		{
+			x = seg.v1->x;
+			y = seg.v1->y;
+			dx = fixed_t(unsigned(seg.v2->x) - unsigned(x));
+			dy = fixed_t(unsigned(seg.v2->y) - unsigned(y));
+			fx = FIXED2FLOAT(x);
+			fy = FIXED2FLOAT(y);
+			fdx = FIXED2FLOAT(dx);
+			fdy = FIXED2FLOAT(dy);
+			length2 = fdx * fdx + fdy * fdy;
+			side = seg.sidedef;
+			line = seg.linedef;
+			other = seg.PartnerSeg ? seg.PartnerSeg->Subsector : nullptr;
+		}
+
+		float DistanceSquared(fixed_t lx, fixed_t ly) const
+		{
+			const fixed_t ox = fixed_t(unsigned(lx) - unsigned(x));
+			const fixed_t oy = fixed_t(unsigned(ly) - unsigned(y));
+			float u = (FIXED2FLOAT(ox) * fdx + FIXED2FLOAT(oy) * fdy) / length2;
+			if (u < 0.f) u = 0.f;
+			if (u > 1.f) u = 1.f;
+			const float px = (fx + u * fdx) - FIXED2FLOAT(lx);
+			const float py = (fy + u * fdy) - FIXED2FLOAT(ly);
+			return px * px + py * py;
+		}
+	};
+
+	std::unique_ptr<LightSeg[]> lightSegs;
+	std::unique_ptr<FLightNode *[]> lightSlots;
+}
+
+void gl_ClearLightLinks()
+{
+	lightSegs.reset();
+	lightSlots.reset();
+}
+
+void gl_PrepareLightLinks()
+{
+	gl_ClearLightLinks();
+	const size_t targets = size_t(numsubsectors) + size_t(numsides);
+	if (targets && targets <= (4u << 20) / sizeof(FLightNode *))
+		lightSlots.reset(new (std::nothrow) FLightNode *[targets]());
+
+	if (po_NumPolyobjs || numsegs <= 0 || size_t(numsegs) > (16u << 20) / sizeof(LightSeg)) return;
+	std::unique_ptr<LightSeg[]> data(new (std::nothrow) LightSeg[numsegs]);
+	if (!data) return;
+	for (int i = 0; i < numsegs; ++i)
+	{
+		if (!segs[i].v1 || !segs[i].v2) return;
+		data[i].Init(segs[i]);
+	}
+	lightSegs = std::move(data);
+}
+
+// Relinking runs synchronously on the owner. Slots are scratch space for one
+// traversal, cleared as we sweep its links. Early loads and oversized levels
+// retain the local hash with a full list search on probe overflow.
 static FreeList<FLightNode> freelist;
 
 struct ADynamicLight::LinkIndex
 {
-	FLightNode *slots[256]{};
+	FLightNode *slots[256];
+	FLightNode **direct = lightSlots.get();
 
-	FLightNode **Slot(void *target)
+	LinkIndex()
 	{
+		if (!direct) memset(slots, 0, sizeof(slots));
+	}
+
+	FLightNode **DirectSlot(side_t *side) { return direct + numsubsectors + (side - sides); }
+	FLightNode **DirectSlot(subsector_t *sub) { return direct + (sub - subsectors); }
+
+	template<class T> FLightNode **Slot(T *target)
+	{
+		if (direct) return DirectSlot(target);
 		const auto hash = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(target) >> 3) * 2654435761u;
 		for (unsigned n = 0; n < 4; ++n)
 		{
@@ -448,16 +527,16 @@ struct ADynamicLight::LinkIndex
 		return nullptr;
 	}
 
-	void Mark(FLightNode *head)
+	template<class T> void Mark(FLightNode *head)
 	{
 		for (auto *node = head; node; node = node->nextTarget)
 		{
 			node->lightsource = nullptr;
-			if (auto **slot = Slot(node->targ)) *slot = node;
+			if (auto **slot = Slot(static_cast<T *>(node->targ))) *slot = node;
 		}
 	}
 
-	void Add(FLightNode *&thread, void *target, ADynamicLight *light, FLightNode *&head)
+	template<class T> void Add(FLightNode *&thread, T *target, ADynamicLight *light, FLightNode *&head)
 	{
 		auto **slot = Slot(target);
 		auto *node = slot ? *slot : head;
@@ -523,23 +602,9 @@ static FLightNode * DeleteLightNode(FLightNode * node)
 
 float ADynamicLight::DistToSeg(seg_t *seg)
 {
-   float u, px, py;
-
-   float seg_dx = FIXED2FLOAT(seg->v2->x - seg->v1->x);
-   float seg_dy = FIXED2FLOAT(seg->v2->y - seg->v1->y);
-   float seg_length_sq = seg_dx * seg_dx + seg_dy * seg_dy;
-
-   u = (  FIXED2FLOAT(x - seg->v1->x) * seg_dx + FIXED2FLOAT(y - seg->v1->y) * seg_dy) / seg_length_sq;
-   if (u < 0.f) u = 0.f; // clamp the test point to the line segment
-   if (u > 1.f) u = 1.f;
-
-   px = FIXED2FLOAT(seg->v1->x) + (u * seg_dx);
-   py = FIXED2FLOAT(seg->v1->y) + (u * seg_dy);
-
-   px -= FIXED2FLOAT(x);
-   py -= FIXED2FLOAT(y);
-
-   return (px*px) + (py*py);
+	LightSeg live;
+	live.Init(*seg);
+	return live.DistanceSquared(x, y);
 }
 
 
@@ -559,6 +624,25 @@ void ADynamicLight::CollectWithinRadius(subsector_t *subSec, float radius, LinkI
 	subSec->validcount = ::validcount;
 
 	index.Add(subSec->lighthead[additive], subSec, this, touching_subsectors);
+
+	if (lightSegs && !po_NumPolyobjs && subSec->numlines)
+	{
+		const auto *first = lightSegs.get() + (subSec->firstline - segs);
+		for (unsigned i = 0; i < subSec->numlines; ++i)
+		{
+			const auto &edge = first[i];
+			if (edge.side && edge.line && edge.line->validcount != ::validcount &&
+				DMulScale32(fixed_t(unsigned(y) - unsigned(edge.y)), edge.dx,
+				            fixed_t(unsigned(edge.x) - unsigned(x)), edge.dy) <= 0)
+			{
+				edge.line->validcount = ::validcount;
+				index.Add(edge.side->lighthead[additive], edge.side, this, touching_sides);
+			}
+			if (edge.other && edge.other->validcount != ::validcount && edge.DistanceSquared(x, y) <= radius)
+				CollectWithinRadius(edge.other, radius, index);
+		}
+		return;
+	}
 
 	for (unsigned int i = 0; i < subSec->numlines; i++)
 	{
@@ -599,8 +683,8 @@ void ADynamicLight::CollectWithinRadius(subsector_t *subSec, float radius, LinkI
 void ADynamicLight::LinkLight(subsector_t *start)
 {
 	LinkIndex index;
-	index.Mark(touching_sides);
-	index.Mark(touching_subsectors);
+	index.Mark<side_t>(touching_sides);
+	index.Mark<subsector_t>(touching_subsectors);
 
 	if (radius>0)
 	{
@@ -618,6 +702,7 @@ void ADynamicLight::LinkLight(subsector_t *start)
 	FLightNode *node = touching_sides;
 	while (node)
 	{
+		if (index.direct) *index.DirectSlot(static_cast<side_t *>(node->targ)) = nullptr;
 		if (node->lightsource == NULL)
 		{
 			node = DeleteLightNode(node);
@@ -629,6 +714,7 @@ void ADynamicLight::LinkLight(subsector_t *start)
 	node = touching_subsectors;
 	while (node)
 	{
+		if (index.direct) *index.DirectSlot(static_cast<subsector_t *>(node->targ)) = nullptr;
 		if (node->lightsource == NULL)
 		{
 			node = DeleteLightNode(node);

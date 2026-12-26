@@ -276,8 +276,9 @@ void FFlatVertexBuffer::MapVBO()
 	if (map == NULL)
 	{
 		glBindBuffer(GL_ARRAY_BUFFER, vbo_id);
-		map = (FFlatVertex*)glMapBufferRange(GL_ARRAY_BUFFER, 0, vbo_shadowdata.Size() * sizeof(FFlatVertex), 
-			GL_MAP_WRITE_BIT|GL_MAP_FLUSH_EXPLICIT_BIT|GL_MAP_UNSYNCHRONIZED_BIT);
+		// A preceding frame or portal may still be drawing the same plane vertices.
+		map = (FFlatVertex*)glMapBufferRange(GL_ARRAY_BUFFER, 0, vbo_shadowdata.Size() * sizeof(FFlatVertex),
+			GL_MAP_WRITE_BIT|GL_MAP_FLUSH_EXPLICIT_BIT);
 	}
 }
 

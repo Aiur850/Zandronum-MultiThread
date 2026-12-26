@@ -68,6 +68,22 @@ namespace
 	std::unordered_map<subsector_t *, SubsectorLightCache> SpriteLightCaches;
 	bool SpriteLightCacheActive = false;
 
+	// Most subsectors only supply one sprite. On first use, walk its list
+	// directly. Only pay to index a busy list when another query needs it.
+	// A collision just takes the ordered list path again.
+	struct LightHint
+	{
+		subsector_t *subsector;
+		SubsectorLightCache *cache;
+	};
+	LightHint lightHints[256]{};
+
+	void ClearSpriteLightCaches()
+	{
+		for (auto &hint : lightHints) hint = {};
+		SpriteLightCaches.clear();
+	}
+
 	class SpriteLightIterator
 	{
 		FLightNode *node, *second;
@@ -79,30 +95,38 @@ namespace
 			  nearby(nullptr), large(nullptr), nearIndex(0), largeIndex(0)
 		{
 			if (!SpriteLightCacheActive || (node == nullptr && second == nullptr)) return;
-			auto found = SpriteLightCaches.find(subsec);
-			const bool build = found == SpriteLightCaches.end();
-			if (build) found = SpriteLightCaches.emplace(subsec, SubsectorLightCache()).first;
-			SubsectorLightCache &cache = found->second;
-			if (build)
+			auto &hint = lightHints[(reinterpret_cast<std::uintptr_t>(subsec) >> 4) & 255];
+			if (hint.subsector != subsec)
 			{
-				unsigned count = 0;
-				for (int j = 0; j < 2 && count <= 64; ++j)
-					for (FLightNode *n = subsec->lighthead[j]; n && count <= 64; n = n->nextLight) ++count;
-				cache.indexed = count > 64;
-				if (cache.indexed)
-					for (int j = 0; j < 2; ++j)
-						for (FLightNode *n = subsec->lighthead[j]; n; n = n->nextLight)
-						{
-							ADynamicLight *light = n->lightsource;
-							if (!(light->flags2 & MF2_DORMANT))
-								cache.grid.Add(n, light->x, light->y, light->GetRadius() * size);
-						}
+				hint = {subsec, nullptr};
+				return;
 			}
-			if (cache.indexed)
+			if (!hint.cache)
+			{
+				// Element addresses remain stable across unordered_map rehashes.
+				auto [found, build] = SpriteLightCaches.try_emplace(subsec);
+				hint.cache = &found->second;
+				if (build)
+				{
+					unsigned count = 0;
+					for (int j = 0; j < 2 && count <= 64; ++j)
+						for (FLightNode *n = subsec->lighthead[j]; n && count <= 64; n = n->nextLight) ++count;
+					hint.cache->indexed = count > 64;
+					if (hint.cache->indexed)
+						for (int j = 0; j < 2; ++j)
+							for (FLightNode *n = subsec->lighthead[j]; n; n = n->nextLight)
+							{
+								ADynamicLight *light = n->lightsource;
+								if (!(light->flags2 & MF2_DORMANT))
+									hint.cache->grid.Add(n, light->x, light->y, light->GetRadius() * size);
+							}
+				}
+			}
+			if (hint.cache->indexed)
 			{
 				node = second = nullptr;
-				nearby = cache.grid.Find(x, y);
-				large = &cache.grid.large;
+				nearby = hint.cache->grid.Find(x, y);
+				large = &hint.cache->grid.large;
 			}
 		}
 
@@ -126,13 +150,13 @@ namespace
 
 FScopedSpriteLightCache::FScopedSpriteLightCache() : previous(SpriteLightCacheActive)
 {
-	SpriteLightCaches.clear();
+	ClearSpriteLightCaches();
 	SpriteLightCacheActive = true;
 }
 
 FScopedSpriteLightCache::~FScopedSpriteLightCache()
 {
-	SpriteLightCaches.clear();
+	ClearSpriteLightCaches();
 	SpriteLightCacheActive = previous;
 }
 

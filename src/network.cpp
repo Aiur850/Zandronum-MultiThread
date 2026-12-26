@@ -274,7 +274,7 @@ static	void			network_ParseLumpAuthenticationMode( FScanner &sc, LumpAuthenticat
 //*****************************************************************************
 //	CONSOLE VARIABLES
 
-CUSTOM_CVAR( Int, net_zstd_level, 12, CVAR_ARCHIVE|CVAR_NOSETBYACS )
+CUSTOM_CVAR( Int, net_zstd_level, 6, CVAR_ARCHIVE|CVAR_NOSETBYACS )
 {
 	// [SB] Clamp the value to the valid range of compression levels.
 	const int maxLevel = ZSTD_maxCLevel( );
@@ -1989,7 +1989,15 @@ static int network_ReadPacketsFromSocket( SOCKET &socket )
 	bool usedZstd = false; // [SB] for statistics
 
 #ifdef WIN32
-	numBytes = recvfrom( socket, reinterpret_cast<char *>( g_ucHuffmanBuffer ), sizeof( g_ucHuffmanBuffer ), 0, &socketFrom, &socketFromLength );
+	// A closed UDP peer can leave a reset ahead of other players' queued packets.
+	// Retry only that error, and bound the work even during a burst of resets.
+	for ( int retries = 0; ; ++retries )
+	{
+		socketFromLength = sizeof( socketFrom );
+		numBytes = recvfrom( socket, reinterpret_cast<char *>( g_ucHuffmanBuffer ), sizeof( g_ucHuffmanBuffer ), 0, &socketFrom, &socketFromLength );
+		if ( numBytes != SOCKET_ERROR || retries == 8 || WSAGetLastError() != WSAECONNRESET )
+			break;
+	}
 #else
 	numBytes = recvfrom( socket, reinterpret_cast<char *>( g_ucHuffmanBuffer ), sizeof( g_ucHuffmanBuffer ), 0, &socketFrom, reinterpret_cast<socklen_t *>( &socketFromLength ));
 #endif
