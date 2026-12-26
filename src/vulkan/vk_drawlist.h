@@ -60,6 +60,14 @@ public:
     void Append(const DrawKey &key, Primitive primitive, std::span<const Vertex> input,
                 std::span<const std::byte> parameters, std::span<const uint32_t> fanSizes = {}, bool usePage = false);
     void Clear();
+    // The original vertices have already been copied to the frame upload.
+    // Only the exclusive owner can edit the retained CPU copy for a redraw.
+    void TranslateSprite(size_t first, const std::array<float, 3> &delta)
+    {
+        for (size_t i = first; i < first + 4; ++i)
+            for (unsigned axis = 0; axis < 3; ++axis)
+                vertices.at(i).position[axis] += delta[axis];
+    }
     const std::vector<Vertex> &Vertices() const { return vertices; }
     const std::vector<uint32_t> &Indices() const { return indices; }
     const std::vector<std::byte> &Parameters() const { return parameters; }

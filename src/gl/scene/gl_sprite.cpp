@@ -110,6 +110,11 @@ void gl_SetRenderStyle(FRenderStyle style, bool drawopaque, bool allowcolorblend
 CVAR(Bool, gl_nolayer, false, 0)
 
 EXTERN_CVAR(Bool, r_render_validate)
+#ifdef ZAN_HAS_VULKAN
+CVAR(Bool, vk_sprite_interpolation, false, CVAR_ARCHIVE | CVAR_NOSETBYACS)
+EXTERN_CVAR(Bool, vid_vsync)
+EXTERN_CVAR(Int, vid_maxfps)
+#endif
 
 // The owner captures a single rotation for each camera, portal or mirror.
 static const Matrix3x4 &BillboardRotation()
@@ -145,6 +150,9 @@ struct GLSprite::Quad
 {
 	Vector v1, v2, v3, v4;
 	bool rotate, outside;
+#ifdef ZAN_HAS_VULKAN
+	bool interpolate = false;
+#endif
 
 	void Prepare(const GLSprite &s, const Matrix3x4 *rotation)
 	{
@@ -251,6 +259,11 @@ bool GLDrawList::DrawSpriteBatch()
 				I_FatalError("Parallel sprite order differs from serial order");
 		}
 	}
+	// Never lead the simulation or interpolate a portal, paused view or
+	// a capped presentation stream. Restrict this to unsplit billboards.
+	const bool interpolate = vk_sprite_interpolation && !vid_vsync &&
+		vid_maxfps == 0 && r_TicFrac > 0 && r_TicFrac < FRACUNIT &&
+		!paused && !GLRenderer->mCurrentPortal && !GLPortal::GetRecursion() && !C_ShouldForceInterpolation();
 	const auto sortedCount = static_cast<unsigned>(order.Size());
 	R_RecordRenderSort(sortedCount, false, r_render_validate ? sortedCount : 0);
 	RenderSprite.Clock();
@@ -259,6 +272,7 @@ bool GLDrawList::DrawSpriteBatch()
 		const unsigned i = order[j];
 		if (!sprites[i].modelframe)
 		{
+			output[i].interpolate = interpolate;
 			sprites[i].Draw(GLPASS_TRANSLUCENT, &output[i]);
 			continue;
 		}
@@ -439,8 +453,27 @@ void GLSprite::Draw(int pass, Quad *prepared)
 #ifdef ZAN_HAS_VULKAN
 			if (zanvk::Active())
 			{
+				// Snapshot the remaining motion between the two known tic
+				// positions. Skip jumps, player sprites and bobbing effects.
+				std::array<float, 3> delta;
+				bool moving = false;
+				if (prepared->interpolate && actor && !actor->player && !(actor->flags2 & MF2_FLOATBOB))
+				{
+					const auto dx = int64_t(actor->x) - actor->PrevX;
+					const auto dz = int64_t(actor->z) - actor->PrevZ;
+					const auto dy = int64_t(actor->y) - actor->PrevY;
+					constexpr int limit = 128 * FRACUNIT;
+					if ((dx || dz || dy) && abs(dx) <= limit && abs(dz) <= limit && abs(dy) <= limit)
+					{
+						// At most 10 ms of motion, bounded by the tic endpoint.
+						const float f = (std::min)(0.010f * TICRATE, 1.f - FIXED2FLOAT(r_TicFrac)) / FRACUNIT;
+						delta = {float(dx) * f, float(dz) * f, float(dy) * f};
+						moving = true;
+					}
+				}
 				zanvk::DrawSprite(&v1[0], &v2[0], &v3[0], &v4[0],
-					gltexture ? ul : 0, gltexture ? ur : 0, gltexture ? vt : 0, gltexture ? vb : 0, gltexture != nullptr);
+					gltexture ? ul : 0, gltexture ? ur : 0, gltexture ? vt : 0, gltexture ? vb : 0, gltexture != nullptr,
+					moving ? &delta : nullptr);
 				return;
 			}
 #endif
@@ -640,6 +673,11 @@ void GLSprite::SetSpriteColor(sector_t *sector, fixed_t center_y)
 
 void GLSprite::Process(AActor* thing,sector_t * sector)
 {
+	// CreateScene resets the actor sprite index before each BSP walk. Advance
+	// even for a rejected first actor or a model so no entries cross views.
+	static uint64_t view = 0;
+	if (GLRenderer->gl_spriteindex == 0) ++view;
+
 	sector_t rs;
 	sector_t * rendersector;
 	// don't draw the thing that's used as camera (for viewshifts during quakes!)
@@ -740,19 +778,58 @@ void GLSprite::Process(AActor* thing,sector_t * sector)
 	modelframe = gl_FindModelFrame(RUNTIME_TYPE(thing), spritenum, thing->frame, !!(thing->flags & MF_DROPPED));
 	if (!modelframe)
 	{
-		angle_t ang = R_PointToAngle(thingx, thingy);
-
-		bool mirror;
-		FTextureID patch = gl_GetSpriteFrame(spritenum, thing->frame, -1, ang - thing->angle, &mirror);
+		// Many effect frames use one patch in every direction. Verify all
+		// rotations, including their flip bits, once per resident frame.
+		struct FrameLayout
+		{
+			uint64_t view;
+			unsigned frame;
+			bool uniform, trimmed;
+			FMaterial *material;
+			fixed_t xScale, yScale;
+			FloatRect rect;
+			float height;
+		};
+		static FrameLayout layouts[256];
+		const auto &def = sprites[spritenum];
+		if (thing->frame >= def.numframes) return;
+		const unsigned frame = def.spriteframes + thing->frame;
+		const auto &source = SpriteFrames[frame];
+		auto &layout = layouts[frame % countof(layouts)];
+		if (layout.view != view || layout.frame != frame)
+		{
+			layout.view = view;
+			layout.frame = frame;
+			layout.material = nullptr;
+			layout.uniform = source.Flip == 0 || source.Flip == 0xffff;
+			for (unsigned i = 1; layout.uniform && i < countof(source.Texture); ++i)
+				layout.uniform = source.Texture[i] == source.Texture[0];
+		}
+		bool mirror = source.Flip != 0;
+		FTextureID patch = layout.uniform ? source.Texture[0] :
+			gl_GetSpriteFrame(spritenum, thing->frame, -1, R_PointToAngle(thingx, thingy) - thing->angle, &mirror);
 		if (!patch.isValid()) return;
 		gltexture=FMaterial::ValidateTexture(patch, false);
 		if (!gltexture) return;
 
-		if (gl.flags & RFL_NPOT_TEXTURE)	// trimming only works if non-power-of-2 textures are supported
+		// Reuse unscaled metrics only. Animated actor scales, offsets and
+		// sector clipping are evaluated in their original order below.
+		const bool trimmed = (gl.flags & RFL_NPOT_TEXTURE) != 0;
+		if (layout.material != gltexture || layout.trimmed != trimmed ||
+			layout.xScale != gltexture->tex->xScale || layout.yScale != gltexture->tex->yScale)
+		{
+			layout.material = gltexture;
+			layout.trimmed = trimmed;
+			layout.xScale = gltexture->tex->xScale;
+			layout.yScale = gltexture->tex->yScale;
+			gltexture->GetRect(&layout.rect, trimmed ? GLUSE_SPRITE : GLUSE_PATCH);
+			layout.height = gltexture->GetScaledHeightFloat(GLUSE_SPRITE);
+		}
+		r = layout.rect;
+		if (trimmed)
 		{
 			vt = gltexture->GetSpriteVT();
 			vb = gltexture->GetSpriteVB();
-			gltexture->GetRect(&r, GLUSE_SPRITE);
 			if (mirror)
 			{
 				r.left=-r.width-r.left;	// mirror the sprite's x-offset
@@ -769,7 +846,6 @@ void GLSprite::Process(AActor* thing,sector_t * sector)
 		{
 			vt = gltexture->GetVT();
 			vb = gltexture->GetVB();
-			gltexture->GetRect(&r, GLUSE_PATCH);
 			if (mirror)
 			{
 				r.left=-r.width-r.left;	// mirror the sprite's x-offset
@@ -791,7 +867,7 @@ void GLSprite::Process(AActor* thing,sector_t * sector)
 		z1=z-r.top;
 		z2=z1-r.height;
 
-		float spriteheight = FIXED2FLOAT(spritescaleY) * gltexture->GetScaledHeightFloat(GLUSE_SPRITE);
+		float spriteheight = FIXED2FLOAT(spritescaleY) * layout.height;
 		
 		// Tests show that this doesn't look good for many decorations and corpses
 		// [RK] tests also show this looks terrible for floatbob items

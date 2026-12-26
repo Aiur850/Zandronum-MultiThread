@@ -17,6 +17,8 @@ class FrameHandoff
     std::thread worker;
     HANDLE ready = nullptr, done = nullptr;
     bool pending = false, unavailable = false;
+    HANDLE cancel = nullptr;
+    bool interruptible = false;
     std::exception_ptr error;
     bool failed = false;
     inline static thread_local bool presenting = false;
@@ -43,6 +45,7 @@ class FrameHandoff
         // Windows Vulkan surface calls can synchronously send a message to
         // the window thread. Dispatch sent messages only, never consume the
         // game's queued input or WM_QUIT here.
+        if (pending && interruptible && !SetEvent(cancel)) std::terminate();
         while (pending)
         {
             DWORD result = MsgWaitForMultipleObjects(1, &done, FALSE, INFINITE, QS_SENDMESSAGE);
@@ -79,7 +82,14 @@ public:
         }
     }
 
-    bool Start(void *data, void (*task)(void *))
+    // The first frontend access (including shutdown) cancels the optional
+    // redraw. Only the worker waits here, never the window thread.
+    bool IdleFor(DWORD milliseconds) const
+    {
+        return interruptible && WaitForSingleObject(cancel, milliseconds) == WAIT_TIMEOUT;
+    }
+
+    bool Start(void *data, void (*task)(void *), bool allowRedraw = false)
     {
         Acquire();
         if (unavailable) return false;
@@ -99,6 +109,8 @@ public:
                 return false;
             }
         }
+        if (allowRedraw && !cancel) cancel = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        interruptible = allowRedraw && cancel && ResetEvent(cancel);
         packet = data;
         record = task;
         pending = true;
@@ -124,7 +136,8 @@ public:
         }
         if (ready) CloseHandle(ready);
         if (done) CloseHandle(done);
-        ready = done = nullptr;
+        if (cancel) CloseHandle(cancel);
+        ready = done = cancel = nullptr;
     }
 };
 }

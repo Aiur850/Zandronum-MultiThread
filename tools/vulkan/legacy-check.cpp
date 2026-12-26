@@ -115,6 +115,46 @@ int main(int argc, char **argv)
             zanvk::DrawSprite(bl, br, tl, tr, 0, 1, 0, 1, textured);
             check(false);
         }
+        // Render a front occluder into the prefix, move an overlapping
+        // red quad to the right. Both copies must respect the saved depth.
+        // A fresh game readback must still show the original on the left.
+        glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
+        bool redrawn = false;
+        for (int attempt = 0; attempt < 4 && !redrawn; ++attempt)
+        {
+            glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT|GL_STENCIL_BUFFER_BIT);
+            glColor4f(0,1,0,1);
+            glBegin(GL_QUADS);glVertex3f(12,0,.5f);glVertex3f(20,0,.5f);
+            glVertex3f(20,32,.5f);glVertex3f(12,32,.5f);glEnd();glFlush();
+            const float lo[]={16,0,0}, hi[]={16,32,0};
+            const std::array<float,3> motion{16,0,0};
+            glColor4f(1,0,0,1);
+            for (int i=0;i<16;++i) zanvk::DrawSprite(bl,lo,tl,hi,0,1,0,1,false,&motion);
+            zanvk::Present(true);
+            // Service sent WSI messages while leaving the renderer alone.
+            const auto until = GetTickCount64()+65;
+            while (GetTickCount64()<until)
+            {
+                MSG msg;
+                PeekMessageW(&msg,nullptr,0,0,PM_NOREMOVE|PM_QS_SENDMESSAGE);
+                Sleep(1);
+            }
+            std::array<unsigned char,32*32*4> primary{}, extra{};
+            glReadPixels(0,0,32,32,GL_RGBA,GL_UNSIGNED_BYTE,primary.data());
+            redrawn = zanvk::ReadRedraw(extra.data());
+            if (samples > 1 && redrawn) throw std::runtime_error("MSAA attempted a redraw");
+            for (unsigned y=0;y<32;++y) for (unsigned x=0;x<32;++x)
+            {
+                auto p=(y*32+x)*4;
+                const bool front = x>=12 && x<20;
+                if (primary[p+(front?1:x<16?0:2)]!=255 ||
+                    (redrawn && extra[p+(front?1:x<16?2:0)]!=255))
+                    throw std::runtime_error("Sprite motion or prefix depth mismatch");
+            }
+            if (samples > 1) break;
+        }
+        std::cout << "Interpolated image checked: " << redrawn << '\n';
+        glDisable(GL_DEPTH_TEST);
         // Changing blend equation must flush the old batch with its own
         // operation, even when the next group also varies vertex colors.
         {

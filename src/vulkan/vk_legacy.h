@@ -10,7 +10,8 @@ void DrawWallQuad(float x1, float y1, float x2, float y2, const float *top, cons
                   const WallUV *uv);
 void DrawFlatFans(const unsigned *first, const unsigned *counts, unsigned size);
 void DrawSprite(const float *a, const float *b, const float *c, const float *d,
-                float left, float right, float top, float bottom, bool textured);
+                float left, float right, float top, float bottom, bool textured,
+                const std::array<float, 3> *motion = nullptr);
 void SetStandardSpriteProjection(bool standard);
 struct SpriteView
 {
@@ -32,4 +33,7 @@ void SetVSync(bool enabled);
 const char *DeviceName();
 unsigned MaxTextureSize();
 unsigned ValidationErrors();
+#ifdef ZAN_VULKAN_CHECKS
+bool ReadRedraw(unsigned char *rgba);
+#endif
 }

@@ -50,7 +50,12 @@ def fixture(root):
         'namespace now {', method(source, create), '}',
         SECTOR_TEST,
     ])
-    return '\n'.join([PREFIX, bounds, iterator, traversal, previous, buckets, probe, TESTS]), sector
+    vertical = 'bool P_TestMobjZ(AActor'
+    return '\n'.join([
+        PREFIX, bounds, iterator, traversal, previous, buckets, probe,
+        'namespace old {', method(old, vertical), '}',
+        'namespace now {', method(source, vertical), '}', TESTS,
+    ]), sector
 
 
 PREFIX = r'''
@@ -70,7 +75,9 @@ enum
     MF_SPECIAL = 2,
     MF_SHOOTABLE = 4,
     MF6_TOUCHY = 8,
-    MF2_THRUACTORS = 16
+    MF2_THRUACTORS = 16,
+    MF_NOCLIP = 16, MF_CORPSE = 32, MF_ICECORPSE = 64, MF_MISSILE = 128,
+    MF4_ACTLIKEBRIDGE = 1, MF6_THRUSPECIES = 16, ZACOMPATF_OLD_BRIDGE_DROPS = 1
 };
 constexpr int bmapwidth = 4, bmapheight = 4, bmaporgx = 0, bmaporgy = 0;
 int bmapnegx = -255, bmapnegy = -255;
@@ -87,7 +94,19 @@ struct AActor
 {
     int x, y, radius, flags, flags2, flags6;
     FBlockNode *BlockNode;
+    int z, height, flags4, species;
+    bool player;
+    AActor *target;
+    bool intersects(AActor *other) const
+    {
+        return abs(x-other->x)<radius+other->radius && abs(y-other->y)<radius+other->radius;
+    }
+    bool IsKindOf(int) const { return player; }
+    int GetSpecies() const { return species; }
 };
+#define RUNTIME_CLASS(x) 1
+int zacompatflags;
+bool P_CheckUnblock(AActor *a,AActor *b) { return a->player && b->player; }
 struct FCheckPosition
 {
     AActor *thing;
@@ -96,6 +115,7 @@ struct FCheckPosition
 struct FBoundingBox
 {
     int x, y, r;
+    FBoundingBox(int x,int y,int r): x(x),y(y),r(r) {}
     int Left() const { return x - r; }
     int Right() const { return x + r; }
     int Top() const { return y + r; }
@@ -161,6 +181,7 @@ int main()
 {
     std::mt19937 rng(2341256);
     auto r = [&](int n) { return int(rng() % n); };
+    unsigned vertical = 0, hits = 0;
     unsigned count = 0, negative = 0, positive = 0, blocked = 0, callbacks = 0;
     for (int n : {1, 4, 9, 25, 64, 65, 96, 256})
     {
@@ -231,6 +252,30 @@ int main()
                 callbacks += unsigned(stock.size());
                 ++count;
             }
+            // Keep the same block links. Vary vertical overlap, team and
+            // species rules, target, bridge, and first vs. highest contact.
+            std::mt19937 positions(trial * 257 + n);
+            for (auto &a : world)
+            {
+                a.z = positions()%80;
+                a.height = positions()%96;
+                a.flags |= positions() & 0xf0;
+                a.flags4 = positions() & 1;
+                if (positions()%5 == 0) a.flags6 |= MF6_THRUSPECIES;
+                a.player = positions()%7 == 0;
+                a.target = &world[positions()%n];
+                a.species = positions()%3;
+            }
+            zacompatflags = trial & 1;
+            for (auto &a : world)
+            for (bool quick : {true, false})
+            {
+                AActor *oldBlocker=&a, *newBlocker=&a;
+                const bool ok = old::P_TestMobjZ(&a,quick,&oldBlocker);
+                assert(now::P_TestMobjZ(&a,quick,&newBlocker)==ok && oldBlocker==newBlocker);
+                hits += !ok;
+                ++vertical;
+            }
             for (auto &node : nodes)
                 if (node.Me)
                 {
@@ -242,6 +287,8 @@ int main()
             for (const auto &bucket : CollisionCandidates::storage) assert(bucket.empty());
         }
     }
+    assert(hits && hits < vertical);
+    printf("matched %u vertical checks including %u blockers\n",vertical,hits);
     printf(
         "queries %u, rejected by probe %u, positive %u, THRUACTORS %u, matched callbacks %u\n",
         count, negative, positive, blocked, callbacks);

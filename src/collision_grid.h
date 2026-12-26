@@ -7,6 +7,7 @@
 #include "m_bbox.h"
 #include "p_local.h"
 
+bool P_MoveOpenMissile(AActor *a, fixed_t dx, fixed_t dy, int steps);
 bool P_MoveLocalEffect(AActor *a, fixed_t x, fixed_t y);
 
 namespace CollisionCandidates

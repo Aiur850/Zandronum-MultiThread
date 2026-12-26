@@ -1725,7 +1725,25 @@ bool P_TestMobjZ(AActor *actor, bool quick, AActor **pOnmobj)
 		return true;
 	}
 
-	FBlockThingsIterator it(FBoundingBox(actor->x, actor->y, actor->radius));
+	// A vertical blocker must be solid, overlap in XY and permit actor
+	// contact. A negative position probe rules out all three together.
+	// Keep the ordered iterator for player/team and species checks, which
+	// the original code evaluates even on non-solid actors.
+	const FBoundingBox box(actor->x, actor->y, actor->radius);
+	if (!(actor->flags6 & MF6_THRUSPECIES) && !actor->IsKindOf(RUNTIME_CLASS(APlayerPawn)))
+	{
+		FCheckPosition probe;
+		probe.thing = actor;
+		probe.x = actor->x;
+		probe.y = actor->y;
+		if (!PIT_HasCandidate(box, probe))
+		{
+			if (pOnmobj) *pOnmobj = nullptr;
+			return true;
+		}
+	}
+
+	FBlockThingsIterator it(box);
 	AActor *thing;
 
 	while ((thing = it.Next()))
@@ -1969,18 +1987,11 @@ static bool RelinkInEmptyBlock(AActor *a, fixed_t x, fixed_t y, subsector_t *des
 	return true;
 }
 
-//==========================================================================
-//
-// Move simple client effects without a full collision and relink pass.
-//
-//==========================================================================
-
-// Each step in empty space still updates the render subsector,
-// sector order and floor material. Leave slopes,
-// crossings, 3D floors, spectators and possible contacts to P_TryMove.
-bool P_MoveLocalEffect(AActor *a, fixed_t x, fixed_t y)
+// Both shortcuts require a single flat sector contact and no block links.
+// A same-sector move without a heightsec never triggers a sector action.
+static inline bool CanMoveInOpenSpace(const AActor *a, bool localEffect)
 {
-	if (!CollisionGrid::cells || a->NetID || a->player || a->Damage ||
+	if (a->player ||
 		!a->sprev || a->sprev == reinterpret_cast<AActor **>(0xBeefCafe) ||
 		a->radius < 0 || a->height < 0 || !a->Sector || a->BlockNode ||
 		(a->flags & (MF_NOSECTOR | MF_SKULLFLY | MF_SPECIAL | MF_SOLID | MF_SHOOTABLE)) ||
@@ -1991,10 +2002,113 @@ bool P_MoveLocalEffect(AActor *a, fixed_t x, fixed_t y)
 		return false;
 
 	sector_t *sec = a->Sector;
-	const FBoundingBox box(x, y, a->radius);
-	if (sec != a->touching_sectorlist->m_sector || sec->heightsec || sec->SecActTarget ||
+	if (sec != a->touching_sectorlist->m_sector || sec->heightsec || (localEffect && sec->SecActTarget) ||
 		(sec->floorplane.a | sec->floorplane.b | sec->ceilingplane.a | sec->ceilingplane.b) ||
-		sec->e->XFloor.ffloors.Size() || CollisionGrid::MayCross(box))
+		sec->e->XFloor.ffloors.Size())
+		return false;
+
+	return true;
+}
+
+static inline void FinishOpenMove(AActor *a, fixed_t x, fixed_t y, subsector_t *sub,
+	fixed_t floor, fixed_t ceiling)
+{
+	sector_t *sec = a->Sector;
+	spechit.Clear();
+	a->BlockingLine = nullptr;
+	a->x = x;
+	a->y = y;
+	a->STFlags |= STFL_POSITIONCHANGED;
+	a->floorz = a->dropoffz = floor;
+	a->ceilingz = ceiling;
+	a->floorsector = a->ceilingsector = sec;
+	a->floorpic = sec->GetTexture(sector_t::floor);
+	a->ceilingpic = sec->GetTexture(sector_t::ceiling);
+	a->subsector = nodes == gamenodes && subsectors == gamesubsectors && numnodes == numgamenodes
+		? sub : R_PointInSubsector(x, y);
+
+	MoveToSectorHead(a, sec);
+}
+
+// P_XYMovement calls this only for MF_MISSILE | MF_NOBLOCKMAP with no
+// walk plane. Unlike visual effects, these can inflict damage. Prove that
+// every original substep is clear before changing any state. A possible
+// contact anywhere replays the whole movement through P_TryMove.
+bool P_MoveOpenMissile(AActor *a, fixed_t dx, fixed_t dy, int steps)
+{
+	if (steps <= 0 || po_NumPolyobjs || (a->flags & MF_NOCLIP) || !CanMoveInOpenSpace(a, false))
+		return false;
+
+	// Scale interpolates monotonically. Reject any sweep where a center,
+	// box edge or blockmap-relative coordinate could wrap in fixed point.
+	const auto fits = [](fixed_t start, fixed_t delta, fixed_t radius, fixed_t origin)
+	{
+		const SQWORD lo = SQWORD(start) + (delta < 0 ? delta : 0) - radius;
+		const SQWORD hi = SQWORD(start) + (delta > 0 ? delta : 0) + radius;
+		return lo >= FIXED_MIN && hi <= FIXED_MAX && lo - origin >= FIXED_MIN && hi - origin <= FIXED_MAX;
+	};
+	if (!fits(a->x, dx, a->radius, bmaporgx) || !fits(a->y, dy, a->radius, bmaporgy))
+		return false;
+
+	const auto *sec = a->Sector;
+	const fixed_t floor = sec->floorplane.ZatPoint(a->x, a->y);
+	const fixed_t ceiling = sec->ceilingplane.ZatPoint(a->x, a->y);
+	if (a->z < floor || SQWORD(ceiling) - floor > FIXED_MAX || SQWORD(ceiling) - a->z < a->height ||
+		SQWORD(floor) - a->z > a->MaxStepHeight)
+		return false;
+
+	FCheckPosition probe;
+	probe.thing = a;
+	subsector_t *sub;
+	for (int i = 1; ; ++i)
+	{
+		probe.x = a->x + (i == steps ? dx : Scale(dx, i, steps));
+		probe.y = a->y + (i == steps ? dy : Scale(dy, i, steps));
+		const FBoundingBox box(probe.x, probe.y, a->radius);
+		const int x0 = GetSafeBlockX(box.Left() - bmaporgx);
+		const int y0 = GetSafeBlockY(box.Bottom() - bmaporgy);
+		const int x1 = GetSafeBlockX(box.Right() - bmaporgx);
+		const int y1 = GetSafeBlockY(box.Top() - bmaporgy);
+		if (x0 < 0 || y0 < 0 || x1 >= bmapwidth || y1 >= bmapheight ||
+			unsigned(x1 - x0) > 1 || unsigned(y1 - y0) > 1)
+			return false;
+
+		for (int y = y0; y <= y1; ++y)
+		for (int x = x0; x <= x1; ++x)
+		{
+			const int index = y * bmapwidth + x;
+			const int *list = blockmaplump + blockmap[index];
+			if (*list == -1 || list[1] != -1)
+				return false;
+			for (const auto &entry : CollisionCandidates::actors[index])
+				if (PIT_MayTouch(entry.actor, probe))
+					return false;
+		}
+
+		sub = P_PointInSubsector(probe.x, probe.y);
+		if (sub->sector != sec)
+			return false;
+		if (i == steps) break;
+	}
+
+	// No block links to change and the sole touched sector stays the
+	// same. Repeated promotions to its list head are idempotent.
+	// Preserve both position stamps, the line scan and the sector scan.
+	validcount += 4u * steps;
+	a->BlockingMobj = nullptr;
+	FinishOpenMove(a, probe.x, probe.y, sub, floor, ceiling);
+	return true;
+}
+
+// Local visual effects may also use the conservative line bounds grid.
+bool P_MoveLocalEffect(AActor *a, fixed_t x, fixed_t y)
+{
+	if (!CollisionGrid::cells || a->NetID || a->Damage || !CanMoveInOpenSpace(a, true))
+		return false;
+
+	sector_t *sec = a->Sector;
+	const FBoundingBox box(x, y, a->radius);
+	if (CollisionGrid::MayCross(box))
 		return false;
 
 	subsector_t *sub = P_PointInSubsector(x, y);
@@ -2021,20 +2135,7 @@ bool P_MoveLocalEffect(AActor *a, fixed_t x, fixed_t y)
 	// The regular no-contact path increments the visit stamp for the
 	// position check, the optional line scan and the sector link.
 	validcount += clip ? 4 : 2;
-	spechit.Clear();
-	a->BlockingLine = nullptr;
-	a->x = x;
-	a->y = y;
-	a->STFlags |= STFL_POSITIONCHANGED;
-	a->floorz = a->dropoffz = floor;
-	a->ceilingz = ceiling;
-	a->floorsector = a->ceilingsector = sec;
-	a->floorpic = sec->GetTexture(sector_t::floor);
-	a->ceilingpic = sec->GetTexture(sector_t::ceiling);
-	a->subsector = nodes == gamenodes && subsectors == gamesubsectors && numnodes == numgamenodes
-		? sub : R_PointInSubsector(x, y);
-
-	MoveToSectorHead(a, sec);
+	FinishOpenMove(a, x, y, sub, floor, ceiling);
 	return true;
 }
 

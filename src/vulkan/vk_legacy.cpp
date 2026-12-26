@@ -141,6 +141,10 @@ public:
     PipelineState state;
     DrawKey key;
     DrawList draws;
+    struct SpriteMotion { size_t first; std::array<float, 3> delta; };
+    std::vector<SpriteMotion> motion;
+    std::shared_ptr<Image> redrawColor, redrawDepth;
+    bool supportsRedraw = false;
     Vertex current;
     std::vector<Vertex> primitiveVertices, arrayVertices;
     std::vector<Vertex> lightVertices;
@@ -167,8 +171,24 @@ public:
         if(samples!=VK_SAMPLE_COUNT_1_BIT)
             screenMultisample=std::make_shared<Image>(device,w,h,VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,VK_IMAGE_ASPECT_COLOR_BIT,1,samples);
         screenColor=std::make_shared<Image>(device,w,h,VK_FORMAT_R8G8B8A8_UNORM,ImageUsage);
-        screenDepth=std::make_shared<Image>(device,w,h,VK_FORMAT_D32_SFLOAT_S8_UINT,VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
-            VK_IMAGE_ASPECT_DEPTH_BIT|VK_IMAGE_ASPECT_STENCIL_BIT,1,samples);
+        constexpr auto depthFormat = VK_FORMAT_D32_SFLOAT_S8_UINT;
+        constexpr auto aspects = VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
+        constexpr auto transfers = VK_FORMAT_FEATURE_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+        VkFormatProperties properties{};
+        device.GetFormatProperties(device.physical, depthFormat, &properties);
+        if (!screenMultisample && (properties.optimalTilingFeatures & transfers) == transfers)
+        {
+            try
+            {
+                screenDepth = std::make_shared<Image>(device, w, h, depthFormat,
+                    VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, aspects);
+                supportsRedraw = true;
+            }
+            catch (const std::runtime_error &) {} // Retry with the original usage below.
+        }
+        if (!screenDepth)
+            screenDepth = std::make_shared<Image>(device, w, h, depthFormat,
+                VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, aspects, 1, samples);
         swapchain=std::make_unique<Swapchain>(device,window,false);
         for(unsigned i=0;i<2;++i) { scenes[i]=std::make_unique<SceneFrame>(device);frames[i]=std::make_unique<CommandFrame>(device); }
         key.viewport={0,0,float(w),float(h),0,1};key.scissor={0,0,int(w),int(h)};
@@ -253,13 +273,19 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
         }
         targetDirty=false;
     }
-    void Flush()
+    void Record()
     {
         Scene().Draw(draws,[&](const DrawKey &k) {
             SceneBindings b;b.pipeline=pipelineIDs.at(k.pipeline);
             for(unsigned i=0;i<b.pipeline->textureCount;++i) { b.textures[i]=textures.at(static_cast<GLuint>(k.textures[i])).image;b.samplers[i]=samplerIDs.at(k.samplers[i]); }
             return b;
-        });draws.Clear();
+        });
+    }
+    void Flush()
+    {
+        Record();
+        draws.Clear();
+        motion.clear();
     }
     const std::shared_ptr<SceneSampler> &Sampler(Texture &texture)
     {
@@ -366,19 +392,84 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
     {
         Flush();Scene().EndRendering();Frame().Submit();Frame().Wait();Scene().Reset(Frame().Begin());BindTarget();
     }
-    void Swap()
+    // Preserve the prefix already emitted before the final ordered draw
+    // list. Include depth and stencil so the same geometry still occludes
+    // the redraw. Both images are private to the presentation context.
+    bool SaveBackground()
     {
+        // Allocation is optional. Only recover before recording any commands.
+        if (!redrawColor)
         {
-        ProfileScope measure(ProfilePhase::Present);
-        Flush();Scene().EndRendering();
-        screenColor->Barrier(Frame().command,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+            try
+            {
+                auto color = std::make_shared<Image>(device, width, height, screenColor->format, ImageUsage);
+                redrawDepth = std::make_shared<Image>(device, width, height, screenDepth->format,
+                    VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+                    VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT);
+                redrawColor = std::move(color);
+            }
+            catch (const std::exception &error)
+            {
+                std::fprintf(stderr, "Vulkan sprite interpolation disabled: %s\n", error.what());
+                supportsRedraw = false;
+                return false;
+            }
+        }
+        VkImageCopy copy{};
+        copy.extent = {width, height, 1};
+        copy.srcSubresource = copy.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        Scene().Copy(screenColor, redrawColor, copy);
+        for (auto aspect : {VK_IMAGE_ASPECT_DEPTH_BIT, VK_IMAGE_ASPECT_STENCIL_BIT})
+        {
+            copy.srcSubresource.aspectMask = copy.dstSubresource.aspectMask = aspect;
+            Scene().Copy(screenDepth, redrawDepth, copy);
+        }
+        return true;
+    }
+
+    bool Submit(Image &output, bool acquired = false)
+    {
+        Record();
+        Scene().EndRendering();
+        output.Barrier(Frame().command,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
             VK_ACCESS_2_MEMORY_WRITE_BIT|VK_ACCESS_2_MEMORY_READ_BIT,VK_PIPELINE_STAGE_2_BLIT_BIT,VK_ACCESS_2_TRANSFER_READ_BIT);
         Frame().Submit();
-        if(swapchain->Begin())swapchain->Present(*screenColor);
+        const bool visible = acquired || swapchain->Begin() != VK_NULL_HANDLE;
+        if (visible) swapchain->Present(output);
         frameIndex=(frameIndex+1)%2;
         { ProfileScope wait(ProfilePhase::ReuseWait);Scene().Reset(Frame().Begin()); }
         BindTarget();
+        return visible;
+    }
+    bool CanRedraw() const
+    {
+        return supportsRedraw && motion.size() >= 16 && swapchain->AllowsRedraw() &&
+            screenColor->layout != VK_IMAGE_LAYOUT_UNDEFINED && screenDepth->layout != VK_IMAGE_LAYOUT_UNDEFINED;
+    }
+    void Swap()
+    {
+        bool redraw;
+        bool visible;
+        {
+            ProfileScope measure(ProfilePhase::Present);
+            redraw = FrameHandoff::OnWorker() && handoff.IdleFor(0) && SaveBackground();
+            visible = Submit(*screenColor);
         }
+        // The first frame has its own uploaded vertices. Reuse only the
+        // CPU data for a single intermediate frame if the game is busy.
+        // The game may already be modifying actors. All motion, transforms
+        // and bindings come from the handed-off frame. After acquiring a
+        // display image we must submit it, even if the game wakes up.
+        if (redraw && visible && handoff.IdleFor(10) && frames[frameIndex ^ 1]->Ready() &&
+            handoff.IdleFor(0) && swapchain->Begin(true))
+        {
+            ProfileScope measure(ProfilePhase::Present);
+            for (const auto &m : motion) draws.TranslateSprite(m.first, m.delta);
+            Scene().Target(redrawColor, redrawDepth);
+            Submit(*redrawColor, true);
+        }
+        draws.Clear();
+        motion.clear();
         sceneProfile.EndFrame();
     }
 };
@@ -816,7 +907,7 @@ void CaptureWallQuad(float x1, float y1, float x2, float y2, const float *top, c
 }
 
 void CaptureSprite(const float *a, const float *b, const float *c, const float *d,
-                float left, float right, float top, float bottom, bool textured)
+                float left, float right, float top, float bottom, bool textured, const std::array<float, 3> *motion)
 {
     auto &state = C();
     if (state.insideBegin) throw std::logic_error("Nested scene primitive");
@@ -836,6 +927,8 @@ void CaptureSprite(const float *a, const float *b, const float *c, const float *
     }
     state.current = strip[3];
     state.Capture(GL_TRIANGLE_STRIP, strip);
+    if (motion && !state.targetID && state.supportsRedraw)
+        state.motion.push_back({state.draws.Vertices().size() - 4, *motion});
 }
 
 // A game tick may release resources before the next display boundary.
@@ -893,9 +986,9 @@ void DrawFlatFans(const unsigned *first, const unsigned *counts, unsigned size)
     CheckedCall<&CaptureFlatFans>::Call(first, counts, size);
 }
 void DrawSprite(const float *a, const float *b, const float *c, const float *d,
-                float left, float right, float top, float bottom, bool textured)
+                float left, float right, float top, float bottom, bool textured, const std::array<float, 3> *motion)
 {
-    CheckedCall<&CaptureSprite>::Call(a, b, c, d, left, right, top, bottom, textured);
+    CheckedCall<&CaptureSprite>::Call(a, b, c, d, left, right, top, bottom, textured, motion);
 }
 void SetStandardSpriteProjection(bool standard)
 {
@@ -993,7 +1086,7 @@ void Present(bool overlap)
         // whole finished DrawList and its resource maps until the next GL
         // access. SceneFrame retains GPU references through fence retirement.
         if (overlap && !c.targetID && !c.insideBegin &&
-            c.handoff.Start(&c, [](void *arg) { static_cast<LegacyContext *>(arg)->Swap(); }))
+            c.handoff.Start(&c, [](void *arg) { static_cast<LegacyContext *>(arg)->Swap(); }, c.CanRedraw()))
             return;
         c.Swap();
     }
@@ -1007,6 +1100,17 @@ void SetVSync(bool enabled){try{C().swapchain->SetVSync(enabled);}catch(const st
 const char *DeviceName(){return C().device.properties.deviceName;}
 unsigned MaxTextureSize(){return C().device.properties.limits.maxImageDimension2D;}
 unsigned ValidationErrors(){return C().device.ValidationErrors();}
+#ifdef ZAN_VULKAN_CHECKS
+bool ReadRedraw(unsigned char *rgba)
+{
+    auto &c = C();
+    if (!c.redrawColor || c.redrawColor->layout != VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL) return false;
+    auto pixels = c.Scene().Readback(c.redrawColor);
+    c.Finish();
+    std::memcpy(rgba, pixels->mapped, size_t(c.width) * c.height * 4);
+    return true;
+}
+#endif
 void InstallDispatch()
 {
     zanvk_gluPerspective=&CheckedCall<&Perspective>::Call;

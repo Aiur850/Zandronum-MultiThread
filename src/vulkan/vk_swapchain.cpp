@@ -111,21 +111,32 @@ bool Swapchain::Recreate()
     initialized.assign(count, false); finished.resize(count, VK_NULL_HANDLE);
     VkSemaphoreCreateInfo semaphoreInfo{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
     for (auto &semaphore : finished) Check(device.CreateSemaphore(device.device, &semaphoreInfo, nullptr, &semaphore), "CreatePresentSemaphore");
+    asynchronous = mode != VK_PRESENT_MODE_FIFO_KHR;
     recreate = false;
     return true;
 }
 
-VkCommandBuffer Swapchain::Begin()
+VkCommandBuffer Swapchain::Begin(bool optional)
 {
     device.RequireOwner();
     if (recording) throw std::logic_error("Vulkan presentation frame already recording");
     if (IsIconic(window)) return VK_NULL_HANDLE;
+    // Never wait for a display slot or rebuild a surface just to insert
+    // an intermediate frame. Leave any recreation to a real game frame.
+    if (optional && (!AllowsRedraw() || !frames[frameIndex]->Ready())) return VK_NULL_HANDLE;
     frames[frameIndex]->Wait();
     for (unsigned attempt = 0; attempt < 3; ++attempt)
     {
         if (recreate && !Recreate()) return VK_NULL_HANDLE;
-        auto result = device.AcquireNextImageKHR(device.device, handle, UINT64_MAX, acquired[frameIndex], VK_NULL_HANDLE, &imageIndex);
-        if (result == VK_ERROR_OUT_OF_DATE_KHR) { recreate = true; continue; }
+        auto result = device.AcquireNextImageKHR(device.device, handle, optional ? 0 : UINT64_MAX,
+            acquired[frameIndex], VK_NULL_HANDLE, &imageIndex);
+        if (optional && (result == VK_NOT_READY || result == VK_TIMEOUT)) return VK_NULL_HANDLE;
+        if (result == VK_ERROR_OUT_OF_DATE_KHR)
+        {
+            recreate = true;
+            if (optional) return VK_NULL_HANDLE;
+            continue;
+        }
         if (result == VK_SUBOPTIMAL_KHR) recreate = true;
         else Check(result, "AcquireNextImage");
         recording = true;

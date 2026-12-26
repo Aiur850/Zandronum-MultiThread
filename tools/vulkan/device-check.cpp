@@ -53,6 +53,16 @@ int main(int argc, char **argv)
             device.RequireOwner();
             if (!rejected || !packet.complete || concurrent != std::future_status::ready)
                 throw std::runtime_error("Frame handoff failed");
+            // Acquire must interrupt an optional wait even when the worker
+            // has not reached its wait yet. Reuse the event on a second run.
+            for (int i=0;i<2;++i)
+            {
+                if (!handoff.Start(&handoff, [](void *ptr) {
+                    if (static_cast<zanvk::FrameHandoff *>(ptr)->IdleFor(2000))
+                        throw std::runtime_error("Missed frame cancellation");
+                }, true)) throw std::runtime_error("No recording worker");
+                handoff.Acquire();
+            }
             if (!handoff.Start(nullptr, [](void *) { throw std::runtime_error("expected worker exception"); }))
                 throw std::runtime_error("No recording worker");
             bool caught = false;

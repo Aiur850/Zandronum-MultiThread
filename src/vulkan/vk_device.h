@@ -160,6 +160,11 @@ public:
     VkCommandBuffer Begin();
     void Submit(VkSemaphore acquired = VK_NULL_HANDLE, VkSemaphore finished = VK_NULL_HANDLE);
     void Wait();
+    bool Ready() const
+    {
+        owner.RequireOwner();
+        return !pending || owner.GetFenceStatus(owner.device, fence) == VK_SUCCESS;
+    }
     VkCommandBuffer command = VK_NULL_HANDLE;
 private:
     VulkanDevice &owner;

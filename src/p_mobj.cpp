@@ -2260,6 +2260,14 @@ fixed_t P_XYMovement (AActor *mo, fixed_t scrollx, fixed_t scrolly)
 	// and not just the first one.
 	pushtime++;
 
+	if (steps > 1 && !walkplane && !(mo->NetworkFlags & NETFL_CLIENTSIDEONLY) &&
+		(mo->flags & (MF_NOBLOCKMAP | MF_MISSILE)) == (MF_NOBLOCKMAP | MF_MISSILE) &&
+		NETWORK_InClientMode() && P_MoveOpenMissile(mo, xmove, ymove, steps))
+	{
+		if (i_compatflags & COMPATF_WALLRUN) pushtime += steps;
+		return oldfloorz;
+	}
+
 	FCheckPosition tm(!!(mo->flags2 & MF2_RIP));
 
 

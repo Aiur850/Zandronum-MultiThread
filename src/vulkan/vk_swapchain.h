@@ -14,9 +14,10 @@ public:
     ~Swapchain();
     Swapchain(const Swapchain &) = delete;
     Swapchain &operator=(const Swapchain &) = delete;
-    // Null when minimized. The caller may reuse this frame's CPU/GPU storage
-    // only after Begin returns: the corresponding submission fence has retired.
-    VkCommandBuffer Begin();
+    // Null when minimized or an optional slot is busy. Reuse this frame's CPU/GPU storage
+    // only after a successful Begin has retired its submission fence.
+    VkCommandBuffer Begin(bool optional = false);
+    bool AllowsRedraw() const { return !recreate && asynchronous; }
     void Present(Image &source);
     void SetVSync(bool enabled);
     unsigned FrameIndex() const { return frameIndex; }
@@ -27,6 +28,7 @@ private:
     VulkanDevice &device;
     HWND window;
     bool vsync;
+    bool asynchronous = false;
     bool recreate = true;
     bool recording = false;
     VkSwapchainKHR handle = VK_NULL_HANDLE;
