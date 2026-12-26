@@ -611,6 +611,7 @@ void gl_PreprocessLevel()
 {
 	int i;
 
+	gl_ClearBSPProjection();
 	PrepareSegs();
 	PrepareSectorData();
 	InitVertexData();
@@ -645,6 +646,7 @@ void gl_PreprocessLevel()
 
 void gl_CleanLevelData()
 {
+	gl_ClearBSPProjection();
 	// Dynamic lights must be destroyed before the sector information here is deleted.
 	TThinkerIterator<ADynamicLight> it(STAT_DLIGHT);
 	AActor * mo=it.Next();

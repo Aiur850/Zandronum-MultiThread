@@ -236,10 +236,19 @@ void OpenGLFrameBuffer::Swap()
 		//DoSetGamma();
 		needsetgamma = false;
 	}
+#ifdef ZAN_HAS_VULKAN
+	// Native draw keys already contain all bindings. Finish unbinding before
+	// handing off the captured frame so it can overlap the next game tick.
+	const bool native = zanvk::Active();
+	if (native) FHardwareTexture::UnbindAll();
+#endif
 	SwapBuffers();
 	Finish.Unclock();
 	swapped = true;
-	FHardwareTexture::UnbindAll();
+#ifdef ZAN_HAS_VULKAN
+	if (!native)
+#endif
+		FHardwareTexture::UnbindAll();
 }
 
 //===========================================================================

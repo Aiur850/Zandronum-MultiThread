@@ -38,6 +38,7 @@
 **
 */
 
+#include <vector>
 #include "p_lnspec.h"
 #include "p_local.h"
 #include "a_sharedglobal.h"
@@ -95,7 +96,7 @@ static void UnclipSubsector(subsector_t *sub)
 static subsector_t *currentsubsector;
 static sector_t *currentsector;
 
-static void AddLine (seg_t *seg)
+static void AddFacingLine(seg_t *seg, angle_t startAngle, angle_t endAngle)
 {
 #ifdef _DEBUG
 	if (seg->linedef - lines == 38)
@@ -104,24 +105,8 @@ static void AddLine (seg_t *seg)
 	}
 #endif
 
-	angle_t startAngle, endAngle;
 	sector_t * backsector = NULL;
 	sector_t bs;
-
-	if (GLRenderer->mCurrentPortal)
-	{
-		int clipres = GLRenderer->mCurrentPortal->ClipSeg(seg);
-		if (clipres == GLPortal::PClip_InFront) return;
-	}
-
-	startAngle = seg->v2->GetClipAngle();
-	endAngle = seg->v1->GetClipAngle();
-
-	// Back side, i.e. backface culling	- read: endAngle >= startAngle!
-	if (startAngle-endAngle<ANGLE_180)  
-	{
-		return;
-	}
 
 	if (seg->sidedef == NULL)
 	{
@@ -208,14 +193,91 @@ static void AddLine (seg_t *seg)
 	}
 }
 
-//==========================================================================
-//
-// R_Subsector
-// Determine floor/ceiling planes.
-// Add sprites of things in sector.
-// Draw one or more line segments.
-//
-//==========================================================================
+static inline void AddLine(seg_t *seg)
+{
+	if (GLRenderer->mCurrentPortal &&
+		GLRenderer->mCurrentPortal->ClipSeg(seg) == GLPortal::PClip_InFront) return;
+
+	const angle_t start = seg->v2->GetClipAngle(), end = seg->v1->GetClipAngle();
+	if (start - end >= ANGLE_180) AddFacingLine(seg, start, end);
+}
+
+// At a fixed eye X/Y the horizontal projection is independent of yaw,
+// pitch, Z and sector heights. Keep the facing segs in BSP order. Always
+// redo the live clip range, fake flat, door and material checks above.
+namespace
+{
+	struct ProjectedSeg
+	{
+		seg_t *seg;
+		angle_t start, end;
+	};
+	struct ProjectionRange
+	{
+		unsigned stamp, first, count;
+	};
+	struct BSPProjection
+	{
+		std::vector<ProjectionRange> ranges;
+		std::vector<ProjectedSeg> facing;
+		fixed_t x = 0, y = 0;
+		unsigned stamp = 0;
+		bool active = false;
+
+		void Begin()
+		{
+			active = false;
+			if (po_NumPolyobjs || GLRenderer->mCurrentPortal || GLPortal::GetRecursion()) return;
+			if (!stamp || x != viewx || y != viewy)
+			{
+				x = viewx;
+				y = viewy;
+				facing.clear();
+				if (++stamp == 0)
+				{
+					ranges.clear();
+					stamp = 1;
+				}
+				return;
+			}
+			// Allocate only on repeated views. Limit each array to 4 MiB of live entries.
+			if (size_t(numsubsectors) > (4u << 20) / sizeof(ProjectionRange)) return;
+			ranges.resize(numsubsectors);
+			active = true;
+		}
+
+		bool Replay(subsector_t *sub)
+		{
+			auto &range = ranges[sub - subsectors];
+			if (range.stamp != stamp)
+			{
+				if (sub->numlines > (4u << 20) / sizeof(ProjectedSeg) - facing.size()) return false;
+				range.first = unsigned(facing.size());
+				for (unsigned i = 0; i < sub->numlines; ++i)
+				{
+					seg_t *seg = sub->firstline + i;
+					if (!seg->linedef || (seg->sidedef->Flags & WALLF_POLYOBJ)) continue;
+					const angle_t start = seg->v2->GetClipAngle(), end = seg->v1->GetClipAngle();
+					if (start - end >= ANGLE_180) facing.push_back({seg, start, end});
+				}
+				range.count = unsigned(facing.size()) - range.first;
+				range.stamp = stamp;
+			}
+			for (unsigned i = 0; i < range.count; ++i)
+			{
+				const auto &edge = facing[range.first + i];
+				AddFacingLine(edge.seg, edge.start, edge.end);
+			}
+			return true;
+		}
+	};
+	BSPProjection projection;
+}
+
+void gl_ClearBSPProjection()
+{
+	projection = BSPProjection{};
+}
 
 static void PolySubsector(subsector_t * sub)
 {
@@ -307,7 +369,7 @@ static inline void AddLines(subsector_t * sub, sector_t * sector)
 	{
 		AddPolyobjs(sub);
 	}
-	else
+	else if (!projection.active || !(sub->flags & SSECF_DRAWN) || !projection.Replay(sub))
 	{
 		int count = sub->numlines;
 		seg_t * seg = sub->firstline;
@@ -546,7 +608,7 @@ static void DoSubsector(subsector_t * sub)
 //
 //==========================================================================
 
-void gl_RenderBSPNode (void *node)
+static void RenderBSPNode(void *node)
 {
 	if (numnodes == 0)
 	{
@@ -561,7 +623,7 @@ void gl_RenderBSPNode (void *node)
 		int side = R_PointOnSide(viewx, viewy, bsp);
 
 		// Recursively divide front space (toward the viewer).
-		gl_RenderBSPNode (bsp->children[side]);
+		RenderBSPNode (bsp->children[side]);
 
 		// Possibly divide back space (away from the viewer).
 		side ^= 1;
@@ -576,6 +638,12 @@ void gl_RenderBSPNode (void *node)
 		node = bsp->children[side];
 	}
 	DoSubsector ((subsector_t *)((BYTE *)node - 1));
+}
+
+void gl_RenderBSPNode(void *node)
+{
+	projection.Begin();
+	RenderBSPNode(node);
 }
 
 

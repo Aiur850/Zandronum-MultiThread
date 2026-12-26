@@ -1439,7 +1439,7 @@ MOVEMENT CLIPPING
 //==========================================================================
 
 static bool P_CheckPositionImpl(AActor *thing, fixed_t x, fixed_t y, FCheckPosition &tm,
-	bool actorsonly, sector_t *linkedSector)
+	bool actorsonly, sector_t *linkedSector, subsector_t **destination = nullptr)
 {
 	PlayProfile::Scope profileCollision(PlayProfile::Collision, true);
 	ActorProfile::Scope profile(0);
@@ -1452,7 +1452,13 @@ static bool P_CheckPositionImpl(AActor *thing, fixed_t x, fixed_t y, FCheckPosit
 	tm.x = x;
 	tm.y = y;
 
-	newsec = linkedSector ? linkedSector : P_PointInSector(x, y);
+	if (destination)
+	{
+		*destination = P_PointInSubsector(x, y);
+		newsec = (*destination)->sector;
+	}
+	else
+		newsec = linkedSector ? linkedSector : P_PointInSector(x, y);
 	tm.ceilingline = thing->BlockingLine = NULL;
 
 	// The base floor / ceiling is from the subsector that contains the point.
@@ -1897,6 +1903,72 @@ static void CheckForPushSpecial(line_t *line, int side, AActor *mobj, bool windo
 	}
 }
 
+static inline void MoveToSectorHead(AActor *a, sector_t *sec)
+{
+	// Match UnlinkFromWorld + LinkToWorld without discarding the single
+	// sector node. Preserve the order observed by sector iterators.
+	if (sec->thinglist != a)
+	{
+		if ((*a->sprev = a->snext)) a->snext->sprev = a->sprev;
+		if ((a->snext = sec->thinglist)) a->snext->sprev = &a->snext;
+		a->sprev = &sec->thinglist;
+		sec->thinglist = a;
+	}
+}
+
+// Moving inside a single empty block normally releases the only block node
+// and immediately takes that same node from the free list. Keep it in place,
+// but promote it to the front exactly as LinkToWorld does. Only the unordered
+// candidate probe can retain its old slot. The sector contact list is also
+// unchanged when there are no lines and the sole sector is still the center.
+static bool RelinkInEmptyBlock(AActor *a, fixed_t x, fixed_t y, subsector_t *destination)
+{
+	if (po_NumPolyobjs || sector_list || (a->flags & MF_NOSECTOR) ||
+		!a->sprev || a->sprev == reinterpret_cast<AActor **>(0xBeefCafe) ||
+		a->Sector != destination->sector || !a->touching_sectorlist ||
+		a->touching_sectorlist->m_tnext || a->touching_sectorlist->m_sector != a->Sector ||
+		a->touching_sectorlist->m_thing != a)
+		return false;
+
+	const FBoundingBox box(x, y, a->radius);
+	const int bx = GetSafeBlockX(box.Left() - bmaporgx);
+	const int by = GetSafeBlockY(box.Bottom() - bmaporgy);
+	if (unsigned(bx) >= unsigned(bmapwidth) || unsigned(by) >= unsigned(bmapheight) ||
+		bx != GetSafeBlockX(box.Right() - bmaporgx) ||
+		by != GetSafeBlockY(box.Top() - bmaporgy))
+		return false;
+
+	const int index = by * bmapwidth + bx;
+	const int *list = blockmaplump + blockmap[index];
+	if (*list == -1 || list[1] != -1)
+		return false;
+
+	if (a->flags & MF_NOBLOCKMAP)
+	{
+		if (a->BlockNode) return false;
+	}
+	else
+	{
+		auto *node = a->BlockNode;
+		if (!blocklinks[index] || !node || node->NextBlock || node->BlockIndex != index)
+			return false;
+		auto &head = blocklinks[index];
+		if (head != node)
+		{
+			if ((*node->PrevActor = node->NextActor)) node->NextActor->PrevActor = node->PrevActor;
+			node->NextActor = head;
+			head->PrevActor = &node->NextActor;
+			node->PrevActor = &head;
+			head = node;
+		}
+	}
+	++validcount; // P_CreateSecNodeList's empty FBlockLinesIterator
+	MoveToSectorHead(a, a->Sector);
+	a->subsector = nodes == gamenodes && subsectors == gamesubsectors && numnodes == numgamenodes
+		? destination : R_PointInSubsector(x, y);
+	return true;
+}
+
 //==========================================================================
 //
 // Move simple client effects without a full collision and relink pass.
@@ -1962,15 +2034,7 @@ bool P_MoveLocalEffect(AActor *a, fixed_t x, fixed_t y)
 	a->subsector = nodes == gamenodes && subsectors == gamesubsectors && numnodes == numgamenodes
 		? sub : R_PointInSubsector(x, y);
 
-	// Match UnlinkFromWorld + LinkToWorld without discarding the single
-	// sector node. Preserve the order observed by sector iterators.
-	if (sec->thinglist != a)
-	{
-		if ((*a->sprev = a->snext)) a->snext->sprev = a->sprev;
-		if ((a->snext = sec->thinglist)) a->snext->sprev = &a->snext;
-		a->sprev = &sec->thinglist;
-		sec->thinglist = a;
-	}
+	MoveToSectorHead(a, sec);
 	return true;
 }
 
@@ -2005,7 +2069,9 @@ bool P_TryMove(AActor *thing, fixed_t x, fixed_t y,
 	}
 	thing->flags6 |= MF6_INTRYMOVE;
 	// [WS] For clients, check to see if we are allowed to clip our actor's movement.
-	if (!P_CheckPosition(thing, x, y, tm) && CLIENT_CanClipMovement(thing))
+	bool relinked;
+	subsector_t *destination;
+	if (!P_CheckPositionImpl(thing, x, y, tm, false, nullptr, &destination) && CLIENT_CanClipMovement(thing))
 	{
 		AActor *BlockingMobj = thing->BlockingMobj;
 		// Solid wall or thing
@@ -2238,8 +2304,10 @@ bool P_TryMove(AActor *thing, fixed_t x, fixed_t y,
 		return false;
 	}
 
-	// the move is ok, so link the thing into its new position
-	thing->UnlinkFromWorld();
+	// No callbacks between the relink and the position assignment.
+	relinked = RelinkInEmptyBlock(thing, x, y, destination);
+	if (!relinked)
+		thing->UnlinkFromWorld();
 
 	oldx = thing->x;
 	oldy = thing->y;
@@ -2264,7 +2332,8 @@ bool P_TryMove(AActor *thing, fixed_t x, fixed_t y,
 		if (tm.sector != P_PointInSector(x, y))
 			I_FatalError("Movement sector reuse differs from gameplay BSP");
 	}
-	thing->LinkToWorld(tm.sector);
+	if (!relinked)
+		thing->LinkToWorld(tm.sector);
 
 	if (thing->flags2 & MF2_FLOORCLIP)
 	{

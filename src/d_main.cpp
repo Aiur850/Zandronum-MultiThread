@@ -155,6 +155,9 @@
 // [ZZ] PWO header file
 #include "g_shared/pwo.h"
 
+#ifdef ZAN_HAS_VULKAN
+#include "vulkan/vk_present.h"
+#endif
 #include "win32/g15/g15.h"
 EXTERN_CVAR(Bool, hud_althud)
 void DrawHUD();
@@ -868,6 +871,15 @@ CVAR (Flag, compat_noobituaries, zacompatflags, ZACOMPATF_NO_OBITUARIES);
 void D_Display ()
 {
 	PlayProfile::Scope profileDisplay(PlayProfile::Display);
+#ifdef ZAN_HAS_VULKAN
+	// Collect the previous frame before a mode change can destroy resources.
+	if (zanvk::Active())
+	{
+		PlayProfile::Scope profilePresent(PlayProfile::Present);
+		if (profilePresent) profilePresent.Label("vulkan_previous_frame");
+		zanvk::FinishPresent();
+	}
+#endif
 	bool wipe;
 	bool hw2d;
 

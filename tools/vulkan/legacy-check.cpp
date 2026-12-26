@@ -54,7 +54,7 @@ int main(int argc, char **argv)
         if(outside(20,21,0,1,-5))throw std::runtime_error("Replacement vertex projection culled a sprite");
         glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);
 
-        for(int frame=0;frame<6;++frame)
+        for(int frame=0;frame<12;++frame)
         {
             glClearColor(0,0,1,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT|GL_STENCIL_BUFFER_BIT);
             // Alternate between the translated and restored view on the same
@@ -62,6 +62,15 @@ int main(int argc, char **argv)
             if(frame&1){glPushMatrix();glTranslatef(16,0,0);}
             glColor4f(1,0,0,1);glBegin(GL_QUADS);glVertex2f(0,0);glVertex2f(16,0);glVertex2f(16,32);glVertex2f(0,32);glEnd();
             if(frame&1)glPopMatrix();
+            // The next readback must see this frame, even when the last
+            // batch was still pending at handoff. Also force WSI changes.
+            if(frame>=6)
+            {
+                zanvk::Present(true);
+                if(frame==7)SetWindowPos(window,nullptr,0,0,160,192,SWP_NOMOVE|SWP_NOZORDER);
+                if(frame==8 || frame==10)zanvk::SetVSync(frame==8);
+                if(frame==9)zanvk::FinishPresent();
+            }
             std::array<unsigned char,32*32*4> pixels{};glReadPixels(0,0,32,32,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
             for(unsigned y=0;y<32;++y)for(unsigned x=0;x<32;++x)
             {
@@ -70,7 +79,7 @@ int main(int argc, char **argv)
                 if(pixels[p]!=(red?255:0) || pixels[p+1]!=0 || pixels[p+2]!=(red?0:255) || pixels[p+3]!=255)
                     throw std::runtime_error("Legacy scene matrix or pixel mismatch");
             }
-            zanvk::Present();
+            if(frame<6)zanvk::Present();
         }
         auto quad=[](){glBegin(GL_QUADS);glTexCoord2f(0,0);glVertex2f(0,0);glTexCoord2f(1,0);glVertex2f(32,0);glTexCoord2f(1,1);glVertex2f(32,32);glTexCoord2f(0,1);glVertex2f(0,32);glEnd();};
         // STYLEOP_None reaches the legacy frontend as equation zero. OpenGL
@@ -257,8 +266,9 @@ int main(int argc, char **argv)
         glDeleteTextures(1,&texture);glDeleteTextures(1,&copy);
         glFinish();
         if(zanvk::ValidationErrors())throw std::runtime_error("Native adapter reported validation errors");
+        zanvk::Present(true); // Shutdown must drain the final frame.
         zanvk::Shutdown();DestroyWindow(window);
-        std::cout<<"Adapter pixels, six presentations, mip upload, camera orientation, culling, screen copy and two-texture burn passed; no WGL context\n";
+        std::cout<<"Adapter pixels, synchronous and overlapped presentations, mip upload, camera orientation, culling, screen copy and two-texture burn passed; no WGL context\n";
     }
     catch(const std::exception &e){std::cerr<<e.what()<<'\n';if(zanvk::Active())zanvk::Shutdown();if(window)DestroyWindow(window);return 1;}
 }

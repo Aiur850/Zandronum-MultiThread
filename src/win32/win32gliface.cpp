@@ -1100,6 +1100,12 @@ void Win32GLFrameBuffer::SetVSync (bool vsync)
 	if (vsyncfunc != NULL) vsyncfunc(vsync);
 }
 
+#ifdef ZAN_HAS_VULKAN
+EXTERN_CVAR(Bool, r_threaded_render)
+EXTERN_CVAR(Bool, gl_draw_sync)
+CVAR(Bool, vk_frame_overlap, true, CVAR_ARCHIVE | CVAR_NOSETBYACS)
+#endif
+
 void Win32GLFrameBuffer::SwapBuffers()
 {
 	// Limiting the frame rate is as simple as waiting for the timer to signal this event.
@@ -1108,7 +1114,7 @@ void Win32GLFrameBuffer::SwapBuffers()
 		WaitForSingleObject(FPSLimitEvent, 1000);
 	}
 #ifdef ZAN_HAS_VULKAN
-	if (zanvk::Active()) zanvk::Present();
+	if (zanvk::Active()) zanvk::Present(r_threaded_render && vk_frame_overlap && gl_draw_sync && gamestate == GS_LEVEL);
 	else
 #endif
 		::SwapBuffers(static_cast<Win32GLVideo *>(Video)->m_hDC);

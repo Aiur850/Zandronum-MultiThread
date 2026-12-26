@@ -37,7 +37,8 @@
 **---------------------------------------------------------------------------
 **
 */
-#include "render_sprite_sort.h"
+#include "render_workers.h"
+#include "sprite_depth_order.h"
 #include "r_parallel.h"
 #include "gl/system/gl_system.h"
 #include "p_local.h"
@@ -175,7 +176,7 @@ bool GLDrawList::DrawSpriteBatch()
 	if (!zanvk::GetSpriteView(view)) return false;
 
 	// Strictly increasing indices exclude split sprites and ambiguous ties.
-	// Models can change the projection. Particles have no actor sort index.
+	// Particles have no actor sort index. Models must draw on the owner.
 	const unsigned count = sprites.Size();
 	if (count == 0) return false;
 	const GLSprite *input = &sprites[0];
@@ -188,16 +189,16 @@ bool GLDrawList::DrawSpriteBatch()
 		~BatchGuard() { inBatch = false; }
 	} guard;
 	static std::vector<GLSprite::Quad> quads;
-	static std::vector<RenderSpriteKey> keys;
+	static SpriteDepthOrder order;
 	quads.resize(count);
 	int low = input[0].depth, high = low;
 	for (unsigned i = 0; i < count; ++i)
 	{
 		const auto &s = input[i];
-		if (!s.actor || s.modelframe || (i && s.index <= input[i-1].index)) return false;
+		if (!s.actor || (i && s.index <= input[i-1].index)) return false;
 		low = (std::min)(low, s.depth);
 		high = (std::max)(high, s.depth);
-		quads[i].rotate = RotateSprite(s);
+		quads[i].rotate = !s.modelframe && RotateSprite(s);
 	}
 	// Preserve the original sort fallback even if culling removes an extreme.
 	if (int64_t(high) - low > INT_MAX || int64_t(input[count-1].index) - input[0].index > INT_MAX)
@@ -214,16 +215,22 @@ bool GLDrawList::DrawSpriteBatch()
 		for (size_t i = group * chunk; i < end; ++i)
 		{
 			auto &q = output[i];
+			if (input[i].modelframe)
+			{
+				q.outside = false;
+				continue;
+			}
 			q.Prepare(input[i], q.rotate ? &rotation : nullptr);
 			q.outside = view.Outside(&q.v1[0], &q.v2[0], &q.v3[0], &q.v4[0]);
 		}
 	});
 
-	keys.clear();
+	const bool ascending = (i_compatflags & COMPATF_SPRITESORT) != 0;
+	order.Clear();
 	for (unsigned i = 0; i < count; ++i)
 	{
 		auto &q = quads[i];
-		if (r_render_validate)
+		if (r_render_validate && !input[i].modelframe)
 		{
 			GLSprite::Quad check;
 			check.rotate = RotateSprite(input[i]);
@@ -232,26 +239,41 @@ bool GLDrawList::DrawSpriteBatch()
 				q.outside != zanvk::OutsideSpriteView(&check.v1[0], &check.v2[0], &check.v3[0], &check.v4[0]))
 				I_FatalError("Parallel sprite preparation differs from serial projection");
 		}
-		if (!q.outside) keys.push_back({input[i].depth, input[i].index, &q});
+		if (!q.outside) order.Add(i, input[i].depth, high);
 	}
-	const bool ascending = (i_compatflags & COMPATF_SPRITESORT) != 0;
-	if (!SortRenderSprites(keys, ascending)) return false;
+	order.Sort(ascending);
 	if (r_render_validate)
 	{
-		for (size_t i = 1; i < keys.size(); ++i)
+		for (size_t i = 1; i < order.Size(); ++i)
 		{
-			const auto &a = keys[i-1], &b = keys[i];
+			const auto &a = input[order[i-1]], &b = input[order[i]];
 			if (a.depth < b.depth || (a.depth == b.depth && (ascending ? a.index >= b.index : a.index <= b.index)))
 				I_FatalError("Parallel sprite order differs from serial order");
 		}
 	}
-	const auto visible = static_cast<unsigned>(keys.size());
-	R_RecordRenderSort(visible, true, r_render_validate ? visible : 0);
+	const auto sortedCount = static_cast<unsigned>(order.Size());
+	R_RecordRenderSort(sortedCount, false, r_render_validate ? sortedCount : 0);
 	RenderSprite.Clock();
-	for (const auto &key : keys)
+	for (size_t j = 0; j < order.Size(); ++j)
 	{
-		auto *q = static_cast<GLSprite::Quad *>(key.node);
-		sprites[static_cast<unsigned>(q - output)].Draw(GLPASS_TRANSLUCENT, q);
+		const unsigned i = order[j];
+		if (!sprites[i].modelframe)
+		{
+			sprites[i].Draw(GLPASS_TRANSLUCENT, &output[i]);
+			continue;
+		}
+		sprites[i].Draw(GLPASS_TRANSLUCENT);
+		zanvk::SpriteView after;
+		if (zanvk::GetSpriteView(after) && after.modelView == view.modelView &&
+			after.projection == view.projection) continue;
+
+		// A model changed the view. Restore all entries after this model,
+		// including rejected ones, and test each at its actual draw time.
+		order.RestoreAfter(i, count, ascending, high,
+			[input](unsigned k) { return input[k].depth; });
+		for (size_t k = 0; k < order.Size(); ++k)
+			sprites[order[k]].Draw(GLPASS_TRANSLUCENT);
+		break;
 	}
 	RenderSprite.Unclock();
 	return true;

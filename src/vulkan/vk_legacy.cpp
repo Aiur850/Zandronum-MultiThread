@@ -8,6 +8,7 @@
 #include "vk_swapchain.h"
 #include "vk_matrix.h"
 #include "vk_profile.h"
+#include "vk_frame_handoff.h"
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -92,6 +93,7 @@ class LegacyContext
 {
 public:
     VulkanDevice device;
+    FrameHandoff handoff{device};
     std::unique_ptr<Swapchain> swapchain;
     std::array<std::unique_ptr<SceneFrame>,2> scenes;
     std::array<std::unique_ptr<CommandFrame>,2> frames;
@@ -202,9 +204,16 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
     }
     ~LegacyContext()
     {
+        // Shutdown normally drains explicitly. Also cover static destruction.
+        handoff.Stop();
         sceneProfile.Report();
         // No command can reference a destroyed texture, descriptor or pipeline.
-        try { Flush();Scene().EndRendering();Frame().Submit();device.WaitIdle(); } catch(...) { device.DeviceWaitIdle(device.device); }
+        try
+        {
+            if (!handoff.Failed()) { Flush(); Scene().EndRendering(); Frame().Submit(); }
+            device.WaitIdle();
+        }
+        catch (...) { device.DeviceWaitIdle(device.device); }
         frames={};scenes={};swapchain.reset();
     }
     SceneFrame &Scene() { return *scenes[frameIndex]; }
@@ -375,7 +384,13 @@ if(fogEnabled!=0)gl_FragColor.rgb=mix(fogColor.rgb,gl_FragColor.rgb,clamp(exp(-f
 };
 std::unique_ptr<LegacyContext> context;
 void (*reportFatalError)(const char *) = nullptr;
-LegacyContext &C() { if(!context)throw std::logic_error("Native renderer is not initialized");context->device.RequireOwner();return *context; }
+LegacyContext &C()
+{
+    if (!context) throw std::logic_error("Native renderer is not initialized");
+    // Acquire verifies the frontend thread and restores device ownership.
+    context->handoff.Acquire();
+    return *context;
+}
 
 void APIENTRY Begin(GLenum mode){auto &c=C();if(c.insideBegin)throw std::logic_error("Nested scene primitive");ConvertPrimitive(mode);c.insideBegin=true;c.primitive=mode;c.primitiveVertices.clear();}
 void APIENTRY End(){auto &c=C();if(!c.insideBegin)throw std::logic_error("Unmatched scene primitive");c.insideBegin=false;c.Capture(c.primitive,c.primitiveVertices);}
@@ -823,6 +838,19 @@ void CaptureSprite(const float *a, const float *b, const float *c, const float *
     state.Capture(GL_TRIANGLE_STRIP, strip);
 }
 
+// A game tick may release resources before the next display boundary.
+// Let context teardown own any outstanding objects if the previous frame
+// failed. Never throw through an engine resource destructor.
+template<auto Function> struct IsRelease { static constexpr bool value = false; };
+#define RELEASE(name) template<> struct IsRelease<&name> { static constexpr bool value = true; }
+RELEASE(DeleteTextures);
+RELEASE(DeleteProgram);
+RELEASE(DeleteShader);
+RELEASE(DeleteBuffers);
+RELEASE(DeleteFramebuffers);
+RELEASE(DeleteRenderbuffers);
+#undef RELEASE
+
 template<auto Function> struct CheckedCall;
 template<class Result,class... Arguments,Result (*Function)(Arguments...)>
 struct CheckedCall<Function>
@@ -832,6 +860,8 @@ struct CheckedCall<Function>
         try { return Function(arguments...); }
         catch(const std::exception &error)
         {
+            if constexpr (IsRelease<Function>::value)
+                if (context && context->handoff.Failed()) return;
             std::fprintf(stderr,"Native Vulkan error in %s: %s\n",__FUNCSIG__,error.what());
             std::fflush(stderr);
             if(reportFatalError)reportFatalError(error.what());
@@ -874,6 +904,8 @@ void SetStandardSpriteProjection(bool standard)
 
 static bool CanProjectSprites()
 {
+    // These frontend matrices are never touched by Swap. Worker sprite
+    // jobs read only the copied SpriteView, never the context.
     return context && context->standardSpriteProjection &&
         context->textureMatrices[7].values.back() == IdentityMatrix();
 }
@@ -936,8 +968,41 @@ bool OutsideSpriteView(const float *a, const float *b, const float *c, const flo
 }
 
 void Initialize(HWND window,unsigned width,unsigned height,bool validation,void (*fatalError)(const char *),unsigned samples){if(context)throw std::logic_error("Native renderer already initialized");context=std::make_unique<LegacyContext>(window,width,height,validation,samples);reportFatalError=fatalError;}
-void Shutdown(){context.reset();ZanRestoreOpenGLDispatch();}
-void Present(){try{C().Swap();}catch(const std::exception &error){if(reportFatalError)reportFatalError(error.what());throw;}}
+void Shutdown()
+{
+    if (context) context->handoff.Stop();
+    context.reset();
+    ZanRestoreOpenGLDispatch();
+}
+bool OnPresentationThread() noexcept { return FrameHandoff::OnWorker(); }
+void FinishPresent()
+{
+    try { if (context) context->handoff.Acquire(); }
+    catch (const std::exception &error)
+    {
+        if (reportFatalError) reportFatalError(error.what());
+        throw;
+    }
+}
+void Present(bool overlap)
+{
+    try
+    {
+        auto &c = C();
+        // No actor, sector, engine or window callback is captured. Lend the
+        // whole finished DrawList and its resource maps until the next GL
+        // access. SceneFrame retains GPU references through fence retirement.
+        if (overlap && !c.targetID && !c.insideBegin &&
+            c.handoff.Start(&c, [](void *arg) { static_cast<LegacyContext *>(arg)->Swap(); }))
+            return;
+        c.Swap();
+    }
+    catch (const std::exception &error)
+    {
+        if (reportFatalError) reportFatalError(error.what());
+        throw;
+    }
+}
 void SetVSync(bool enabled){try{C().swapchain->SetVSync(enabled);}catch(const std::exception &error){if(reportFatalError)reportFatalError(error.what());throw;}}
 const char *DeviceName(){return C().device.properties.deviceName;}
 unsigned MaxTextureSize(){return C().device.properties.limits.maxImageDimension2D;}

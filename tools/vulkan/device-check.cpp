@@ -1,4 +1,7 @@
 #include "vk_device.h"
+#include "vk_frame_handoff.h"
+#include <future>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>
@@ -23,6 +26,41 @@ int main(int argc, char **argv)
         std::thread wrongThread([&] { try { device.RequireOwner(); } catch (const std::logic_error &) { rejected = true; } });
         wrongThread.join();
         if (!rejected) throw std::runtime_error("Cross-thread access was not rejected");
+        {
+            struct Packet
+            {
+                zanvk::VulkanDevice &device;
+                std::promise<void> started, resume;
+                bool complete = false;
+            } packet{device};
+            zanvk::FrameHandoff handoff(device);
+            auto started = packet.started.get_future();
+            if (!handoff.Start(&packet, [](void *ptr) {
+                auto &p = *static_cast<Packet *>(ptr);
+                p.device.RequireOwner();
+                if (!zanvk::FrameHandoff::OnWorker()) throw std::runtime_error("Wrong recorder");
+                p.started.set_value();
+                if (p.resume.get_future().wait_for(std::chrono::seconds(5)) != std::future_status::ready)
+                    throw std::runtime_error("Frontend did not overlap recording");
+                p.complete = true;
+            })) throw std::runtime_error("No recording worker");
+            auto concurrent = started.wait_for(std::chrono::seconds(5));
+            rejected = false;
+            std::thread intruder([&] { try { handoff.Acquire(); } catch (const std::logic_error &) { rejected = true; } });
+            intruder.join();
+            packet.resume.set_value();
+            handoff.Acquire();
+            device.RequireOwner();
+            if (!rejected || !packet.complete || concurrent != std::future_status::ready)
+                throw std::runtime_error("Frame handoff failed");
+            if (!handoff.Start(nullptr, [](void *) { throw std::runtime_error("expected worker exception"); }))
+                throw std::runtime_error("No recording worker");
+            bool caught = false;
+            try { handoff.Acquire(); }
+            catch (const std::runtime_error &e) { caught = !std::strcmp(e.what(), "expected worker exception"); }
+            device.RequireOwner();
+            if (!caught || !handoff.Failed()) throw std::runtime_error("Lost worker failure");
+        }
         {
             constexpr uint32_t width = 31, height = 19;
             zanvk::Image image(device, width, height, VK_FORMAT_R8G8B8A8_UNORM,

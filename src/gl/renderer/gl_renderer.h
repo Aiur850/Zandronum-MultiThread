@@ -131,6 +131,7 @@ public:
 
 // Global functions. Make them members of GLRenderer later?
 void gl_RenderBSPNode (void *node);
+void gl_ClearBSPProjection();
 bool gl_CheckClip(side_t * sidedef, sector_t * frontsector, sector_t * backsector);
 void gl_CheckViewArea(vertex_t *v1, vertex_t *v2, sector_t *frontsector, sector_t *backsector);
 

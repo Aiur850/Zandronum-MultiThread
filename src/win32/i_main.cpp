@@ -85,6 +85,9 @@
 #include "network.h"
 #include "p_acs.h"
 #include "za_misc.h"
+#ifdef ZAN_HAS_VULKAN
+#include "vulkan/vk_present.h"
+#endif
 
 #include "stats.h"
 #include "st_start.h"
@@ -1241,6 +1244,18 @@ LONG WINAPI CatchAllExceptions (LPEXCEPTION_POINTERS info)
 	CrashPointers = *info;
 	if (custominfo) DoomSpecificInfo (custominfo, 16384);
 	CreateCrashLog (custominfo, custominfo ? (DWORD)strlen(custominfo) : 0, ConWindow);
+
+#ifdef ZAN_HAS_VULKAN
+	// Parking a faulted presenter would leave the window thread waiting for
+	// a frame it cannot finish. The crash log is ready. Skip GPU teardown
+	// and static destructors because the driver state is no longer usable.
+	if (zanvk::OnPresentationThread())
+	{
+		SetUnhandledExceptionFilter(ExitMessedUp);
+		DisplayCrashLog();
+		ExitProcess(1000);
+	}
+#endif
 
 	// If the main thread crashed, then make it clean up after itself.
 	// Otherwise, put the crashing thread to sleep and signal the main thread to clean up.

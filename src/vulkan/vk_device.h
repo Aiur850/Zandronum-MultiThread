@@ -19,8 +19,8 @@ namespace zanvk
 {
 void Check(VkResult result, const char *operation);
 
-// All queue, command-pool and resource mutations belong to the creating thread.
-// Workers may produce CPU draw data, but may not access this device directly.
+// Exactly one thread may access the device. FrameHandoff can lend it to
+// the recording thread while the frontend is excluded from the context.
 class VulkanDevice
 {
 public:
@@ -90,6 +90,7 @@ private:
     void Initialize(const Options &options);
     void Shutdown() noexcept;
     HMODULE library = nullptr;
+    friend class FrameHandoff;
     std::thread::id owner;
     PFN_vkGetInstanceProcAddr getInstanceProc = nullptr;
     PFN_vkDestroyInstance destroyInstance = nullptr;
