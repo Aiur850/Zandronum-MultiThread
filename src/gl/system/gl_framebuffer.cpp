@@ -272,11 +272,6 @@ void OpenGLFrameBuffer::Swap()
 	if (!zanvk::Active())
 #endif
 		PaceOpenGL();
-	if (needsetgamma) 
-	{
-		//DoSetGamma();
-		needsetgamma = false;
-	}
 #ifdef ZAN_HAS_VULKAN
 	// Native draw keys already contain all bindings. Finish unbinding before
 	// handing off the captured frame so it can overlap the next game tick.
@@ -284,6 +279,15 @@ void OpenGLFrameBuffer::Swap()
 	if (native) FHardwareTexture::UnbindAll();
 #endif
 	SwapBuffers();
+#ifdef _WIN32
+	// Windows can reset the ramp on the first fullscreen presentation,
+	// after the startup focus messages and the initial gamma writes.
+	if (needsetgamma)
+	{
+		needsetgamma = false;
+		if (m_supportsGamma && IsFullscreen()) I_QueueGammaRestore();
+	}
+#endif
 	Finish.Unclock();
 	swapped = true;
 #ifdef ZAN_HAS_VULKAN

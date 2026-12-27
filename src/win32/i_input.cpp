@@ -166,6 +166,12 @@ static bool restoreGammaPending = false;
 static bool retryGammaPending = false;
 static DWORD gammaRestoreTime;
 
+void I_QueueGammaRestore()
+{
+	restoreGammaPending = true;
+	retryGammaPending = false;
+}
+
 int SessionState = 0;
 int BlockMouseMove; 
 
@@ -481,7 +487,7 @@ LRESULT CALLBACK WndProc (HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		break;
 
 	case WM_SETFOCUS:
-		restoreGammaPending = true;
+		I_QueueGammaRestore();
 		I_CheckNativeMouse (false);
 		break;
 

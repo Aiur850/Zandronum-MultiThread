@@ -67,6 +67,7 @@ bool I_IsBorderlessActive();
 void I_ApplyBorderlessWindow();
 void I_QueueDisplayChange();
 
+void I_QueueGammaRestore();
 void I_SetFPSLimit(int limit);
 
 
