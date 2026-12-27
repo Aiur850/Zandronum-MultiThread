@@ -52,6 +52,7 @@
 #include "m_fixed.h"
 // [BB] New #includes
 #include "network.h"
+#include "visual_steps.h"
 
 int testglobalvar = 1337;	// just for having one global variable to test with
 DEFINE_GLOBAL_VARIABLE(testglobalvar)
@@ -2824,36 +2825,120 @@ namespace
 			return s->sprite == SPR_FIXED || (s->sprite == SPR_NOCHANGE && s->GetSameFrame());
 		}
 	};
-	VisualLoop visualLoops[32]{};
+	VisualLoop visualLoops[64]{};
+	struct Fade
+	{
+		const FState *state;
+		fixed_t amount;
+	};
+	Fade fades[256]{};
+	std::vector<VisualStep> queuedSteps, preparedSteps;
+
+	fixed_t ConstantFade(const FState *state)
+	{
+		auto &entry = fades[(size_t(state) >> 4) % countof(fades)];
+		if (entry.state != state)
+		{
+			entry = {state, 0};
+			if (state->ParameterIndex < 1 || state->Tics <= 0 || state->TicRange ||
+				state->Fast || state->Slow || state->Light || state->NoDelay)
+				return 0;
+			const int i = state->ParameterIndex - 1;
+			const auto *amount = StateParams.Get(i);
+			const auto *remove = StateParams.Get(i+1);
+			if ((amount && !amount->isConstant()) || (remove && !remove->isConstant()))
+				return 0;
+			entry.amount = EvalExpressionFix(i, nullptr);
+			if (!entry.amount) entry.amount = FRACUNIT / 10;
+		}
+		return entry.amount;
+	}
+}
+
+void P_ClearVisualSteps()
+{
+	queuedSteps.clear();
+	preparedSteps.clear();
+}
+
+void P_PrepareVisualSteps()
+{
+	preparedSteps.swap(queuedSteps);
+	queuedSteps.clear();
+	const size_t n = preparedSteps.size();
+	if (n < 2048)
+	{
+		preparedSteps.clear();
+		return;
+	}
+	auto *steps = preparedSteps.data();
+	constexpr size_t chunk = 512;
+	GetRenderWorkers().Run((n + chunk - 1) / chunk, [=](size_t j)
+	{
+		const size_t end = std::min(n, (j+1)*chunk);
+		for (size_t i = j*chunk; i < end; ++i)
+			if (!steps[i].Evaluate()) steps[i].fade = 0;
+	}, RenderWorkers::Task::Movement);
 }
 
 bool P_AdvanceVisualLoop(AActor *a)
 {
 	const auto *f = a->state;
-	if (f->ActionFunc != AFP_A_FadeOut || !(a->NetworkFlags & NETFL_CLIENTSIDEONLY) ||
-		a->NetID || a->player || a->lightassociations || (a->ObjectFlags & OF_EuthanizeMe))
+	auto *next = f->GetNextState();
+	if (!next || (next->ActionFunc != AFP_A_FadeOut && next->ActionFunc != AFP_A_SetScale) ||
+		a->player || a->lightassociations || a->dynamiclights.Size() || (a->ObjectFlags & OF_EuthanizeMe))
+		return false;
+
+	if (next->ActionFunc == AFP_A_FadeOut)
+	{
+		// Leave deletion, parameter side effects, lights and replication to
+		// SetState. Use the regular sprite/skin rules for frame changes.
+		const fixed_t fade = ConstantFade(next);
+		if (fade <= 0 || a->alpha <= fade ||
+			((NETWORK_InClientMode() || NETWORK_GetState() == NETSTATE_SERVER) &&
+				!NETWORK_IsActorClientHandled(a)))
+			return false;
+		a->SetState(next, true);
+		a->RenderStyle.Flags &= ~STYLEF_Alpha1;
+		a->alpha -= fade;
+		return true;
+	}
+	if (f->ActionFunc != AFP_A_FadeOut || !(a->flags5 & MF5_NOINTERACTION) ||
+		!(a->NetworkFlags & NETFL_CLIENTSIDEONLY) || a->NetID)
 		return false;
 
 	auto &loop = visualLoops[(size_t(f) >> 4) % countof(visualLoops)];
 	if (loop.state != f)
 	{
 		loop.state = f;
-		if (!loop.Compile(f))
-			loop.fade = 0;
+		if (!loop.Compile(f)) loop.fade = 0;
 	}
-	// Leave the final fade, including all removal logic, to SetState.
-	if (!loop.fade || a->alpha <= loop.fade)
-		return false;
-	const double scale = (double(a->scaleX) / FRACUNIT + loop.delta) * FRACUNIT;
-	if (scale < FIXED_MIN || scale > FIXED_MAX)
-		return false;
+	if (!loop.fade || a->alpha <= loop.fade) return false;
 
-	// Zero-tic scale then one-tic fade. There is no callback between them.
-	// Keep both writes at the actor's original turn and retain its identity.
-	a->scaleX = a->scaleY = fixed_t(scale);
+	// Only these two pure operations can run ahead. A mod can change any
+	// input in an earlier callback, so validate even the actor's own hint.
+	const auto hint = a->visualHint;
+	const auto *step = hint < preparedSteps.size() ? &preparedSteps[hint] : nullptr;
+	if (step && step->scale == a->scaleX && step->alpha == a->alpha &&
+		step->delta == loop.delta && step->fade == loop.fade)
+	{
+		a->scaleX = a->scaleY = step->nextScale;
+		a->alpha = step->nextAlpha;
+	}
+	else
+	{
+		VisualStep local{loop.delta, a->scaleX, a->alpha, loop.fade};
+		if (!local.Evaluate()) return false;
+		a->scaleX = a->scaleY = local.nextScale;
+		a->alpha -= loop.fade;
+	}
+	if (a->alpha > loop.fade && queuedSteps.size() < 262144)
+	{
+		a->visualHint = unsigned(queuedSteps.size());
+		queuedSteps.push_back({loop.delta, a->scaleX, a->alpha, loop.fade});
+	}
 	a->renderflags = (a->renderflags & ~RF_FULLBRIGHT) | f->GetFullbright();
 	a->RenderStyle.Flags &= ~STYLEF_Alpha1;
-	a->alpha -= loop.fade;
 	a->tics = 1;
 	return true;
 }
@@ -2862,6 +2947,8 @@ FStateExpressions StateParams;
 
 void FStateExpressions::Clear()
 {
+	P_ClearVisualSteps();
+	for (auto &entry : fades) entry = {};
 	for (auto &loop : visualLoops) loop = {};
 	for(unsigned i=0; i<Size(); i++)
 	{

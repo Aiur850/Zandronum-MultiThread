@@ -43,6 +43,7 @@
 #include "stats.h"
 #include "p_local.h"
 #include "collision_grid.h"
+#include "visual_steps.h"
 #include "statnums.h"
 #include "i_system.h"
 #include "doomerrors.h"
@@ -707,6 +708,7 @@ void DThinker::RunThinkers ()
 
 	ThinkCycles.Clock();
 	P_PrepareMoves();
+	P_PrepareVisualSteps();
 
 	FreshCheckType = nullptr;
 	EffectActors.Clear();

@@ -26,6 +26,7 @@ prefix = r'''
 #include <climits>
 #include <cstdio>
 #include <random>
+#include "render_workers.h"
 #include <vector>
 #if defined(_M_X64) || defined(__SSE2__)
 #include <emmintrin.h>
@@ -68,6 +69,27 @@ FACSStack *FACSStack::head;
 namespace GC { void WriteBarrier(void *, void *) {} }
 '''
 
+map_module = r'''
+using SDWORD = int;
+using DWORD = unsigned;
+constexpr int NUM_MAPVARS = 128;
+struct FArchive { bool IsLoading() const { return true; } };
+struct FBehavior
+{
+    struct ArrayInfo;
+    ArrayInfo *ArrayStore, **Arrays;
+    int NumArrays, NumTotalArrays;
+    SDWORD *MapVars[NUM_MAPVARS]{}, MapVarStore[NUM_MAPVARS]{};
+    FBehavior *mapOwners[NUM_MAPVARS]{};
+    bool mapLoaded = false;
+    mutable int mapRefCount = -1, mapRefs[NUM_MAPVARS];
+    void SetArrayVal(int, int, int);
+    bool CopyStringToArray(int, int, int, const char *);
+    void MarkMapVarStrings() const;
+    void SerializeVars(FArchive &);
+    void SerializeVarSet(FArchive &, SDWORD *values, int) { values[0] = STRPOOL_LIBRARYID_OR | 31; }
+''' + header[header.index('SDWORD &WriteMapVar('):header.index('BoundsCheckingArray<SDWORD *, NUM_MAPVARS> MapVars;')] + '};'
+
 tests = r'''
 int main()
 {
@@ -90,6 +112,53 @@ int main()
         GlobalACSStrings.MarkStringArray(a.data() + 1, n);
         for (size_t i = 0; i < pool.size(); ++i) assert(pool[i].LockCount == expected[i]);
     }
+
+    // Writes from another module must invalidate the defining module.
+    int elements[64]{};
+    FBehavior::ArrayInfo array{64, elements}, *link = &array;
+    FBehavior owner{}, imported{};
+    owner.NumArrays = 1;
+    owner.ArrayStore = link;
+    imported.NumTotalArrays = 1;
+    imported.Arrays = &link;
+    imported.MapVars[2] = owner.MapVarStore;
+    imported.mapOwners[2] = &owner;
+    auto checkMap = [&](unsigned size = 100)
+    {
+        pool.assign(size, {13});
+        owner.MarkMapVarStrings();
+        std::vector<unsigned> expected(size, 13);
+        auto mark = [&](int word)
+        {
+            unsigned index = unsigned(word) - tag;
+            if (index < size) expected[index] |= 0x80000000;
+        };
+        for (int word : owner.MapVarStore) mark(word);
+        for (int word : elements) mark(word);
+        for (unsigned i=0; i<size; ++i) assert(pool[i].LockCount == expected[i]);
+    };
+    checkMap();
+    owner.MapVarStore[0] = tag+60;
+    elements[0] = tag+80;
+    checkMap();
+    owner.mapLoaded = array.loaded = true;
+    checkMap(10);
+    checkMap();
+    imported.WriteMapVar(2) += 3;
+    imported.SetArrayVal(0, 0, tag+79);
+    checkMap();
+    assert(imported.CopyStringToArray(0, 0, 3, "xy"));
+    checkMap();
+    for (int i=0; i<64; ++i) imported.SetArrayVal(0, i, tag+i);
+    checkMap();
+    assert(array.count > 32);
+    for (int i=0; i<64; ++i) imported.SetArrayVal(0, i, 0);
+    checkMap();
+    FArchive archive;
+    owner.SerializeVars(archive);
+    checkMap();
+    imported.WriteMapVar(2) = 0;
+    checkMap();
 
     std::vector<int> a{tag+1, tag+60, 19}, b{tag+3}, c{tag+4}, d(4097, tag+15);
     DLevelScript first(a), second(b), event(c), large(d);
@@ -142,13 +211,33 @@ int main()
     assert(sleepingRoots.first == nullptr);
     large.Unlink();
     check(&event, false);
-    puts("ACS scalar reference matched 512 arrays, pool growth, script changes, nesting and overflow");
+    // More than eight chunks of sleeping scripts, duplicates, and overflow.
+    std::vector<int> zeros{1,2,3,4}, repeated{tag+42,tag+49};
+    std::vector<DLevelScript> extra;
+    extra.reserve(8200);
+    for (int i=0;i<8200;++i) {
+        extra.emplace_back(i%6 ? zeros : repeated);
+        extra.back().Link();
+    }
+    event.PutFirst();
+    check(&event, false);
+    assert(sleepingRoots.first && sleepingRoots.count < 20);
+    check(&event, false, 41);
+    check(&event, false);
+    large.Link();
+    event.PutFirst();
+    check(&event, false);
+    assert(!sleepingRoots.first);
+    puts("ACS scalar reference matched arrays, pool growth, parallel scans, nesting and overflow");
 }
 '''
 
 source = '\n'.join([
     prefix, header[header.index('#define LIBRARYID_MASK'):header.index('\n', header.index('#define STRPOOL_LIBRARYID_OR'))],
     function('void ACSStringPool::MarkStringArray('),
+    map_module, section('struct FBehavior::ArrayInfo', 'TArray<FBehavior *> FBehavior::StaticModules;'),
+    function('void FBehavior::MarkMapVarStrings()'), function('void FBehavior::SetArrayVal ('),
+    function('inline bool FBehavior::CopyStringToArray('), function('void FBehavior::SerializeVars ('),
     section('namespace\n{\n\tstruct ScriptStringRoots', 'struct FACSStack\n'),
     *(function('void DLevelScript::' + f + ' (') for f in ('Unlink', 'Link', 'PutLast', 'PutFirst')),
     'void DLevelScript::Start() { auto *controller = DACSThinker::ActiveThinker;',
@@ -165,6 +254,6 @@ if __name__ == '__main__':
     out.mkdir(parents=True, exist_ok=True)
     (out / 'roots.cpp').write_text(source, encoding='latin1')
     flags = ['/fsanitize=address', '/Zi'] if options.asan else []
-    subprocess.run(['clang-cl', '/O2', '/std:c++latest', '/EHsc', '/nologo', *flags, 'roots.cpp'],
+    subprocess.run(['clang-cl', '/O2', '/std:c++latest', '/EHsc', '/nologo', '/I'+str(root / 'src'), *flags, 'roots.cpp'],
                    cwd=out, check=True)
     subprocess.run([out / 'roots.exe'], cwd=out, check=True)

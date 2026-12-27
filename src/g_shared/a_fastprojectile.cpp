@@ -1,6 +1,7 @@
 
 #include "a_sharedglobal.h"
 #include "p_local.h"
+#include "collision_grid.h"
 #include "g_level.h"
 #include "r_sky.h"
 #include "p_lnspec.h"
@@ -70,6 +71,17 @@ void AFastProjectile::Tick ()
 		{
 			if (changexy)
 			{
+				// Every Effect() is an observation point. Only combine the
+				// microsteps up to (and including) the next such boundary.
+				if (ripcount > 1 && ripcount == (count >> 3) && P_MoveFastRun(this, xfrac, yfrac, zfrac, ripcount))
+				{
+					i += ripcount - 1;
+					oldz = z;
+					tm.LastRipped = nullptr;
+					ripcount = count >> 3;
+					Effect();
+					continue;
+				}
 				if (--ripcount <= 0)
 				{
 					tm.LastRipped = NULL;	// [RH] Do rip damage each step, like Hexen

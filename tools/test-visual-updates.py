@@ -29,6 +29,7 @@ code = r'''
 #include <cstdint>
 #include <cstdlib>
 #include <vector>
+#include <memory>
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -86,6 +87,11 @@ struct {
     FLightNode *GetNew() { return &nodes[count++]; }
 } freelist;
 FLightNode *DeleteLightNode(FLightNode *n) { return n->nextTarget; }
+struct side_t {};
+side_t sides[1200];
+auto *subsectors = world;
+constexpr int numsubsectors = 2048;
+std::unique_ptr<FLightNode *[]> lightSlots;
 struct AActor
 {
     int x, y, z;
@@ -152,7 +158,7 @@ for name, baseline in [('old', True), ('current', False)]:
     Quad billboard(const View *view,float x1,float y1,float z1,float x2,float y2,float z2) {
         GLRenderer = view;
         GLSprite::Quad q;
-        q.Prepare({x1,y1,z1,x2,y2,z2}, &BillboardRotation());
+        q.Prepare(GLSprite{x1,y1,z1,x2,y2,z2}, &BillboardRotation());
         return {{q.v1,q.v2,q.v3,q.v4}};
     }
     struct ADynamicLight : Light {
@@ -185,14 +191,16 @@ int main()
     FLightNode *threads[1200]{}, *heads[2]{};
     for (int pass=0; pass<3; ++pass)
     {
+        if (pass == 1) lightSlots.reset(new FLightNode *[numsubsectors + 1200]());
+        if (pass == 2) lightSlots.reset();
         current::ADynamicLight::LinkIndex index;
-        for (auto *h : heads) index.Mark(h);
+        for (auto *h : heads) index.Mark<side_t>(h);
         for (int j=0; j<1200; ++j)
         {
             int i = pass == 1 ? 1199-j : j;
             if (pass == 2 && i % 5 == 0) continue;
-            index.Add(threads[i], &threads[i], &test, heads[i%2]);
-            index.Add(threads[i], &threads[i], &test, heads[i%2]);
+            index.Add(threads[i], &sides[i], &test, heads[i%2]);
+            index.Add(threads[i], &sides[i], &test, heads[i%2]);
         }
         if (freelist.count != 1200) return 1;
         for (int k=0; k<2; ++k)
@@ -202,7 +210,7 @@ int main()
             {
                 auto *node = *prev;
                 if (node != threads[i] || node->prevTarget != prev || node->prevLight != &threads[i] ||
-                    node->targ != &threads[i] || node->nextLight ||
+                    node->targ != &sides[i] || node->nextLight ||
                     node->lightsource != ((pass == 2 && i % 5 == 0) ? nullptr : &test)) return 1;
                 prev = &node->nextTarget;
             }

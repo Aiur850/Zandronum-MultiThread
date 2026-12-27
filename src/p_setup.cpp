@@ -43,6 +43,7 @@
 #include "doomdef.h"
 #include "p_local.h"
 #include "collision_grid.h"
+#include "visual_steps.h"
 #include "unlagged.h"
 #include "p_effect.h"
 #include "p_terrain.h"
@@ -3845,6 +3846,8 @@ void P_FreeLevelData ()
 	numsectors = 0;
 	UNLAGGED_ClearSectorHistory();
 	P_ClearMoves();
+	P_ClearVisualSteps();
+	P_ClearSightGrid();
 	CollisionGrid::Clear();
 	GamePointGrid = {};
 	RenderPointGrid = {};
@@ -4575,6 +4578,7 @@ void P_SetupLevel (char *lumpname, int position)
 	if (reloop) P_LoopSidedefs (false);
 	PO_Init ();	// Initialize the polyobjs
 	CollisionGrid::Build();
+	P_BuildSightGrid();
 	times[16].Unclock();
 
 	assert(sidetemp != NULL);

@@ -48,6 +48,7 @@
 #include "g_level.h"
 #include "s_sound.h"
 #include "p_acs.h"
+#include "render_workers.h"
 #include "p_saveg.h"
 #include "p_lnspec.h"
 #include "p_enemy.h"
@@ -301,6 +302,33 @@ struct FBehavior::ArrayInfo
 {
 	DWORD ArraySize;
 	SDWORD *Elements;
+	// Imports share this record. Never cache a partial initialization:
+	// AddString can collect while the loader is still filling the array.
+	bool loaded = false;
+	mutable int count = -1;
+	mutable int refs[32];
+
+	void MarkStrings() const
+	{
+		if (loaded && count < 0)
+		{
+			count = 0;
+			for (DWORD i = 0; i < ArraySize; ++i)
+			{
+				if ((Elements[i] & LIBRARYID_MASK) != STRPOOL_LIBRARYID_OR) continue;
+				if (count == countof(refs))
+				{
+					++count;
+					break;
+				}
+				refs[count++] = Elements[i];
+			}
+		}
+		if (!loaded || count > int(countof(refs)))
+			GlobalACSStrings.MarkStringArray(Elements, ArraySize);
+		else if (count > 0)
+			GlobalACSStrings.MarkStringArray(refs, count);
+	}
 };
 
 TArray<FBehavior *> FBehavior::StaticModules;
@@ -313,7 +341,7 @@ struct FScriptLocation
 	const ScriptPtr *code;
 };
 static TMap<int, FScriptLocation> ScriptLocations;
-static TArray<FBehavior *> EventModules;
+static TArray<FBehavior *> EventModules, KillModules;
 TArray<FString> ACS_StringBuilderStack;
 
 #define STRINGBUILDER_START(Builder) if (Builder.IsNotEmpty() || ACS_StringBuilderStack.Size()) { ACS_StringBuilderStack.Push(Builder); Builder = ""; }
@@ -384,6 +412,58 @@ namespace
 		unsigned count = 0;
 		int refs[4096];
 
+		// Only the owner follows GC links. Collect immutable local references
+		// while execution is suspended. Only the owner marks the pool.
+		// Overflow abandons the entire cache for the normal full scan.
+		bool Collect(DLevelScript *tail)
+		{
+			constexpr unsigned chunk = 512;
+			constexpr unsigned groups = 8;
+			struct Batch
+			{
+				unsigned size;
+				int values[4096];
+			};
+			static Batch batches[groups];
+			static const DLevelScript *scripts[chunk * groups];
+			while (tail)
+			{
+				unsigned n = 0;
+				do
+				{
+					scripts[n++] = tail;
+					tail = tail->GetNext();
+				} while (tail && n < countof(scripts));
+				if (n < 2 * chunk)
+				{
+					for (unsigned i = 0; i < n; ++i)
+						if (!scripts[i]->CollectLocalStringRefs(refs, count, countof(refs)))
+							return false;
+					continue;
+				}
+				const unsigned jobs = (n + chunk - 1) / chunk;
+				GetRenderWorkers().Run(jobs, [&](size_t j)
+				{
+					auto &batch = batches[j];
+					batch.size = 0;
+					const unsigned end = std::min(n, unsigned(j+1) * chunk);
+					for (unsigned i = unsigned(j) * chunk; i < end; ++i)
+						if (!scripts[i]->CollectLocalStringRefs(batch.values, batch.size, countof(batch.values)))
+						{
+							batch.size = countof(batch.values) + 1;
+							break;
+						}
+				}, RenderWorkers::Task::Movement);
+				for (unsigned j = 0; j < jobs; ++j)
+				{
+					const auto &batch = batches[j];
+					if (batch.size > countof(refs) - count) return false;
+					std::copy_n(batch.values, batch.size, refs + count);
+					count += batch.size;
+				}
+			}
+			return true;
+		}
 		void Invalidate() { first = nullptr; }
 		bool Mark(DLevelScript *tail)
 		{
@@ -391,9 +471,14 @@ namespace
 			{
 				Invalidate();
 				count = 0;
-				for (auto *s = tail; s; s = s->GetNext())
-					if (!s->CollectLocalStringRefs(refs, count, countof(refs)))
-						return false;
+				if (!Collect(tail)) return false;
+				// Marking is idempotent. The same string often occurs in the
+				// local variables of thousands of suspended copies of a script.
+				if (count >= 128)
+				{
+					std::sort(refs, refs + count);
+					count = unsigned(std::unique(refs, refs + count) - refs);
+				}
 				first = tail;
 			}
 			GlobalACSStrings.MarkStringArray(refs, count);
@@ -2162,6 +2247,7 @@ void FBehavior::StaticUnloadModules ()
 {
 	ScriptLocations.Clear();
 	EventModules.Clear();
+	KillModules.Clear();
 	for (unsigned int i = StaticModules.Size(); i-- > 0; )
 	{
 		delete StaticModules[i];
@@ -2238,10 +2324,22 @@ void FBehavior::StaticUnlockLevelVarStrings()
 
 void FBehavior::MarkMapVarStrings() const
 {
-	GlobalACSStrings.MarkStringArray(MapVarStore, NUM_MAPVARS);
+	if (!mapLoaded)
+		GlobalACSStrings.MarkStringArray(MapVarStore, NUM_MAPVARS);
+	else
+	{
+		if (mapRefCount < 0)
+		{
+			mapRefCount = 0;
+			for (const int value : MapVarStore)
+				if ((value & LIBRARYID_MASK) == STRPOOL_LIBRARYID_OR)
+					mapRefs[mapRefCount++] = value;
+		}
+		if (mapRefCount) GlobalACSStrings.MarkStringArray(mapRefs, mapRefCount);
+	}
 	for (int i = 0; i < NumArrays; ++i)
 	{
-		GlobalACSStrings.MarkStringArray(ArrayStore[i].Elements, ArrayStore[i].ArraySize);
+		ArrayStore[i].MarkStrings();
 	}
 }
 
@@ -2301,9 +2399,11 @@ void FBehavior::StaticSerializeModuleStates (FArchive &arc)
 void FBehavior::SerializeVars (FArchive &arc)
 {
 	SerializeVarSet (arc, MapVarStore, NUM_MAPVARS);
+	if (arc.IsLoading()) mapRefCount = -1;
 	for (int i = 0; i < NumArrays; ++i)
 	{
 		SerializeVarSet (arc, ArrayStore[i].Elements, ArrayStore[i].ArraySize);
+		if (arc.IsLoading()) ArrayStore[i].count = -1;
 	}
 }
 
@@ -2527,9 +2627,13 @@ FBehavior::FBehavior (int lumpnum, FileReader * fr, int len)
 		}
 		if (Scripts[i].Type == SCRIPT_Event)
 			EventScripts.Push(i);
+		else if (Scripts[i].Type == SCRIPT_Kill)
+			KillScripts.Push(i);
 	}
 	if (EventScripts.Size())
 		EventModules.Push(this);
+	if (KillScripts.Size())
+		KillModules.Push(this);
 
 	if (Format == ACS_Old)
 	{
@@ -2640,8 +2744,7 @@ FBehavior::FBehavior (int lumpnum, FileReader * fr, int len)
 		if (chunk != NULL)
 		{
 			NumArrays = LittleLong(chunk[1])/8;
-			ArrayStore = new ArrayInfo[NumArrays];
-			memset (ArrayStore, 0, sizeof(*Arrays)*NumArrays);
+			ArrayStore = new ArrayInfo[NumArrays]();
 			for (i = 0; i < NumArrays; ++i)
 			{
 				MapVarStore[LittleLong(chunk[2+i*2])] = i;
@@ -2848,6 +2951,7 @@ FBehavior::FBehavior (int lumpnum, FileReader * fr, int len)
 						if (impNum >= 0)
 						{
 							MapVars[varNum] = &lib->MapVarStore[impNum];
+							mapOwners[varNum] = lib;
 						}
 						do {;} while (parse[++j]);
 						++j;
@@ -2886,6 +2990,9 @@ FBehavior::FBehavior (int lumpnum, FileReader * fr, int len)
 		}
 	}
 
+	for (int j = 0; j < NumArrays; ++j)
+		ArrayStore[j].loaded = true;
+	mapLoaded = true;
 	DPrintf ("Loaded %d scripts, %d functions\n", NumScripts, NumFunctions);
 }
 
@@ -3352,6 +3459,9 @@ void FBehavior::SetArrayVal (int arraynum, int index, int value)
 	const ArrayInfo *array = Arrays[arraynum];
 	if ((unsigned)index >= (unsigned)array->ArraySize)
 		return;
+	if (((array->Elements[index] & LIBRARYID_MASK) == STRPOOL_LIBRARYID_OR) ||
+		((value & LIBRARYID_MASK) == STRPOOL_LIBRARYID_OR))
+		array->count = -1;
 	array->Elements[index] = value;
 }
 
@@ -3372,6 +3482,7 @@ inline bool FBehavior::CopyStringToArray(int arraynum, int index, int maxLength,
 		return false;
 	const ArrayInfo *array = Arrays[arraynum];
 	
+	array->count = -1;
 	if ((signed)array->ArraySize - index < maxLength) maxLength = (signed)array->ArraySize - index;
 
 	while (maxLength-- > 0)
@@ -3473,7 +3584,8 @@ void FBehavior::StaticStartTypedScripts (WORD type, AActor *activator, bool alwa
 	};
 	DPrintf("Starting all scripts of type %d (%s)\n", type,
 		type < countof(TypeNames) ? TypeNames[type] : TypeNames[SCRIPT_Lightning - 1]);
-	const auto &modules = type == SCRIPT_Event ? EventModules : StaticModules;
+	const auto &modules = type == SCRIPT_Event ? EventModules :
+		type == SCRIPT_Kill ? KillModules : StaticModules;
 	for (unsigned int i = 0; i < modules.Size(); ++i)
 	{
 		modules[i]->StartTypedScripts (type, activator, always, arg1, runNow, onlyClientSideScripts, arg2, arg3);
@@ -3484,12 +3596,13 @@ void FBehavior::StartTypedScripts (WORD type, AActor *activator, bool always, in
 {
 	const ScriptPtr *ptr;
 	int i;
-	const bool eventScripts = type == SCRIPT_Event;
-	const int count = eventScripts ? EventScripts.Size() : NumScripts;
+	const auto *indices = type == SCRIPT_Event ? &EventScripts :
+		type == SCRIPT_Kill ? &KillScripts : nullptr;
+	const int count = indices ? int(indices->Size()) : NumScripts;
 
 	for (i = 0; i < count; ++i)
 	{
-		ptr = &Scripts[eventScripts ? EventScripts[i] : i];
+		ptr = &Scripts[indices ? (*indices)[i] : i];
 		if (ptr->Type == type)
 		{
 			// [BB] This is not a client side script, so skip it if onlyClientSideScripts is true.
@@ -9825,7 +9938,7 @@ int DLevelScript::RunScript ()
 
 
 		case PCD_ASSIGNMAPVAR:
-			*(activeBehavior->MapVars[NEXTBYTE]) = STACK(1);
+			activeBehavior->WriteMapVar(NEXTBYTE) = STACK(1);
 			sp--;
 			break;
 
@@ -9897,7 +10010,7 @@ int DLevelScript::RunScript ()
 			break;
 
 		case PCD_ADDMAPVAR:
-			*(activeBehavior->MapVars[NEXTBYTE]) += STACK(1);
+			activeBehavior->WriteMapVar(NEXTBYTE) += STACK(1);
 			sp--;
 			break;
 
@@ -9950,7 +10063,7 @@ int DLevelScript::RunScript ()
 			break;
 
 		case PCD_SUBMAPVAR:
-			*(activeBehavior->MapVars[NEXTBYTE]) -= STACK(1);
+			activeBehavior->WriteMapVar(NEXTBYTE) -= STACK(1);
 			sp--;
 			break;
 
@@ -10003,7 +10116,7 @@ int DLevelScript::RunScript ()
 			break;
 
 		case PCD_MULMAPVAR:
-			*(activeBehavior->MapVars[NEXTBYTE]) *= STACK(1);
+			activeBehavior->WriteMapVar(NEXTBYTE) *= STACK(1);
 			sp--;
 			break;
 
@@ -10069,7 +10182,7 @@ int DLevelScript::RunScript ()
 			}
 			else
 			{
-				*(activeBehavior->MapVars[NEXTBYTE]) /= STACK(1);
+				activeBehavior->WriteMapVar(NEXTBYTE) /= STACK(1);
 				sp--;
 			}
 			break;
@@ -10170,7 +10283,7 @@ int DLevelScript::RunScript ()
 			}
 			else
 			{
-				*(activeBehavior->MapVars[NEXTBYTE]) %= STACK(1);
+				activeBehavior->WriteMapVar(NEXTBYTE) %= STACK(1);
 				sp--;
 			}
 			break;
@@ -10259,7 +10372,7 @@ int DLevelScript::RunScript ()
 			break;
 
 		case PCD_ANDMAPVAR:
-			*(activeBehavior->MapVars[NEXTBYTE]) &= STACK(1);
+			activeBehavior->WriteMapVar(NEXTBYTE) &= STACK(1);
 			sp--;
 			break;
 
@@ -10312,7 +10425,7 @@ int DLevelScript::RunScript ()
 			break;
 
 		case PCD_EORMAPVAR:
-			*(activeBehavior->MapVars[NEXTBYTE]) ^= STACK(1);
+			activeBehavior->WriteMapVar(NEXTBYTE) ^= STACK(1);
 			sp--;
 			break;
 
@@ -10365,7 +10478,7 @@ int DLevelScript::RunScript ()
 			break;
 
 		case PCD_ORMAPVAR:
-			*(activeBehavior->MapVars[NEXTBYTE]) |= STACK(1);
+			activeBehavior->WriteMapVar(NEXTBYTE) |= STACK(1);
 			sp--;
 			break;
 
@@ -10419,7 +10532,7 @@ int DLevelScript::RunScript ()
 			break;
 
 		case PCD_LSMAPVAR:
-			*(activeBehavior->MapVars[NEXTBYTE]) <<= STACK(1);
+			activeBehavior->WriteMapVar(NEXTBYTE) <<= STACK(1);
 			sp--;
 			break;
 
@@ -10472,7 +10585,7 @@ int DLevelScript::RunScript ()
 			break;
 
 		case PCD_RSMAPVAR:
-			*(activeBehavior->MapVars[NEXTBYTE]) >>= STACK(1);
+			activeBehavior->WriteMapVar(NEXTBYTE) >>= STACK(1);
 			sp--;
 			break;
 
@@ -10525,7 +10638,7 @@ int DLevelScript::RunScript ()
 			break;
 
 		case PCD_INCMAPVAR:
-			*(activeBehavior->MapVars[NEXTBYTE]) += 1;
+			activeBehavior->WriteMapVar(NEXTBYTE) += 1;
 			break;
 
 		case PCD_INCWORLDVAR:
@@ -10574,7 +10687,7 @@ int DLevelScript::RunScript ()
 			break;
 
 		case PCD_DECMAPVAR:
-			*(activeBehavior->MapVars[NEXTBYTE]) -= 1;
+			activeBehavior->WriteMapVar(NEXTBYTE) -= 1;
 			break;
 
 		case PCD_DECWORLDVAR:

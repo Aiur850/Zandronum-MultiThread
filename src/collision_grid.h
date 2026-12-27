@@ -7,11 +7,14 @@
 #include "m_bbox.h"
 #include "p_local.h"
 
+bool P_MoveFastRun(AActor *a, fixed_t dx, fixed_t dy, fixed_t dz, int steps);
 bool P_MoveOpenMissile(AActor *a, fixed_t dx, fixed_t dy, int steps);
 bool P_MoveUnblockedMissile(AActor *a, fixed_t x, fixed_t y);
 bool P_MoveNonInteractive(AActor *a);
 void P_PrepareMoves();
 void P_ClearMoves();
+void P_BuildSightGrid();
+void P_ClearSightGrid();
 
 namespace CollisionCandidates
 {

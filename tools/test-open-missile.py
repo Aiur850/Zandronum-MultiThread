@@ -27,7 +27,7 @@ source = r"""
 using fixed_t = int;
 using SDWORD = int;
 using SQWORD = long long;
-constexpr int MAPBLOCKSHIFT = 7;
+constexpr int MAPBLOCKSHIFT = 7, MAPBLOCKSIZE = 128, SECF_UNDERWATER = 1;
 enum { BOXTOP, BOXBOTTOM, BOXLEFT, BOXRIGHT, FIXED_MAX=2147483647, FIXED_MIN=-2147483647 };
 enum {
     MF_MISSILE=1, MF_NOBLOCKMAP=2, MF_NOCLIP=4, MF_NOSECTOR=8,
@@ -61,6 +61,7 @@ struct sector_t {
     Plane floorplane{0}, ceilingplane{128};
     sector_t *heightsec=nullptr;
     bool SecActTarget=true;
+    int MoreFlags=0;
     AActor *thinglist=nullptr;
     Ext *e=&ext;
 } sec, other;
@@ -77,6 +78,7 @@ struct AActor {
     int ObjectFlags=0, projectilepassheight=0, BounceFlags=0, Damage=0;
     AActor *target=nullptr;
     unsigned moveHint=0;
+    int waterlevel=0, boomwaterlevel=0;
     int velx=0, vely=0, velz=0;
     int STFlags=1, floorz=-1, ceilingz=-1, dropoffz=-1, floorpic=-1, ceilingpic=-1;
     int player=0, BlockNode=0, BlockingLineStub=0;
@@ -106,6 +108,8 @@ namespace CollisionCandidates {
     part('p_map.cpp', 'bool P_MoveOpenMissile('),
     part('collision_grid.h', 'namespace CollisionGrid'),
     'CollisionGrid::Mask *CollisionGrid::cells;',
+    part('p_sight.cpp', '// All possible target rectangles', 'static int sightcounts'),
+    part('p_map.cpp', 'bool P_MoveFastRun('),
     part('p_map.cpp', '// Predict the next endpoints', '// MF5_NOINTERACTION normally'),
     part('p_map.cpp', 'bool P_MoveNonInteractive('),
     part('p_map.cpp', 'bool P_MoveUnblockedMissile('),
@@ -191,8 +195,74 @@ void checkPredictions()
     puts("4096 parallel queries, stale inputs, new contacts and map teardown passed");
 }
 
+void checkTrails()
+{
+    CollisionGrid::Mask cells[16]{};
+    CollisionGrid::cells=cells;
+    for (int i=0; i<16; ++i) { blockmap[i]=2*i; blockmaplump[2*i+1]=-1; }
+    AActor a, blocker;
+    msecnode_t touch{&a,&sec,nullptr};
+    a.touching_sectorlist=&touch;
+    sec.thinglist=&a;
+    a.sprev=&sec.thinglist;
+    a.x=a.y=16;
+    auto decline=[&](int dz=0) {
+        assert(!P_MoveFastRun(&a,2,0,dz,32));
+        assert(a.x==16 && a.y==16 && a.z==16 && validcount==100 && a.BlockingMobj==&a);
+    };
+    validcount=100;
+    foreignX=32; decline();
+    foreignX=120;
+    decline(-1); decline(4);
+    a.waterlevel=1; decline(); a.waterlevel=0;
+    sec.MoreFlags=SECF_UNDERWATER; decline(); sec.MoreFlags=0;
+    a.flags2=MF2_RIP; decline(); a.flags2=0;
+    blockmaplump[21]=5; decline(); blockmaplump[21]=-1;
+    blocker.x=32; blocker.y=16; blocker.flags=MF_SOLID;
+    CollisionCandidates::actors[10].push_back({&blocker});
+    decline();
+    blocker.flags=0;
+    assert(P_MoveFastRun(&a,2,0,1,32));
+    assert(a.x==80 && a.y==16 && a.z==48 && validcount==228 && !a.BlockingMobj);
+    CollisionCandidates::actors[10].clear();
+    CollisionGrid::cells=nullptr;
+    sec.thinglist=nullptr;
+}
+
+void checkSightGrid()
+{
+    std::mt19937 rng(69);
+    for (int size: {1, 4, 35, 79, 256})
+    {
+        bmapwidth=size;
+        bmapheight=1+size/2;
+        std::vector<CollisionGrid::Mask> cells(size*bmapheight);
+        for (auto &cell: cells) if (rng()%29==0) cell=1;
+        CollisionGrid::cells=cells.data();
+        P_BuildSightGrid();
+        for (int n=0; n<20000; ++n)
+        {
+            int a=rng()%size, b=rng()%bmapheight, c=rng()%size, d=rng()%bmapheight;
+            bool clear=true;
+            for(int y=std::min(b,d); clear && y<=std::max(b,d); ++y)
+                for(int x=std::min(a,c); x<=std::max(a,c); ++x)
+                    if (cells[y*size+x]) { clear=false; break; }
+            assert(EmptySightRectangle(a,b,c,d)==clear);
+        }
+        po_NumPolyobjs=1;
+        assert(!EmptySightRectangle(0,0,0,0));
+        po_NumPolyobjs=0;
+        P_ClearSightGrid();
+        assert(!EmptySightRectangle(0,0,0,0));
+    }
+    CollisionGrid::cells=nullptr;
+    bmapwidth=bmapheight=4;
+}
+
 int main()
 {
+    checkSightGrid();
+    checkTrails();
     checkPredictions();
     AActor missile, target;
     target.flags=MF_SOLID;

@@ -491,8 +491,6 @@ public:
 	ACSProfileInfo *GetFunctionProfileData(ScriptFunction *func) { return GetFunctionProfileData((int)(func - (ScriptFunction *)Functions)); }
 	const char *LookupString (DWORD index) const;
 
-	BoundsCheckingArray<SDWORD *, NUM_MAPVARS> MapVars;
-
 	static FBehavior *StaticLoadModule (int lumpnum, FileReader * fr=NULL, int len=0);
 	static void StaticLoadDefaultModules ();
 	static void StaticUnloadModules ();
@@ -524,7 +522,7 @@ private:
 	BYTE *Chunks;
 	ScriptPtr *Scripts;
 	int NumScripts;
-	TArray<int> EventScripts;
+	TArray<int> EventScripts, KillScripts;
 	ScriptFunction *Functions;
 	ACSProfileInfo *FunctionProfileData;
 	int NumFunctions;
@@ -533,7 +531,20 @@ private:
 	ArrayInfo **Arrays;
 	int NumTotalArrays;
 	DWORD StringTable;
+	friend class DLevelScript;
+	// Invalidate the defining module, including writes through an import.
+	SDWORD &WriteMapVar(unsigned index)
+	{
+		SDWORD *value = MapVars[index];
+		(mapOwners[index] ? mapOwners[index] : this)->mapRefCount = -1;
+		return *value;
+	}
+	BoundsCheckingArray<SDWORD *, NUM_MAPVARS> MapVars;
 	SDWORD MapVarStore[NUM_MAPVARS];
+	FBehavior *mapOwners[NUM_MAPVARS]{};
+	bool mapLoaded = false;
+	mutable int mapRefCount = -1;
+	mutable int mapRefs[NUM_MAPVARS];
 	TArray<FBehavior *> Imports;
 	DWORD LibraryID;
 	char ModuleName[9];

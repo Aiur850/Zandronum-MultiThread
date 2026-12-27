@@ -152,12 +152,12 @@ static bool RotateSprite(const GLSprite &s)
 struct GLSprite::Quad
 {
 	Vector v1, v2, v3, v4;
-	bool rotate, outside;
+	bool outside;
 #ifdef ZAN_HAS_VULKAN
 	bool interpolate = false;
 #endif
 
-	void Prepare(const GLSprite &s, const Matrix3x4 *rotation)
+	template<class Bounds = GLSprite> void Prepare(const Bounds &s, const Matrix3x4 *rotation)
 	{
 		v1 = Vector(s.x1, s.z1, s.y1);
 		v2 = Vector(s.x2, s.z1, s.y2);
@@ -210,6 +210,106 @@ bool gl_GetSurfaceView(zanvk::SpriteView &view)
 }
 #endif
 
+#ifdef ZAN_HAS_VULKAN
+// Snapshot the projection inputs on the owner. Workers have no actor,
+// particle, material or GL context access, including during validation.
+static void PrepareSpriteQuads(const GLSprite *input, unsigned count,
+	const zanvk::SpriteView &view, std::vector<GLSprite::Quad> &quads)
+{
+	struct Bounds
+	{
+		float x1, x2, y1, y2, z1, z2;
+		bool model, rotate;
+	};
+	static std::vector<Bounds> geometry;
+	geometry.resize(count);
+	quads.resize(count);
+	for (unsigned i = 0; i < count; ++i)
+	{
+		const auto &s = input[i];
+		if (s.modelframe) geometry[i] = {0, 0, 0, 0, 0, 0, true, false};
+		else geometry[i] = {s.x1, s.x2, s.y1, s.y2, s.z1, s.z2, false, RotateSprite(s)};
+	}
+	const Matrix3x4 rotation = BillboardRotation();
+	constexpr unsigned chunk = 256;
+	auto *output = quads.data();
+	const auto *bounds = geometry.data();
+	GetRenderWorkers().Run((count + chunk - 1) / chunk, [&](size_t group)
+	{
+		const size_t end = std::min<size_t>((group + 1) * chunk, count);
+		for (size_t i = group * chunk; i < end; ++i)
+		{
+			auto &q = output[i];
+			if (bounds[i].model)
+			{
+				q.outside = false;
+				continue;
+			}
+			q.Prepare(bounds[i], bounds[i].rotate ? &rotation : nullptr);
+			q.outside = view.Outside(&q.v1[0], &q.v2[0], &q.v3[0], &q.v4[0]);
+		}
+	});
+
+	if (!r_render_validate) return;
+	const bool native = zanvk::Active();
+	for (unsigned i = 0; i < count; ++i)
+	{
+		auto &q = quads[i];
+		if (!input[i].modelframe)
+		{
+			GLSprite::Quad check;
+			check.Prepare(input[i], RotateSprite(input[i]) ? &rotation : nullptr);
+			if (check.v1 != q.v1 || check.v2 != q.v2 || check.v3 != q.v3 || check.v4 != q.v4 ||
+				q.outside != (native
+					? zanvk::OutsideSpriteView(&check.v1[0], &check.v2[0], &check.v3[0], &check.v4[0])
+					: view.Outside(&check.v1[0], &check.v2[0], &check.v3[0], &check.v4[0])))
+				I_FatalError("Parallel sprite preparation differs from serial projection");
+		}
+	}
+}
+#endif
+
+// Mixed particle/actor lists use the original sorted chain, including
+// ambiguous depth ties. Only the pure projection work can run ahead.
+bool GLDrawList::DrawSortedSnapshot()
+{
+#ifndef ZAN_HAS_VULKAN
+	return false;
+#else
+	static bool busy = false;
+	zanvk::SpriteView view;
+	if (busy || !sorted || sorted->left || sorted->right || !gl_GetSurfaceView(view)) return false;
+	struct Guard
+	{
+		Guard() { busy = true; }
+		~Guard() { busy = false; }
+	} guard;
+	static std::vector<GLSprite::Quad> quads;
+	PrepareSpriteQuads(&sprites[0], sprites.Size(), view, quads);
+	RenderSprite.Clock();
+	for (auto *node = sorted; node; node = node->equal)
+	{
+		const auto i = drawitems[node->itemindex].index;
+		if (!sprites[i].modelframe)
+		{
+			if (!quads[i].outside)
+				sprites[i].Draw(GLPASS_TRANSLUCENT, &quads[i]);
+			continue;
+		}
+		sprites[i].Draw(GLPASS_TRANSLUCENT);
+		zanvk::SpriteView after;
+		if (!gl_GetSurfaceView(after) || after.modelView != view.modelView || after.projection != view.projection)
+		{
+			RenderSprite.Unclock();
+			if (node->equal) DoDrawSorted(node->equal);
+			return true;
+		}
+	}
+	RenderSprite.Unclock();
+	return true;
+#endif
+}
+
 bool GLDrawList::DrawSpriteBatch()
 {
 #ifndef ZAN_HAS_VULKAN
@@ -234,7 +334,6 @@ bool GLDrawList::DrawSpriteBatch()
 	} guard;
 	static std::vector<GLSprite::Quad> quads;
 	static SpriteDepthOrder order;
-	quads.resize(count);
 	int low = input[0].depth, high = low;
 	for (unsigned i = 0; i < count; ++i)
 	{
@@ -242,7 +341,6 @@ bool GLDrawList::DrawSpriteBatch()
 		if (!s.actor || (i && s.index <= input[i-1].index)) return false;
 		low = (std::min)(low, s.depth);
 		high = (std::max)(high, s.depth);
-		quads[i].rotate = !s.modelframe && RotateSprite(s);
 	}
 	// Preserve the original sort fallback even if culling removes an extreme.
 	if (int64_t(high) - low > INT_MAX || int64_t(input[count-1].index) - input[0].index > INT_MAX)
@@ -252,41 +350,13 @@ bool GLDrawList::DrawSpriteBatch()
 
 	// Workers read only frozen coordinates and view matrices. All actor
 	// access, lighting, texture binding and submission stay on the owner.
-	const Matrix3x4 rotation = BillboardRotation();
-	constexpr unsigned chunk = 256;
+	PrepareSpriteQuads(input, count, view, quads);
 	auto *output = quads.data();
-	GetRenderWorkers().Run((count + chunk - 1) / chunk, [&](size_t group)
-	{
-		const size_t end = std::min<size_t>((group + 1) * chunk, count);
-		for (size_t i = group * chunk; i < end; ++i)
-		{
-			auto &q = output[i];
-			if (input[i].modelframe)
-			{
-				q.outside = false;
-				continue;
-			}
-			q.Prepare(input[i], q.rotate ? &rotation : nullptr);
-			q.outside = view.Outside(&q.v1[0], &q.v2[0], &q.v3[0], &q.v4[0]);
-		}
-	});
-
 	const bool ascending = (i_compatflags & COMPATF_SPRITESORT) != 0;
 	order.Clear();
 	for (unsigned i = 0; i < count; ++i)
 	{
 		auto &q = quads[i];
-		if (r_render_validate && !input[i].modelframe)
-		{
-			GLSprite::Quad check;
-			check.rotate = RotateSprite(input[i]);
-			check.Prepare(input[i], check.rotate ? &rotation : nullptr);
-			if (check.v1 != q.v1 || check.v2 != q.v2 || check.v3 != q.v3 || check.v4 != q.v4 ||
-				q.outside != (native
-					? zanvk::OutsideSpriteView(&check.v1[0], &check.v2[0], &check.v3[0], &check.v4[0])
-					: view.Outside(&check.v1[0], &check.v2[0], &check.v3[0], &check.v4[0])))
-				I_FatalError("Parallel sprite preparation differs from serial projection");
-		}
 		if (!q.outside) order.Add(i, input[i].depth, high);
 	}
 	order.Sort(ascending);

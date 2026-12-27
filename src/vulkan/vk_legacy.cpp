@@ -682,7 +682,11 @@ void APIENTRY TexParameterf(GLenum target,GLenum pname,GLfloat value)
 void APIENTRY TexImage2D(GLenum target,GLint level,GLint internal,GLsizei w,GLsizei h,GLint border,GLenum format,GLenum type,const void *data)
 {
     if(target!=GL_TEXTURE_2D || level || border || w<=0 || h<=0 || type!=GL_UNSIGNED_BYTE || (format!=GL_RGBA && format!=GL_RGB && format!=GL_ALPHA))throw std::invalid_argument("Unsupported scene texture upload");
-    auto &c=C();c.Flush();auto &t=*c.boundTextures[c.activeTexture].texture;
+    auto &c=C();
+    auto &t=*c.boundTextures[c.activeTexture].texture;
+    // Capture rejects uninitialized textures. No pending draw can read
+    // a first upload. Replacements must still drain users of the old image.
+    if (t.image) c.Flush();
     t.image=std::make_shared<Image>(c.device,w,h,VK_FORMAT_R8G8B8A8_UNORM,ImageUsage,VK_IMAGE_ASPECT_COLOR_BIT,t.mipmap?std::bit_width(unsigned(std::max(w,h))):1);
     std::vector<std::byte> pixels(size_t(w)*h*4);
     unsigned components=format==GL_RGBA?4:format==GL_RGB?3:1;

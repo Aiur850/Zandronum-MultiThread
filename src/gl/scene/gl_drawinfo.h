@@ -137,6 +137,7 @@ public:
 	void DoDraw(int pass, int index);
 	void DoDrawSorted(SortNode * node);
 	bool DrawSpriteBatch();
+	bool DrawSortedSnapshot();
 	void DrawSorted();
 	void Draw(int pass);
 	

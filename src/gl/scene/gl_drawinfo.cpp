@@ -806,6 +806,9 @@ void GLDrawList::DrawSorted()
 		MakeSortList();
 		sorted=DoSort(SortNodes[SortNodeStart]);
 	}
+	if (!walls.Size() && !flats.Size() && sprites.Size() == drawitems.Size() &&
+		sprites.Size() >= 1024 && r_threaded_render && DrawSortedSnapshot())
+		return;
 	DoDrawSorted(sorted);
 }
 

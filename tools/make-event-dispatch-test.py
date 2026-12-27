@@ -17,13 +17,16 @@ def body(source):
 index_start = current.index('\t// Preserve the final script order')
 index_end = current.index('\n\tif (Format == ACS_Old)', index_start)
 index_body = current[index_start:index_end]
+index_body = (index_body[:index_body.index('const int number')] +
+              index_body[index_body.index('if (Scripts[i].Type == SCRIPT_Event)'):])
+index_body = index_body[:index_body.index('if (EventScripts.Size())')]
 prefix = r'''
 #include <cassert>
 #include <vector>
 #include <random>
 #include <iostream>
 using WORD = unsigned short;
-constexpr int SCRIPT_Event=16, SCRIPT_Unloading=13, NETSTATE_SERVER=2, ACS_ALWAYS=1;
+constexpr int SCRIPT_Event=16, SCRIPT_Kill=17, SCRIPT_Unloading=13, NETSTATE_SERVER=2, ACS_ALWAYS=1;
 struct AActor {};
 struct ScriptPtr { int Number, Type, Flags; };
 template<class T> struct Array : std::vector<T> {
@@ -34,7 +37,7 @@ struct FBehavior {
     std::vector<ScriptPtr> storage;
     ScriptPtr* Scripts;
     int NumScripts;
-    Array<int> EventScripts;
+    Array<int> EventScripts, KillScripts;
     FBehavior(std::vector<ScriptPtr> values) : storage(values), Scripts(storage.data()), NumScripts(int(storage.size())) {
         int i;
 INDEX_BODY

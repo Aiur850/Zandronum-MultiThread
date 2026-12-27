@@ -954,10 +954,11 @@ static bool PIT_HasCandidate(const FBoundingBox &box, const FCheckPosition &tm, 
 			for (const auto &entry : bucket)
 			{
 				const AActor *other = entry.actor;
-				if (other == tm.thing) continue;
-				// Reject distant actors before loading their live flags. Probe
-				// both axes together, even for non-interacting effects. Wrap
-				// differences in fixed-point space and widen before taking abs.
+				// Most objects in a trail have no contact flags. Test that cache
+				// line before loading their positions. Read live flags every time.
+				if (!((other->flags & (MF_SOLID | MF_SPECIAL | MF_SHOOTABLE)) || (other->flags6 & MF6_TOUCHY)) ||
+					other == tm.thing || (other->flags2 & MF2_THRUACTORS)) continue;
+				// Wrap differences in fixed-point space and widen before taking abs.
 				const fixed_t radius = fixed_t(unsigned(other->radius) + unsigned(tm.thing->radius));
 				auto inside = [radius](fixed_t a, fixed_t b)
 				{
@@ -965,8 +966,7 @@ static bool PIT_HasCandidate(const FBoundingBox &box, const FCheckPosition &tm, 
 					return std::abs(static_cast<long long>(delta)) < radius;
 				};
 				if ((unsigned(inside(other->x, tm.x)) & unsigned(inside(other->y, tm.y))) &&
-					((other->flags & (MF_SOLID | MF_SPECIAL | MF_SHOOTABLE)) || (other->flags6 & MF6_TOUCHY)) &&
-					!(other->flags2 & MF2_THRUACTORS) && (!checkMissileHeight || !PIT_MissileClears(other, tm.thing)))
+					(!checkMissileHeight || !PIT_MissileClears(other, tm.thing)))
 					return true;
 			}
 		}
@@ -2081,6 +2081,81 @@ static inline void FinishOpenMove(AActor *a, fixed_t x, fixed_t y, subsector_t *
 	MoveToSectorHead(a, sec);
 }
 
+// Fast projectiles take many tiny equal steps between trail callbacks.
+// Prove the whole interval clear before touching the world. Any possible
+// contact, floor/ceiling impact or special replays the original microsteps.
+bool P_MoveFastRun(AActor *a, fixed_t dx, fixed_t dy, fixed_t dz, int steps)
+{
+	if (steps < 2 || steps > 256 || !CollisionGrid::cells || po_NumPolyobjs ||
+		(a->flags & (MF_MISSILE | MF_NOBLOCKMAP | MF_NOCLIP)) != (MF_MISSILE | MF_NOBLOCKMAP) ||
+		!CanMoveInOpenSpace(a) || (a->Sector->MoreFlags & SECF_UNDERWATER) ||
+		a->waterlevel || a->boomwaterlevel)
+		return false;
+
+	const auto *sec = a->Sector;
+	const SQWORD endX = a->x + SQWORD(dx) * steps, endY = a->y + SQWORD(dy) * steps;
+	const SQWORD endZ = a->z + SQWORD(dz) * steps;
+	const fixed_t floor = sec->floorplane.ZatPoint(a->x, a->y);
+	const fixed_t ceiling = sec->ceilingplane.ZatPoint(a->x, a->y);
+	if (a->z <= floor || endZ <= floor || SQWORD(ceiling) - floor > FIXED_MAX ||
+		SQWORD(ceiling) - a->z < a->height || ceiling - endZ < a->height ||
+		SQWORD(floor) - std::min<SQWORD>(a->z, endZ) > a->MaxStepHeight)
+		return false;
+
+	const SQWORD left = std::min<SQWORD>(a->x, endX) - a->radius;
+	const SQWORD right = std::max<SQWORD>(a->x, endX) + a->radius;
+	const SQWORD bottom = std::min<SQWORD>(a->y, endY) - a->radius;
+	const SQWORD top = std::max<SQWORD>(a->y, endY) + a->radius;
+	if (left < FIXED_MIN || bottom < FIXED_MIN || right > FIXED_MAX || top > FIXED_MAX ||
+		left < bmaporgx || bottom < bmaporgy || right - bmaporgx > FIXED_MAX || top - bmaporgy > FIXED_MAX ||
+		((right - bmaporgx) >> MAPBLOCKSHIFT) >= bmapwidth ||
+		((top - bmaporgy) >> MAPBLOCKSHIFT) >= bmapheight ||
+		right - left > MAPBLOCKSIZE || top - bottom > MAPBLOCKSIZE)
+		return false;
+
+	// The blockmap is live. Read each touched bucket once, even when a
+	// projectile would have revisited it dozens of times. Stale actor
+	// flags, sizes or positions must never survive from an earlier pass.
+	for (int y = int((bottom - bmaporgy) >> MAPBLOCKSHIFT); y <= (top - bmaporgy) >> MAPBLOCKSHIFT; ++y)
+	for (int x = int((left - bmaporgx) >> MAPBLOCKSHIFT); x <= (right - bmaporgx) >> MAPBLOCKSHIFT; ++x)
+	{
+		const int cell = y*bmapwidth+x;
+		const int *list = blockmaplump + blockmap[cell];
+		if (*list == -1 || list[1] != -1) return false;
+		for (const auto &entry : CollisionCandidates::actors[cell])
+		{
+			const AActor *b = entry.actor;
+			if (!((b->flags & (MF_SOLID | MF_SPECIAL | MF_SHOOTABLE)) || (b->flags6 & MF6_TOUCHY)) ||
+				((a->flags2 | b->flags2) & MF2_THRUACTORS))
+				continue;
+			if (b->radius < 0 || SQWORD(b->radius) + a->radius > FIXED_MAX ||
+				left - b->x < FIXED_MIN || right - b->x > FIXED_MAX ||
+				bottom - b->y < FIXED_MIN || top - b->y > FIXED_MAX)
+				return false;
+			if (left - b->radius < b->x && right + b->radius > b->x &&
+				bottom - b->radius < b->y && top + b->radius > b->y)
+				return false;
+		}
+	}
+	// Check every leaf. Even an empty block need not belong to one sector.
+	subsector_t *sub = nullptr;
+	fixed_t x = a->x, y = a->y;
+	for (int i = 0; i < steps; ++i)
+	{
+		x += dx;
+		y += dy;
+		sub = P_PointInSubsector(x, y);
+		if (sub->sector != sec) return false;
+	}
+	auto *render = nodes == gamenodes && subsectors == gamesubsectors && numnodes == numgamenodes
+		? sub : R_PointInSubsector(x, y);
+	validcount += 4u * steps;
+	a->BlockingMobj = nullptr;
+	FinishOpenMove(a, x, y, render, floor, ceiling);
+	a->z = fixed_t(endZ);
+	return true;
+}
+
 // P_XYMovement calls this only for MF_MISSILE | MF_NOBLOCKMAP with no
 // walk plane. Unlike visual effects, these can inflict damage. Prove that
 // every original substep is clear before changing any state. A possible
@@ -2162,6 +2237,14 @@ namespace
 	{
 		fixed_t x, y, radius;
 		subsector_t *game, *render;
+		fixed_t vx, vy;
+		fixed_t z, vz, nextZ;
+		void Advance()
+		{
+			x = fixed_t(unsigned(x) + unsigned(vx));
+			y = fixed_t(unsigned(y) + unsigned(vy));
+			nextZ = fixed_t(unsigned(z) + unsigned(vz));
+		}
 	};
 	std::vector<Endpoint> pendingMoves, preparedMoves;
 
@@ -2186,22 +2269,22 @@ namespace
 		q.render = RenderLeaf(q.x, q.y, q.game);
 	}
 
-	inline subsector_t *OpenDestination(AActor *a, fixed_t x, fixed_t y)
+	inline subsector_t *OpenDestination(AActor *a, fixed_t x, fixed_t y, fixed_t *z = nullptr)
 	{
 		const unsigned index = a->moveHint;
-		// Bound temporary storage to 16 MiB across both buffers on x64.
+		const auto *cached = index < preparedMoves.size() ? &preparedMoves[index] : nullptr;
+		if (z)
+			*z = cached && cached->z == a->z && cached->vz == a->velz ? cached->nextZ :
+				fixed_t(unsigned(a->z) + unsigned(a->velz));
+		// Cap speculative entries independently of the live actor count.
 		if (pendingMoves.size() < 262144)
 		{
 			a->moveHint = unsigned(pendingMoves.size());
-			pendingMoves.push_back({fixed_t(unsigned(x) + unsigned(a->velx)),
-				fixed_t(unsigned(y) + unsigned(a->vely)), a->radius, nullptr, nullptr});
+			pendingMoves.push_back({x, y, a->radius, nullptr, nullptr, a->velx, a->vely,
+				z ? *z : 0, z ? a->velz : 0});
 		}
-		if (index < preparedMoves.size())
-		{
-			const auto &q = preparedMoves[index];
-			if (q.x == x && q.y == y && q.radius == a->radius)
-				return q.game && q.game->sector == a->Sector ? q.render : nullptr;
-		}
+		if (cached && cached->x == x && cached->y == y && cached->radius == a->radius)
+			return cached->game && cached->game->sector == a->Sector ? cached->render : nullptr;
 		Endpoint q{x, y, a->radius, nullptr, nullptr};
 		ResolveMove(q);
 		return q.game && q.game->sector == a->Sector ? q.render : nullptr;
@@ -2233,7 +2316,10 @@ void P_PrepareMoves()
 	{
 		const size_t end = std::min(count, (group + 1) * stride);
 		for (size_t i = group * stride; i < end; ++i)
+		{
+			moves[i].Advance();
 			ResolveMove(moves[i]);
+		}
 	}, RenderWorkers::Task::Movement);
 }
 
@@ -2251,14 +2337,15 @@ bool P_MoveNonInteractive(AActor *a)
 
 	const fixed_t x = fixed_t(unsigned(a->x) + unsigned(a->velx));
 	const fixed_t y = fixed_t(unsigned(a->y) + unsigned(a->vely));
-	subsector_t *render = OpenDestination(a, x, y);
+	fixed_t z;
+	subsector_t *render = OpenDestination(a, x, y, &z);
 	if (!render)
 		return false;
 
 	++validcount;
 	a->x = x;
 	a->y = y;
-	a->z = fixed_t(unsigned(a->z) + unsigned(a->velz));
+	a->z = z;
 	a->subsector = render;
 	MoveToSectorHead(a, a->Sector);
 	return true;

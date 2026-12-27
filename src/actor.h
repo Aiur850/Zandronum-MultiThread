@@ -995,6 +995,7 @@ public:
 	unsigned moveHint = 0;
 	struct sector_t	*floorsector;
 	FTextureID		floorpic;			// contacted sec floorpic
+	unsigned visualHint = 0;	// Unserialized hint, checked against live inputs.
 	struct sector_t	*ceilingsector;
 	FTextureID		ceilingpic;			// contacted sec ceilingpic
 	fixed_t			radius, height;		// for movement checking

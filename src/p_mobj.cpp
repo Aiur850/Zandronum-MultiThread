@@ -4621,7 +4621,7 @@ void AActor::Tick ()
 				return;
 			}
 
-			const bool advanced = (flags5 & MF5_NOINTERACTION) && P_AdvanceVisualLoop(this);
+			const bool advanced = P_AdvanceVisualLoop(this);
 			if (!advanced && !SetState(state->GetNextState()))
 				return; 		// freed itself
 		}

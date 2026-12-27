@@ -26,6 +26,8 @@
 #include "r_state.h"
 
 #include "stats.h"
+#include "collision_grid.h"
+#include "render_workers.h"
 
 static FRandom pr_botchecksight ("BotCheckSight");
 static FRandom pr_checksight ("CheckSight");
@@ -41,6 +43,56 @@ This uses specialized forms of the maputils routines for optimized performance
 */
 
 // Performance meters
+// All possible target rectangles share one summed-area table. Include
+// every linedef, even a two-sided line whose opening can change mid-tic.
+// No actor, door, REJECT, water, or 3D-floor decision is cached here.
+namespace
+{
+	std::vector<unsigned> sightGrid;
+
+	inline bool EmptySightRectangle(int x1, int y1, int x2, int y2)
+	{
+		if (sightGrid.empty() || po_NumPolyobjs) return false;
+		if (x1 > x2) std::swap(x1, x2);
+		if (y1 > y2) std::swap(y1, y2);
+		const unsigned *lo = sightGrid.data() + y1 * (bmapwidth + 1);
+		const unsigned *hi = sightGrid.data() + (y2 + 1) * (bmapwidth + 1);
+		return hi[x2+1] - hi[x1] == lo[x2+1] - lo[x1];
+	}
+}
+
+void P_ClearSightGrid()
+{
+	sightGrid.clear();
+}
+
+void P_BuildSightGrid()
+{
+	P_ClearSightGrid();
+	if (!CollisionGrid::cells || po_NumPolyobjs) return;
+	const int w = bmapwidth, h = bmapheight, stride = w + 1;
+	sightGrid.assign(stride * (h + 1), 0);
+	unsigned *grid = sightGrid.data() + stride + 1;
+	const auto *cells = CollisionGrid::cells;
+	auto &workers = GetRenderWorkers();
+	workers.Run((h + 15) / 16, [=](size_t group)
+	{
+		for (int y = int(group)*16; y < h && y < int(group+1)*16; ++y)
+		{
+			unsigned occupied = 0;
+			for (int x = 0; x < w; ++x)
+				grid[y*stride+x] = occupied += cells[y*w+x] != 0;
+		}
+	}, RenderWorkers::Task::Movement);
+	workers.Run((w + 31) / 32, [=](size_t group)
+	{
+		const int end = std::min(w, int(group+1)*32);
+		for (int y = 1; y < h; ++y)
+			for (int x = int(group)*32; x < end; ++x)
+				grid[y*stride+x] += grid[(y-1)*stride+x];
+	}, RenderWorkers::Task::Movement);
+}
+
 static int sightcounts[6];
 static cycle_t SightCycles;
 static cycle_t MaxSightCycles;
@@ -508,6 +560,14 @@ bool SightCheck::P_SightPathTraverse (fixed_t x1, fixed_t y1, fixed_t x2, fixed_
 	if (xt1<0 || yt1<0 || xt1>=bmapwidth || yt1>=bmapheight
 	||  xt2<0 || yt2<0 || xt2>=bmapwidth || yt2>=bmapheight)
 		return false;
+
+	// The block walk is monotone, including both neighbors at corners.
+	// Even with no intercepts the final sector may contain a 3D floor.
+	if (EmptySightRectangle(xt1, yt1, xt2, yt2))
+	{
+		++sightcounts[2];
+		return P_SightTraverseIntercepts();
+	}
 
 	if (xt2 > xt1)
 	{
