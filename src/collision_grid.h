@@ -8,7 +8,10 @@
 #include "p_local.h"
 
 bool P_MoveOpenMissile(AActor *a, fixed_t dx, fixed_t dy, int steps);
-bool P_MoveLocalEffect(AActor *a, fixed_t x, fixed_t y);
+bool P_MoveUnblockedMissile(AActor *a, fixed_t x, fixed_t y);
+bool P_MoveNonInteractive(AActor *a);
+void P_PrepareMoves();
+void P_ClearMoves();
 
 namespace CollisionCandidates
 {

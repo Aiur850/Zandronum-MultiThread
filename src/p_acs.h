@@ -1050,6 +1050,7 @@ public:
 
 	DLevelScript *GetNext() const { return next; }
 
+	bool CollectLocalStringRefs(int *refs, unsigned &count, unsigned capacity) const;
 	void MarkLocalVarStrings() const
 	{
 		GlobalACSStrings.MarkStringArray(localvars, numlocalvars);

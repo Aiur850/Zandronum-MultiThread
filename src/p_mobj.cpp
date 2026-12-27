@@ -2261,9 +2261,9 @@ fixed_t P_XYMovement (AActor *mo, fixed_t scrollx, fixed_t scrolly)
 	// and not just the first one.
 	pushtime++;
 
-	if (steps > 1 && !walkplane && !(mo->NetworkFlags & NETFL_CLIENTSIDEONLY) &&
+	if (steps > 1 && !walkplane &&
 		(mo->flags & (MF_NOBLOCKMAP | MF_MISSILE)) == (MF_NOBLOCKMAP | MF_MISSILE) &&
-		NETWORK_InClientMode() && P_MoveOpenMissile(mo, xmove, ymove, steps))
+		P_MoveOpenMissile(mo, xmove, ymove, steps))
 	{
 		if (i_compatflags & COMPATF_WALLRUN) pushtime += steps;
 		return oldfloorz;
@@ -2289,9 +2289,9 @@ fixed_t P_XYMovement (AActor *mo, fixed_t scrollx, fixed_t scrolly)
 			ptryy = starty + Scale(ymove, step, steps);
 		}
 
-		if (!walkplane && (mo->NetworkFlags & NETFL_CLIENTSIDEONLY) &&
+		if (!walkplane &&
 			(mo->flags & (MF_NOBLOCKMAP | MF_MISSILE)) == (MF_NOBLOCKMAP | MF_MISSILE) &&
-			P_MoveLocalEffect(mo, ptryx, ptryy))
+			P_MoveUnblockedMissile(mo, ptryx, ptryy))
 			continue;
 
 /*		if (mo->player)
@@ -4083,13 +4083,16 @@ void AActor::Tick ()
 			}
 		}
 
-		UnlinkFromWorld ();
-		flags |= MF_NOBLOCKMAP;
+		if (!P_MoveNonInteractive(this))
+		{
+			UnlinkFromWorld ();
+			flags |= MF_NOBLOCKMAP;
 
-		x += velx;
-		y += vely;
-		z += velz;
-		LinkToWorld ();
+			x += velx;
+			y += vely;
+			z += velz;
+			LinkToWorld ();
+		}
 	}
 	else
 	{
@@ -4618,7 +4621,8 @@ void AActor::Tick ()
 				return;
 			}
 
-			if (!SetState(state->GetNextState()))
+			const bool advanced = (flags5 & MF5_NOINTERACTION) && P_AdvanceVisualLoop(this);
+			if (!advanced && !SetState(state->GetNextState()))
 				return; 		// freed itself
 		}
 	}

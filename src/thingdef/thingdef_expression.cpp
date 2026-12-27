@@ -2764,17 +2764,105 @@ ExpVal FxMultiNameState::EvalExpression (AActor *self)
 //
 //==========================================================================
 
+// Recognize the resolved expression, never the mod or the actor name.
+// Reading a foreign object, evaluating a script or consuming a random
+// number must go through the original actions.
+bool FxClassMember::IsScaleX() const
+{
+	return !AddressRequested && classx->IsSelf() && membervar->ValueType.Type == VAL_Fixed &&
+		membervar->offset == myoffsetof(AActor, scaleX);
+}
+
+bool FxAddSub::ScaleOffset(double &delta) const
+{
+	if (ValueType != VAL_Float || (Operator != '+' && Operator != '-') ||
+		!left->IsScaleX() || !right->isConstant())
+		return false;
+
+	const double amount = right->EvalExpression(nullptr).GetFloat();
+	delta = Operator == '+' ? amount : -amount;
+	return delta >= -1 && delta <= 1;
+}
+
+DECLARE_ACTION_PARAMS(A_FadeOut)
+DECLARE_ACTION_PARAMS(A_SetScale)
+
+namespace
+{
+	// One verified program shared by all instances of this state. State
+	// definitions and their resolved arguments are immutable during play.
+	struct VisualLoop
+	{
+		const FState *state;
+		double delta;
+		fixed_t fade;
+
+		bool Compile(const FState *f)
+		{
+			const FState *s = f->NextState;
+			if (!s || s->NextState != f || s->ActionFunc != AFP_A_SetScale ||
+				s->Tics != 0 || f->Tics != 1 || f->Fast || f->Slow || s->Fast || s->Slow ||
+				f->TicRange || s->TicRange || f->NoDelay || s->NoDelay || f->Light || s->Light ||
+				!KeepsFrame(f) || !KeepsFrame(s) || f->ParameterIndex < 1 || s->ParameterIndex < 1)
+				return false;
+
+			const int i = f->ParameterIndex - 1, j = s->ParameterIndex - 1;
+			auto *amount = StateParams.Get(i);
+			auto *remove = StateParams.Get(i+1);
+			auto *scale = StateParams.Get(j);
+			auto *y = StateParams.Get(j+1);
+			if (!amount || !amount->isConstant() || (remove && !remove->isConstant()) ||
+				!scale || (y && !y->isConstant()) || EvalExpressionFix(j+1, nullptr) != 0 ||
+				!scale->ScaleOffset(delta))
+				return false;
+			fade = EvalExpressionFix(i, nullptr);
+			return fade > 0;
+		}
+
+		static bool KeepsFrame(const FState *s)
+		{
+			return s->sprite == SPR_FIXED || (s->sprite == SPR_NOCHANGE && s->GetSameFrame());
+		}
+	};
+	VisualLoop visualLoops[32]{};
+}
+
+bool P_AdvanceVisualLoop(AActor *a)
+{
+	const auto *f = a->state;
+	if (f->ActionFunc != AFP_A_FadeOut || !(a->NetworkFlags & NETFL_CLIENTSIDEONLY) ||
+		a->NetID || a->player || a->lightassociations || (a->ObjectFlags & OF_EuthanizeMe))
+		return false;
+
+	auto &loop = visualLoops[(size_t(f) >> 4) % countof(visualLoops)];
+	if (loop.state != f)
+	{
+		loop.state = f;
+		if (!loop.Compile(f))
+			loop.fade = 0;
+	}
+	// Leave the final fade, including all removal logic, to SetState.
+	if (!loop.fade || a->alpha <= loop.fade)
+		return false;
+	const double scale = (double(a->scaleX) / FRACUNIT + loop.delta) * FRACUNIT;
+	if (scale < FIXED_MIN || scale > FIXED_MAX)
+		return false;
+
+	// Zero-tic scale then one-tic fade. There is no callback between them.
+	// Keep both writes at the actor's original turn and retain its identity.
+	a->scaleX = a->scaleY = fixed_t(scale);
+	a->renderflags = (a->renderflags & ~RF_FULLBRIGHT) | f->GetFullbright();
+	a->RenderStyle.Flags &= ~STYLEF_Alpha1;
+	a->alpha -= loop.fade;
+	a->tics = 1;
+	return true;
+}
+
 FStateExpressions StateParams;
-
-
-//==========================================================================
-//
-//
-//
-//==========================================================================
 
 void FStateExpressions::Clear()
 {
+	for (auto &loop : visualLoops) loop = {};
 	for(unsigned i=0; i<Size(); i++)
 	{
 		if (expressions[i].expr != NULL && !expressions[i].cloned)

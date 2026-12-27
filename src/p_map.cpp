@@ -1,4 +1,5 @@
 #include "play_profile.h"
+#include "render_workers.h"
 #include "actor_profile.h"
 // Emacs style mode select	 -*- C++ -*- 
 //-----------------------------------------------------------------------------
@@ -884,6 +885,39 @@ bool PIT_CheckLine(line_t *ld, FCheckPosition &tm)
 //
 //==========================================================================
 
+// PIT_CheckThing returns before any hit action for ordinary missiles over
+// or under the target. Exclude earlier branches that can write state, e.g.
+// blasts, touchy objects, species resolution and DONTOVERLAP. An uncertain
+// contact restarts the entire ordered scan, including any previous overlaps.
+static inline bool PIT_MissileClears(const AActor *other, AActor *a)
+{
+	if (!(a->flags & MF_MISSILE) || (a->flags & (MF_SOLID | MF_SKULLFLY)) ||
+		(a->flags2 & MF2_BLASTED) || (a->flags3 & MF3_DONTOVERLAP) ||
+		(a->flags6 & (MF6_THRUSPECIES | MF6_MTHRUSPECIES)) || a->player)
+		return false;
+
+	// An ordinary target read may clear a pending GC reference. Let the
+	// ordered path perform that read at its original point.
+	const auto *target = *&a->target; // TObjPtr::operator& bypasses the read barrier.
+	if ((target && (target->ObjectFlags & OF_EuthanizeMe)) ||
+		((zadmflags & ZADF_SHOOT_THROUGH_ALLIES) && (other->player || (target && target->player))))
+		return false;
+
+	if ((other->flags2 & MF2_NONSHOOTABLE) ||
+		((a->BounceFlags & BOUNCE_Actors) && a->Damage == 0 &&
+			(!(other->flags & MF_SOLID) || target == other)))
+		return true;
+	const int pass = other->projectilepassheight;
+	const SQWORD height = pass > 0 ? pass :
+		(pass < 0 && (i_compatflags & COMPATF_MISSILECLIP) ? -SQWORD(pass) : other->height);
+	const SQWORD top = SQWORD(other->z) + height;
+	const SQWORD missileTop = SQWORD(a->z) + a->height;
+	if (height > FIXED_MAX || top > FIXED_MAX || top < FIXED_MIN ||
+		missileTop > FIXED_MAX || missileTop < FIXED_MIN)
+		return false;
+	return a->z > top || missileTop < other->z;
+}
+
 // The blockmap may contain many non-interacting effects. Keep this test
 // free of callbacks and read the current flags on every encounter.
 static inline bool PIT_MayTouch(const AActor *thing, const FCheckPosition &tm)
@@ -900,7 +934,7 @@ static inline bool PIT_MayTouch(const AActor *thing, const FCheckPosition &tm)
 // A negative query needs no visited-actor set. Duplicate block entries are
 // harmless until the first possible contact. On a hit restart the original
 // iterator, so pickups, movement and nested callbacks see the same order.
-static bool PIT_HasCandidate(const FBoundingBox &box, const FCheckPosition &tm)
+static bool PIT_HasCandidate(const FBoundingBox &box, const FCheckPosition &tm, bool checkMissileHeight = false)
 {
 	if (tm.thing->flags2 & MF2_THRUACTORS)
 		return false;
@@ -932,7 +966,7 @@ static bool PIT_HasCandidate(const FBoundingBox &box, const FCheckPosition &tm)
 				};
 				if ((unsigned(inside(other->x, tm.x)) & unsigned(inside(other->y, tm.y))) &&
 					((other->flags & (MF_SOLID | MF_SPECIAL | MF_SHOOTABLE)) || (other->flags6 & MF6_TOUCHY)) &&
-					!(other->flags2 & MF2_THRUACTORS))
+					!(other->flags2 & MF2_THRUACTORS) && (!checkMissileHeight || !PIT_MissileClears(other, tm.thing)))
 					return true;
 			}
 		}
@@ -1545,7 +1579,7 @@ static bool P_CheckPositionImpl(AActor *thing, fixed_t x, fixed_t y, FCheckPosit
 	tm.stepthing = NULL;
 	FBoundingBox box(x, y, thing->radius);
 
-	if (PIT_HasCandidate(box, tm))
+	if (PIT_HasCandidate(box, tm, true))
 	{
 		FBlockThingsIterator it2(box);
 		AActor *th;
@@ -2007,7 +2041,7 @@ static bool RelinkInEmptyBlock(AActor *a, fixed_t x, fixed_t y, subsector_t *des
 
 // Both shortcuts require a single flat sector contact and no block links.
 // A same-sector move without a heightsec never triggers a sector action.
-static inline bool CanMoveInOpenSpace(const AActor *a, bool localEffect)
+static inline bool CanMoveInOpenSpace(const AActor *a)
 {
 	if (a->player ||
 		!a->sprev || a->sprev == reinterpret_cast<AActor **>(0xBeefCafe) ||
@@ -2020,7 +2054,7 @@ static inline bool CanMoveInOpenSpace(const AActor *a, bool localEffect)
 		return false;
 
 	sector_t *sec = a->Sector;
-	if (sec != a->touching_sectorlist->m_sector || sec->heightsec || (localEffect && sec->SecActTarget) ||
+	if (sec != a->touching_sectorlist->m_sector || sec->heightsec ||
 		(sec->floorplane.a | sec->floorplane.b | sec->ceilingplane.a | sec->ceilingplane.b) ||
 		sec->e->XFloor.ffloors.Size())
 		return false;
@@ -2028,7 +2062,7 @@ static inline bool CanMoveInOpenSpace(const AActor *a, bool localEffect)
 	return true;
 }
 
-static inline void FinishOpenMove(AActor *a, fixed_t x, fixed_t y, subsector_t *sub,
+static inline void FinishOpenMove(AActor *a, fixed_t x, fixed_t y, subsector_t *render,
 	fixed_t floor, fixed_t ceiling)
 {
 	sector_t *sec = a->Sector;
@@ -2042,8 +2076,7 @@ static inline void FinishOpenMove(AActor *a, fixed_t x, fixed_t y, subsector_t *
 	a->floorsector = a->ceilingsector = sec;
 	a->floorpic = sec->GetTexture(sector_t::floor);
 	a->ceilingpic = sec->GetTexture(sector_t::ceiling);
-	a->subsector = nodes == gamenodes && subsectors == gamesubsectors && numnodes == numgamenodes
-		? sub : R_PointInSubsector(x, y);
+	a->subsector = render;
 
 	MoveToSectorHead(a, sec);
 }
@@ -2054,7 +2087,7 @@ static inline void FinishOpenMove(AActor *a, fixed_t x, fixed_t y, subsector_t *
 // contact anywhere replays the whole movement through P_TryMove.
 bool P_MoveOpenMissile(AActor *a, fixed_t dx, fixed_t dy, int steps)
 {
-	if (steps <= 0 || po_NumPolyobjs || (a->flags & MF_NOCLIP) || !CanMoveInOpenSpace(a, false))
+	if (steps <= 0 || po_NumPolyobjs || (a->flags & MF_NOCLIP) || !CanMoveInOpenSpace(a))
 		return false;
 
 	// Scale interpolates monotonically. Reject any sweep where a center,
@@ -2099,7 +2132,7 @@ bool P_MoveOpenMissile(AActor *a, fixed_t dx, fixed_t dy, int steps)
 			if (*list == -1 || list[1] != -1)
 				return false;
 			for (const auto &entry : CollisionCandidates::actors[index])
-				if (PIT_MayTouch(entry.actor, probe))
+				if (PIT_MayTouch(entry.actor, probe) && !PIT_MissileClears(entry.actor, a))
 					return false;
 		}
 
@@ -2114,23 +2147,133 @@ bool P_MoveOpenMissile(AActor *a, fixed_t dx, fixed_t dy, int steps)
 	// Preserve both position stamps, the line scan and the sector scan.
 	validcount += 4u * steps;
 	a->BlockingMobj = nullptr;
-	FinishOpenMove(a, probe.x, probe.y, sub, floor, ceiling);
+	subsector_t *render = nodes == gamenodes && subsectors == gamesubsectors && numnodes == numgamenodes
+		? sub : R_PointInSubsector(probe.x, probe.y);
+	FinishOpenMove(a, probe.x, probe.y, render, floor, ceiling);
 	return true;
 }
 
-// Local visual effects may also use the conservative line bounds grid.
-bool P_MoveLocalEffect(AActor *a, fixed_t x, fixed_t y)
+// Predict the next endpoints while the current movement data is hot.
+// Never keep a reference to an actor: it can die or change class before
+// the next tic. A stale slot is just a miss, even after a save/load.
+namespace
 {
-	if (!CollisionGrid::cells || a->NetID || a->Damage || !CanMoveInOpenSpace(a, true))
+	struct Endpoint
+	{
+		fixed_t x, y, radius;
+		subsector_t *game, *render;
+	};
+	std::vector<Endpoint> pendingMoves, preparedMoves;
+
+	inline subsector_t *RenderLeaf(fixed_t x, fixed_t y, subsector_t *sub)
+	{
+		return nodes == gamenodes && subsectors == gamesubsectors && numnodes == numgamenodes
+			? sub : R_PointInSubsector(x, y);
+	}
+
+	inline void ResolveMove(Endpoint &q)
+	{
+		// Speculative fixed-point endpoints can wrap even if the actor
+		// never makes this move. Reject them before constructing the box.
+		if (q.radius < 0 || q.x < FIXED_MIN + q.radius || q.y < FIXED_MIN + q.radius ||
+			q.x > FIXED_MAX - q.radius || q.y > FIXED_MAX - q.radius ||
+			CollisionGrid::MayCross(FBoundingBox(q.x, q.y, q.radius)))
+		{
+			q.game = q.render = nullptr;
+			return;
+		}
+		q.game = P_PointInSubsector(q.x, q.y);
+		q.render = RenderLeaf(q.x, q.y, q.game);
+	}
+
+	inline subsector_t *OpenDestination(AActor *a, fixed_t x, fixed_t y)
+	{
+		const unsigned index = a->moveHint;
+		// Bound temporary storage to 16 MiB across both buffers on x64.
+		if (pendingMoves.size() < 262144)
+		{
+			a->moveHint = unsigned(pendingMoves.size());
+			pendingMoves.push_back({fixed_t(unsigned(x) + unsigned(a->velx)),
+				fixed_t(unsigned(y) + unsigned(a->vely)), a->radius, nullptr, nullptr});
+		}
+		if (index < preparedMoves.size())
+		{
+			const auto &q = preparedMoves[index];
+			if (q.x == x && q.y == y && q.radius == a->radius)
+				return q.game && q.game->sector == a->Sector ? q.render : nullptr;
+		}
+		Endpoint q{x, y, a->radius, nullptr, nullptr};
+		ResolveMove(q);
+		return q.game && q.game->sector == a->Sector ? q.render : nullptr;
+	}
+}
+
+void P_ClearMoves()
+{
+	pendingMoves.clear();
+	preparedMoves.clear();
+}
+
+void P_PrepareMoves()
+{
+	preparedMoves.swap(pendingMoves);
+	pendingMoves.clear();
+	const size_t count = preparedMoves.size();
+	if (count < 2048 || !CollisionGrid::cells)
+	{
+		preparedMoves.clear();
+		return;
+	}
+	// Synchronous fork/join. The owner holds the map fixed. The workers
+	// touch scalar inputs, disjoint results, and immutable BSP/line grids.
+	// Live actor/height checks and list promotions happen later in Tick.
+	constexpr size_t stride = 256;
+	auto *moves = preparedMoves.data();
+	GetRenderWorkers().Run((count + stride - 1) / stride, [=](size_t group)
+	{
+		const size_t end = std::min(count, (group + 1) * stride);
+		for (size_t i = group * stride; i < end; ++i)
+			ResolveMove(moves[i]);
+	}, RenderWorkers::Task::Movement);
+}
+
+// MF5_NOINTERACTION normally unlinks, adds velocity and links again.
+// Preserve the same list order and visit stamp when no links can change.
+// State actions (including fading, resizing and destruction) still run.
+bool P_MoveNonInteractive(AActor *a)
+{
+	if (!CollisionGrid::cells || (a->flags & (MF_NOBLOCKMAP | MF_NOSECTOR)) != MF_NOBLOCKMAP ||
+		a->BlockNode || !a->sprev || a->sprev == reinterpret_cast<AActor **>(0xBeefCafe) ||
+		!a->Sector || sector_list || !a->touching_sectorlist || a->touching_sectorlist->m_tnext ||
+		a->touching_sectorlist->m_sector != a->Sector || a->touching_sectorlist->m_thing != a ||
+		a->radius < 0)
+		return false;
+
+	const fixed_t x = fixed_t(unsigned(a->x) + unsigned(a->velx));
+	const fixed_t y = fixed_t(unsigned(a->y) + unsigned(a->vely));
+	subsector_t *render = OpenDestination(a, x, y);
+	if (!render)
+		return false;
+
+	++validcount;
+	a->x = x;
+	a->y = y;
+	a->z = fixed_t(unsigned(a->z) + unsigned(a->velz));
+	a->subsector = render;
+	MoveToSectorHead(a, a->Sector);
+	return true;
+}
+
+// One original missile substep. Even a zero-damage projectile can activate
+// scripts. Reject any possible line or live actor contact before committing.
+bool P_MoveUnblockedMissile(AActor *a, fixed_t x, fixed_t y)
+{
+	if (!CollisionGrid::cells || !CanMoveInOpenSpace(a))
 		return false;
 
 	sector_t *sec = a->Sector;
-	const FBoundingBox box(x, y, a->radius);
-	if (CollisionGrid::MayCross(box))
-		return false;
-
-	subsector_t *sub = P_PointInSubsector(x, y);
-	if (sub->sector != sec)
+	subsector_t *render = OpenDestination(a, x, y);
+	if (!render)
 		return false;
 
 	const fixed_t floor = sec->floorplane.ZatPoint(x, y);
@@ -2138,14 +2281,14 @@ bool P_MoveLocalEffect(AActor *a, fixed_t x, fixed_t y)
 	const bool clip = !(a->flags & MF_NOCLIP);
 	if (clip)
 	{
-		if (a->z < floor || ceiling - floor < a->height || ceiling - a->z < a->height ||
-			floor - a->z > a->MaxStepHeight)
+		if (a->z < floor || SQWORD(ceiling) - floor > FIXED_MAX ||
+			SQWORD(ceiling) - a->z < a->height || SQWORD(floor) - a->z > a->MaxStepHeight)
 			return false;
 		FCheckPosition probe;
 		probe.thing = a;
 		probe.x = x;
 		probe.y = y;
-		if (PIT_HasCandidate(box, probe))
+		if (PIT_HasCandidate(FBoundingBox(x, y, a->radius), probe, true))
 			return false;
 		a->BlockingMobj = nullptr;
 	}
@@ -2153,7 +2296,7 @@ bool P_MoveLocalEffect(AActor *a, fixed_t x, fixed_t y)
 	// The regular no-contact path increments the visit stamp for the
 	// position check, the optional line scan and the sector link.
 	validcount += clip ? 4 : 2;
-	FinishOpenMove(a, x, y, sub, floor, ceiling);
+	FinishOpenMove(a, x, y, render, floor, ceiling);
 	return true;
 }
 

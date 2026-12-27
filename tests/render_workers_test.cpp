@@ -16,6 +16,17 @@ int main()
             pool.Run(values.size(), [&](size_t i) { values[i] = repeat + int(i); });
             for (size_t i = 0; i < values.size(); ++i) assert(values[i] == repeat + int(i));
         }
+        PlayProfile::Begin();
+        pool.Run(values.size(), [](size_t) {}, RenderWorkers::Task::Movement);
+        pool.Run(values.size(), [](size_t) {});
+        PlayProfile::End();
+        std::array<unsigned, PlayProfile::MetricCount> samples{};
+        for (auto &row : PlayProfile::Read().rows) samples[row.metric] += unsigned(row.stats.samples);
+        using namespace PlayProfile;
+        assert(samples[MoveBatch] == 1 && samples[RenderBatch] == 1);
+        assert(samples[MoveConsume] == (workers ? workers + 1 : 0));
+        assert(samples[RenderConsume] == samples[MoveConsume]);
+        assert(samples[MoveWait] == (workers ? 1u : 0u) && samples[RenderWait] == samples[MoveWait]);
         pool.Run(0, [](size_t) { assert(false); });
         bool caught = false;
         try { pool.Run(10, [](size_t i) { if (i == 0) throw std::runtime_error("expected"); }); }

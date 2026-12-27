@@ -143,6 +143,7 @@ public:
 };
 
 extern FStateExpressions StateParams;
+bool P_AdvanceVisualLoop(AActor *actor);
 
 
 //==========================================================================

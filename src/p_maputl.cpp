@@ -849,6 +849,7 @@ void FBlockThingsIterator::ClearHash()
 	clearbuf(Buckets, countof(Buckets), -1);
 	NumFixedHash = 0;
 	DynHash.Clear();
+	LargeBuckets.Clear();
 }
 
 //===========================================================================
@@ -927,9 +928,15 @@ AActor *FBlockThingsIterator::Next(bool centeronly)
 			{
 				// Fold higher address bits into the bucket index so aligned actor
 				// allocations do not concentrate in a subset of the buckets.
-				const size_t address = reinterpret_cast<size_t>(me);
-				size_t hash = ((address >> 3) ^ (address >> 8)) % countof(Buckets);
-				for (i = Buckets[hash]; i >= 0; )
+				const auto bucket = [](const AActor *actor, size_t mask)
+				{
+					const size_t address = reinterpret_cast<size_t>(actor);
+					return ((address >> 3) ^ (address >> 8)) & mask;
+				};
+				int *table = LargeBuckets.Size() ? &LargeBuckets[0] : Buckets;
+				const unsigned size = LargeBuckets.Size() ? LargeBuckets.Size() : countof(Buckets);
+				size_t hash = bucket(me, size - 1);
+				for (i = table[hash]; i >= 0; )
 				{
 					if (ActorProfile::enabled) ++ActorProfile::hashProbes;
 					entry = GetHashEntry(i);
@@ -955,10 +962,30 @@ AActor *FBlockThingsIterator::Next(bool centeronly)
 							if (ActorProfile::enabled) ++ActorProfile::hashOverflow;
 							DynHash.Grow(50);
 						}
+						// Wide radius searches can encounter thousands of actors.
+						// Rebuild only the private visited set, never the block
+						// lists that determine traversal and callback order.
+						const unsigned used = countof(FixedHash) + DynHash.Size();
+						if (used == size * 2 && size < (1u << 20))
+						{
+							const unsigned larger = size * 8;
+							LargeBuckets.Clear();
+							LargeBuckets.Reserve(larger);
+							table = &LargeBuckets[0];
+							clearbuf(table, larger, -1);
+							for (unsigned j = 0; j < used; ++j)
+							{
+								HashEntry *old = GetHashEntry(j);
+								const size_t h = bucket(old->Actor, larger - 1);
+								old->Next = table[h];
+								table[h] = j;
+							}
+							hash = bucket(me, larger - 1);
+						}
 						i = DynHash.Reserve(1);
 						entry = &DynHash[i];
-						entry->Next = Buckets[hash];
-						Buckets[hash] = i + countof(FixedHash);
+						entry->Next = table[hash];
+						table[hash] = i + countof(FixedHash);
 					}
 					entry->Actor = me;
 					return me;

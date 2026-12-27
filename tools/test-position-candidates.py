@@ -25,13 +25,13 @@ def fixture(root):
     grid = (root / 'src/collision_grid.h').read_text(encoding='latin1')
     buckets = (part(grid, 'namespace CollisionCandidates', 'namespace CollisionGrid') +
                'namespace CollisionCandidates { Bucket storage[16]; Bucket *actors = storage; }')
-    assert 'if (PIT_HasCandidate(box, tm))' in source
+    assert 'if (PIT_HasCandidate(box, tm, true))' in source
     assert 'if (PIT_MayTouch(th, tm) && !PIT_CheckThing(th, tm))' in source
     # Stop at the first branch involving player or species behavior. The
     # caller records would-be contacts and may mutate actors after each one.
     previous = part(old, 'bool PIT_CheckThing(AActor',
                     '// [BB] Adapted this for ZADF_UNBLOCK_PLAYERS.') + 'return false;\n}\n'
-    probe = part(source, 'static inline bool PIT_MayTouch', 'static bool PIT_CheckThing(')
+    probe = part(source, 'static inline bool PIT_MissileClears', 'static bool PIT_CheckThing(')
     iterator = part(header, 'class FBlockThingsIterator\n', 'class FPathTraverse\n')
     traversal = part(util, 'FBlockThingsIterator::FBlockThingsIterator()',
                      '// FPathTraverse :: Intercepts')
@@ -67,6 +67,9 @@ PREFIX = r'''
 #include <random>
 #include <vector>
 using fixed_t = int;
+using SQWORD = long long;
+int i_compatflags, zadmflags;
+constexpr int ZADF_SHOOT_THROUGH_ALLIES = 8;
 enum
 {
     MAPBLOCKSHIFT = 7,
@@ -77,7 +80,10 @@ enum
     MF6_TOUCHY = 8,
     MF2_THRUACTORS = 16,
     MF_NOCLIP = 16, MF_CORPSE = 32, MF_ICECORPSE = 64, MF_MISSILE = 128,
-    MF4_ACTLIKEBRIDGE = 1, MF6_THRUSPECIES = 16, ZACOMPATF_OLD_BRIDGE_DROPS = 1
+    MF4_ACTLIKEBRIDGE = 1, MF6_THRUSPECIES = 16, ZACOMPATF_OLD_BRIDGE_DROPS = 1,
+    MF3_DONTOVERLAP=4, MF6_MTHRUSPECIES=32, MF2_NONSHOOTABLE=64, MF_SKULLFLY=256,
+    MF2_BLASTED=128, BOUNCE_Actors=1, OF_EuthanizeMe=1, COMPATF_MISSILECLIP=1,
+    FIXED_MIN=-2147483647, FIXED_MAX=2147483647
 };
 constexpr int bmapwidth = 4, bmapheight = 4, bmaporgx = 0, bmaporgy = 0;
 int bmapnegx = -255, bmapnegy = -255;
@@ -97,6 +103,7 @@ struct AActor
     int z, height, flags4, species;
     bool player;
     AActor *target;
+    int flags3, ObjectFlags, projectilepassheight, BounceFlags, Damage;
     bool intersects(AActor *other) const
     {
         return abs(x-other->x)<radius+other->radius && abs(y-other->y)<radius+other->radius;
@@ -179,6 +186,37 @@ std::vector<int> visits(AActor *world, int size, FCheckPosition tm, bool mutate)
 }
 int main()
 {
+    // A large search and a nested one both see the first encounter of
+    // each actor, even through multiple table expansions and reversed links.
+    {
+        constexpr int n = 6000;
+        std::vector<AActor> actors(n);
+        std::vector<FBlockNode> links(n * 2);
+        for (int i = 0; i < n; ++i)
+        {
+            auto &a = actors[i];
+            auto &first = links[2*i], &second = links[2*i+1];
+            a.BlockNode = &first;
+            first = {&a, blocklinks[0], &second, &a.BlockNode};
+            second = {&a, nullptr, nullptr, &first.NextBlock};
+            blocklinks[0] = &first;
+            if (i) links[2*i-1].NextActor = &second;
+            else blocklinks[1] = &second;
+        }
+        FBlockThingsIterator outer(0, 0, 1, 0);
+        for (int i = n-1; i >= 0; --i)
+        {
+            assert(outer.Next() == &actors[i]);
+            if (i == 256)
+            {
+                FBlockThingsIterator inner(0, 0, 1, 0);
+                for (int j = n-1; j >= 0; --j) assert(inner.Next() == &actors[j]);
+                assert(!inner.Next());
+            }
+        }
+        assert(!outer.Next());
+        blocklinks[0] = blocklinks[1] = nullptr;
+    }
     // Keep one live bucket while flags and coordinates change without
     // relinking. Include both signed limits and the exact tangency boundary.
     AActor mover{}, other{};

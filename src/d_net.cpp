@@ -23,6 +23,7 @@
 //-----------------------------------------------------------------------------
 
 #include <stddef.h>
+#include <chrono>
 
 #include "version.h"
 #include "menu/menu.h"
@@ -1887,9 +1888,27 @@ void TryRunTics (void)
 		lastglobalrecvtime = I_GetTime (false); //Update the last time the game tic'd over
 	}
 
-	// run the count tics
+	// Under sustained overload a single frame can otherwise wait for half
+	// the command ring (34 complete updates). Retain pending commands and
+	// only yield between whole tics. Give expensive views proportionally
+	// more simulation time so presentation cannot monopolize the loop.
+	static std::chrono::steady_clock::time_point lastBatch;
+	const bool catchUp = counts >= 4 && ticdup == 1 && numplaying == 1 &&
+		gamestate == GS_LEVEL && !paused && !demoplayback && !demorecording &&
+		!CLIENTDEMO_IsPlaying() && !CLIENTDEMO_IsRecording() &&
+		(NETWORK_GetState() == NETSTATE_SINGLE || NETWORK_GetState() == NETSTATE_CLIENT);
 	if (counts > 0)
 	{
+		using Clock = std::chrono::steady_clock;
+		Clock::time_point deadline;
+		if (catchUp)
+		{
+			const auto start = Clock::now();
+			const auto overhead = std::chrono::duration_cast<std::chrono::milliseconds>(start - lastBatch);
+			const auto budget = lastBatch == Clock::time_point{} ? 150 :
+				clamp<long long>(overhead.count() * 6, 110, 1600);
+			deadline = start + std::chrono::milliseconds(budget);
+		}
 		while (counts--)
 		{
 			if (gametic > lowtic)
@@ -1908,7 +1927,10 @@ void TryRunTics (void)
 			gametic++;
 
 			NetUpdate ();	// check for new console commands
+			if (catchUp && counts && gamestate == GS_LEVEL && gameaction == ga_nothing && Clock::now() >= deadline)
+				break;
 		}
+		lastBatch = catchUp ? Clock::now() : Clock::time_point{};
 		S_UpdateSounds (players[consoleplayer].camera);	// move positional sounds
 	}
 }

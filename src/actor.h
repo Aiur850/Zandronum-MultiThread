@@ -990,6 +990,9 @@ public:
 	fixed_t			floorz, ceilingz;	// closest together of contacted secs
 	fixed_t			dropoffz;		// killough 11/98: the lowest floor over all contacted Sectors.
 
+	// Hint into the current tic's geometry results. Never serialized or
+	// trusted without matching all query inputs.
+	unsigned moveHint = 0;
 	struct sector_t	*floorsector;
 	FTextureID		floorpic;			// contacted sec floorpic
 	struct sector_t	*ceilingsector;

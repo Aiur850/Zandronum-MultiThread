@@ -18,11 +18,13 @@ using Clock = std::chrono::steady_clock;
 enum Metric { Loop, GameTick, Thinkers, ThinkerClass, Collision, Sight, Display,
     RenderView, Present, NetworkOutput, RenderBatch, RenderConsume, RenderWait,
     ActorSetup, ActorCarry, ActorXY, ActorZ, ActorWater, ActorStates,
-    ACS, ACSScript, MetricCount };
+    ACS, ACSScript, MoveBatch, MoveConsume, MoveWait, MetricCount };
 inline constexpr const char *Names[] = { "main_loop", "game_tick", "thinkers", "thinker_class",
     "collision", "sight", "display", "render_view", "present", "network_output",
     "render_batch", "render_consume", "render_wait", "actor_setup", "actor_carry",
-    "actor_xy", "actor_z", "actor_water", "actor_states", "acs", "acs_script" };
+    "actor_xy", "actor_z", "actor_water", "actor_states", "acs", "acs_script",
+    "move_batch", "move_consume", "move_wait" };
+static_assert(sizeof(Names) / sizeof(Names[0]) == MetricCount);
 inline constexpr unsigned SampleRate = 128, MaxRows = 2048, MaxThreads = 64;
 inline constexpr unsigned MaxSlowEvents = 128;
 inline constexpr uint64_t SlowThresholdNs = 1000000000ull / 35;

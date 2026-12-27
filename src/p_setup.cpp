@@ -3844,6 +3844,7 @@ void P_FreeLevelData ()
 	}
 	numsectors = 0;
 	UNLAGGED_ClearSectorHistory();
+	P_ClearMoves();
 	CollisionGrid::Clear();
 	GamePointGrid = {};
 	RenderPointGrid = {};
@@ -4573,7 +4574,7 @@ void P_SetupLevel (char *lumpname, int position)
 	times[16].Clock();
 	if (reloop) P_LoopSidedefs (false);
 	PO_Init ();	// Initialize the polyobjs
-	if (NETWORK_InClientMode()) CollisionGrid::Build();
+	CollisionGrid::Build();
 	times[16].Unclock();
 
 	assert(sidetemp != NULL);

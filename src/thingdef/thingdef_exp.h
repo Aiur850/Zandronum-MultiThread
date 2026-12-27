@@ -164,6 +164,9 @@ public:
 	
 	virtual ExpVal EvalExpression (AActor *self);
 	virtual bool isConstant() const;
+	virtual bool IsSelf() const { return false; }
+	virtual bool IsScaleX() const { return false; }
+	virtual bool ScaleOffset(double &delta) const { return false; }
 	virtual void RequestAddress();
 
 	FScriptPosition ScriptPosition;
@@ -409,8 +412,9 @@ class FxAddSub : public FxBinary
 public:
 
 	FxAddSub(int, FxExpression*, FxExpression*);
-	FxExpression *Resolve(FCompileContext&);
-	ExpVal EvalExpression (AActor *self);
+	bool ScaleOffset(double &delta) const override;
+	FxExpression *Resolve(FCompileContext&) override;
+	ExpVal EvalExpression (AActor *self) override;
 };
 
 //==========================================================================
@@ -620,9 +624,10 @@ public:
 
 	FxClassMember(FxExpression*, PSymbolVariable*, const FScriptPosition&);
 	~FxClassMember();
-	FxExpression *Resolve(FCompileContext&);
-	void RequestAddress();
-	ExpVal EvalExpression (AActor *self);
+	bool IsScaleX() const override;
+	FxExpression *Resolve(FCompileContext&) override;
+	void RequestAddress() override;
+	ExpVal EvalExpression (AActor *self) override;
 };
 
 //==========================================================================
@@ -635,8 +640,9 @@ class FxSelf : public FxExpression
 {
 public:
 	FxSelf(const FScriptPosition&);
-	FxExpression *Resolve(FCompileContext&);
-	ExpVal EvalExpression (AActor *self);
+	bool IsSelf() const override { return true; }
+	FxExpression *Resolve(FCompileContext&) override;
+	ExpVal EvalExpression (AActor *self) override;
 };
 
 //==========================================================================

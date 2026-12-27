@@ -37,6 +37,9 @@
 */
 
 #include <assert.h>
+#if defined(_M_X64) || defined(__SSE2__)
+#include <emmintrin.h>
+#endif
 
 #include "templates.h"
 #include "doomdef.h"
@@ -369,6 +372,50 @@ BoundsCheckingArray<FWorldGlobalArray, NUM_GLOBALVARS> ACS_GlobalArrays;
 
 using FACSStackMemory = BoundsCheckingArray<int32_t, STACK_SIZE>;
 
+// Immediate events prepend a short-lived script, often thousands of times in
+// one tic. The other scripts' local variables cannot change while they sleep.
+// Cache only their tagged integers. Each collection still checks the current
+// pool bounds, scans the executing script and marks the stacks and map data.
+namespace
+{
+	struct ScriptStringRoots
+	{
+		const DLevelScript *first = nullptr;
+		unsigned count = 0;
+		int refs[4096];
+
+		void Invalidate() { first = nullptr; }
+		bool Mark(DLevelScript *tail)
+		{
+			if (first != tail)
+			{
+				Invalidate();
+				count = 0;
+				for (auto *s = tail; s; s = s->GetNext())
+					if (!s->CollectLocalStringRefs(refs, count, countof(refs)))
+						return false;
+				first = tail;
+			}
+			GlobalACSStrings.MarkStringArray(refs, count);
+			return true;
+		}
+	} sleepingRoots;
+}
+
+bool DLevelScript::CollectLocalStringRefs(int *refs, unsigned &count, unsigned capacity) const
+{
+	for (int i = 0; i < numlocalvars; ++i)
+	{
+		const int value = localvars[i];
+		if ((value & LIBRARYID_MASK) == STRPOOL_LIBRARYID_OR)
+		{
+			if (count == capacity) return false;
+			refs[count++] = value;
+		}
+	}
+	return true;
+}
+
 struct FACSStack
 {
 	FACSStackMemory buffer;
@@ -377,13 +424,14 @@ struct FACSStack
 	FACSStack *prev;
 	static FACSStack *head;
 
-	FACSStack();
+	const DLevelScript *script;
+	explicit FACSStack(const DLevelScript *current);
 	~FACSStack();
 };
 
 FACSStack *FACSStack::head;
 
-FACSStack::FACSStack()
+FACSStack::FACSStack(const DLevelScript *current) : script(current)
 {
 	sp = 0;
 	next = head;
@@ -638,18 +686,36 @@ void ACSStringPool::UnlockStringArray(const int *strnum, unsigned int count)
 
 void ACSStringPool::MarkStringArray(const int *strnum, unsigned int count)
 {
-	for (unsigned int i = 0; i < count; ++i)
+	const auto mark = [this](unsigned num)
 	{
-		int num = strnum[i];
 		if ((num & LIBRARYID_MASK) == STRPOOL_LIBRARYID_OR)
 		{
 			num &= ~LIBRARYID_MASK;
-			if ((unsigned)num < Pool.Size())
-			{
+			if (num < Pool.Size())
 				Pool[num].LockCount |= 0x80000000;
-			}
 		}
+	};
+	unsigned int i = 0;
+#if defined(_M_X64) || defined(__SSE2__)
+	// Large level arrays usually contain very few string tags. Reject a
+	// full block only when none of its words can reference a pool entry.
+	const auto mask = _mm_set1_epi32(int(LIBRARYID_MASK));
+	const auto tag = _mm_set1_epi32(STRPOOL_LIBRARYID_OR);
+	for (; count - i >= 16; i += 16)
+	{
+		auto tags = [&](unsigned j)
+		{
+			auto v = _mm_loadu_si128(reinterpret_cast<const __m128i *>(strnum + i + j));
+			return _mm_cmpeq_epi32(_mm_and_si128(v, mask), tag);
+		};
+		auto any = _mm_or_si128(_mm_or_si128(tags(0), tags(4)), _mm_or_si128(tags(8), tags(12)));
+		if (_mm_movemask_epi8(any))
+			for (unsigned j = 0; j < 16; ++j)
+				mark(strnum[i + j]);
 	}
+#endif
+	for (; i < count; ++i)
+		mark(strnum[i]);
 }
 
 //============================================================================
@@ -2122,10 +2188,17 @@ void FBehavior::StaticMarkLevelVarStrings()
 	// Mark running scripts' local variables.
 	if (DACSThinker::ActiveThinker != NULL)
 	{
-		for (DLevelScript *script = DACSThinker::ActiveThinker->Scripts; script != NULL; script = script->GetNext())
+		DLevelScript *script = DACSThinker::ActiveThinker->Scripts;
+		const auto *stack = FACSStack::head;
+		if (script && stack && !stack->next && stack->script == script)
 		{
 			script->MarkLocalVarStrings();
+			script = script->GetNext();
+			if (script && sleepingRoots.Mark(script))
+				script = nullptr;
 		}
+		for (; script; script = script->GetNext())
+			script->MarkLocalVarStrings();
 	}
 }
 
@@ -3578,6 +3651,7 @@ DACSThinker::DACSThinker ()
 	}
 	else
 	{
+		sleepingRoots.Invalidate();
 		ActiveThinker = this;
 		Scripts = NULL;
 		LastScript = NULL;
@@ -3587,12 +3661,14 @@ DACSThinker::DACSThinker ()
 
 DACSThinker::~DACSThinker ()
 {
+	sleepingRoots.Invalidate();
 	Scripts = NULL;
 	ActiveThinker = NULL;
 }
 
 void DACSThinker::Serialize (FArchive &arc)
 {
+	sleepingRoots.Invalidate();
 	int scriptnum;
 
 	Super::Serialize (arc);
@@ -3753,6 +3829,7 @@ inline FArchive &operator<< (FArchive &arc, DLevelScript::EScriptState &state)
 
 void DLevelScript::Serialize (FArchive &arc)
 {
+	sleepingRoots.Invalidate();
 	DWORD i;
 
 	Super::Serialize (arc);
@@ -3835,6 +3912,11 @@ void DLevelScript::Unlink ()
 {
 	DACSThinker *controller = DACSThinker::ActiveThinker;
 
+	// Popping a temporary head leaves the cached suffix intact. Other
+	// removals (including moves to the front) can change that suffix.
+	if (controller->Scripts != this || sleepingRoots.first == this)
+		sleepingRoots.Invalidate();
+
 	if (controller->LastScript == this)
 	{
 		controller->LastScript = prev;
@@ -3879,6 +3961,7 @@ void DLevelScript::Link ()
 
 void DLevelScript::PutLast ()
 {
+	sleepingRoots.Invalidate();
 	DACSThinker *controller = DACSThinker::ActiveThinker;
 
 	if (controller->LastScript == this)
@@ -9296,7 +9379,11 @@ int DLevelScript::RunScript ()
 		break;
 	}
 
-	FACSStack stackobj;
+	// A running script may write its locals at any instruction. A nested
+	// script may also return to an outer script with more writes to come.
+	if (FACSStack::head || controller->Scripts != this || sleepingRoots.first == this)
+		sleepingRoots.Invalidate();
+	FACSStack stackobj(this);
 	FACSStackMemory& Stack = stackobj.buffer;
 	int &sp = stackobj.sp;
 

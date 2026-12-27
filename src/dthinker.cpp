@@ -42,6 +42,7 @@
 #include "dthinker.h"
 #include "stats.h"
 #include "p_local.h"
+#include "collision_grid.h"
 #include "statnums.h"
 #include "i_system.h"
 #include "doomerrors.h"
@@ -705,6 +706,7 @@ void DThinker::RunThinkers ()
 	ThinkCycles.Reset();
 
 	ThinkCycles.Clock();
+	P_PrepareMoves();
 
 	FreshCheckType = nullptr;
 	EffectActors.Clear();

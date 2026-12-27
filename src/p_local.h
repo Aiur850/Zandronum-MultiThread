@@ -337,6 +337,7 @@ class FBlockThingsIterator
 	HashEntry FixedHash[64];
 	int NumFixedHash;
 	TArray<HashEntry> DynHash;
+	TArray<int> LargeBuckets;
 
 	HashEntry *GetHashEntry(int i) { return i < (int)countof(FixedHash) ? &FixedHash[i] : &DynHash[i - countof(FixedHash)]; }
 

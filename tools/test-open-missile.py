@@ -23,6 +23,7 @@ source = r"""
 #include <cstdlib>
 #include <random>
 #include <vector>
+#include "render_workers.h"
 using fixed_t = int;
 using SDWORD = int;
 using SQWORD = long long;
@@ -34,8 +35,11 @@ enum {
     MF2_THRUACTORS=1, MF2_FLOORCLIP=2, MF2_RIP=4, MF2_FLY=8, MF2_BLASTED=16,
     MF2_CANTLEAVEFLOORPIC=32, MF3_FLOORHUGGER=1, MF3_CEILINGHUGGER=2,
     MF3_ISMONSTER=4, MF5_NODROPOFF=1, MF6_INTRYMOVE=1, MF6_TOUCHY=2,
-    STFL_POSITIONCHANGED=8
+    MF3_DONTOVERLAP=4, MF6_THRUSPECIES=4, MF6_MTHRUSPECIES=8, MF2_NONSHOOTABLE=64,
+    BOUNCE_Actors=1, OF_EuthanizeMe=1, COMPATF_MISSILECLIP=1, STFL_POSITIONCHANGED=8
 };
+int i_compatflags, zadmflags;
+constexpr int ZADF_SHOOT_THROUGH_ALLIES = 8;
 int bmaporgx=-256, bmaporgy=-256, bmapwidth=4, bmapheight=4;
 int bmapnegx=-257, bmapnegy=-257;
 int blockmap[16], blockmaplump[32], validcount, po_NumPolyobjs;
@@ -70,6 +74,10 @@ msecnode_t *sector_list;
 struct AActor {
     int x=0, y=0, z=16, radius=5, height=8, MaxStepHeight=24;
     int flags=MF_MISSILE|MF_NOBLOCKMAP, flags2=0, flags3=0, flags5=0, flags6=0;
+    int ObjectFlags=0, projectilepassheight=0, BounceFlags=0, Damage=0;
+    AActor *target=nullptr;
+    unsigned moveHint=0;
+    int velx=0, vely=0, velz=0;
     int STFlags=1, floorz=-1, ceilingz=-1, dropoffz=-1, floorpic=-1, ceilingpic=-1;
     int player=0, BlockNode=0, BlockingLineStub=0;
     int *BlockingLine=&BlockingLineStub;
@@ -89,12 +97,18 @@ namespace CollisionCandidates {
     part('m_bbox.h', 'class FBoundingBox', '\n#endif'),
     part('p_local.h', 'inline int GetSafeBlockX(int', '// MAXRADIUS'),
     part('basicinlines.h', 'static __forceinline SDWORD Scale ('),
+    part('p_map.cpp', 'static inline bool PIT_MissileClears'),
     part('p_map.cpp', 'static inline bool PIT_MayTouch'),
     part('p_map.cpp', 'static bool PIT_HasCandidate'),
     part('p_map.cpp', 'static inline void MoveToSectorHead'),
     part('p_map.cpp', 'static inline bool CanMoveInOpenSpace'),
     part('p_map.cpp', 'static inline void FinishOpenMove'),
     part('p_map.cpp', 'bool P_MoveOpenMissile('),
+    part('collision_grid.h', 'namespace CollisionGrid'),
+    'CollisionGrid::Mask *CollisionGrid::cells;',
+    part('p_map.cpp', '// Predict the next endpoints', '// MF5_NOINTERACTION normally'),
+    part('p_map.cpp', 'bool P_MoveNonInteractive('),
+    part('p_map.cpp', 'bool P_MoveUnblockedMissile('),
 ]) + r"""
 // In this fixture each occupied block has a possibly crossing line.
 // Production must decline any such block before making a world change.
@@ -118,8 +132,113 @@ bool clearSteps(AActor &a, int dx, int dy, int steps)
     return true;
 }
 
+void checkPredictions()
+{
+    CollisionGrid::Mask cells[16]{};
+    CollisionGrid::cells=cells;
+    subsectors=&render;
+    foreignX=119;
+    AActor a, blocker;
+    msecnode_t touch{&a,&sec,nullptr};
+    a.touching_sectorlist=&touch;
+    sec.thinglist=&a;
+    a.sprev=&sec.thinglist;
+    a.velx=1;
+    a.velz=3;
+    a.x=a.y=23;
+    assert(OpenDestination(&a,24,23)==&render);
+    for (int i=1; i<4096; ++i)
+        pendingMoves.push_back({i%200-100,51,5,nullptr,nullptr});
+    P_PrepareMoves();
+    assert(preparedMoves.size()==4096);
+    for (auto q:preparedMoves)
+    {
+        auto prior=q;
+        ResolveMove(q);
+        assert(prior.game==q.game && prior.render==q.render);
+    }
+    assert(preparedMoves[0].x==25);
+    // A new actor can enter an empty query after preparation.
+    blocker.flags=MF_SOLID;
+    blocker.x=25;
+    blocker.y=23;
+    CollisionCandidates::actors[10].push_back({&blocker});
+    validcount=100;
+    assert(!P_MoveUnblockedMissile(&a,25,23));
+    assert(validcount==100 && a.x==23);
+    CollisionCandidates::actors[10].clear();
+    a.moveHint=0;
+    assert(P_MoveUnblockedMissile(&a,25,23));
+    assert(a.x==25 && a.subsector==&render && validcount==104);
+    // The same slot must miss for different inputs or a different sector.
+    a.moveHint=0;
+    assert(!P_MoveUnblockedMissile(&a,119,23));
+    a.moveHint=0;
+    a.radius=400;
+    assert(!P_MoveUnblockedMissile(&a,25,23));
+    a.radius=5;
+    a.moveHint=0;
+    a.Sector=&other;
+    assert(!OpenDestination(&a,25,23));
+    a.Sector=&sec;
+    assert(P_MoveNonInteractive(&a));
+    assert(a.x==26 && a.y==23 && a.z==19 && validcount==105);
+    P_ClearMoves();
+    assert(preparedMoves.empty() && pendingMoves.empty());
+    CollisionGrid::cells=nullptr;
+    assert(!P_MoveNonInteractive(&a));
+    sec.thinglist=nullptr;
+    puts("4096 parallel queries, stale inputs, new contacts and map teardown passed");
+}
+
 int main()
 {
+    checkPredictions();
+    AActor missile, target;
+    target.flags=MF_SOLID;
+    target.z=0;
+    missile.z=target.height;
+    assert(!PIT_MissileClears(&target,&missile)); // touching at the boundary
+    missile.z++;
+    assert(PIT_MissileClears(&target,&missile));
+    target.projectilepassheight=30;
+    assert(!PIT_MissileClears(&target,&missile));
+    target.projectilepassheight=-30;
+    assert(PIT_MissileClears(&target,&missile));
+    i_compatflags=COMPATF_MISSILECLIP;
+    assert(!PIT_MissileClears(&target,&missile));
+    i_compatflags=0;
+    missile.flags6=MF6_THRUSPECIES;
+    assert(!PIT_MissileClears(&target,&missile));
+    missile.flags6=MF6_MTHRUSPECIES;
+    assert(!PIT_MissileClears(&target,&missile));
+    missile.flags6=0;
+    missile.flags2=MF2_BLASTED;
+    assert(!PIT_MissileClears(&target,&missile));
+    missile.flags2=0;
+    missile.flags3=MF3_DONTOVERLAP;
+    assert(!PIT_MissileClears(&target,&missile));
+    missile.flags3=0;
+    missile.z=target.z;
+    missile.BounceFlags=BOUNCE_Actors;
+    assert(!PIT_MissileClears(&target,&missile));
+    missile.target=&target;
+    assert(PIT_MissileClears(&target,&missile));
+    target.player=1;
+    zadmflags=ZADF_SHOOT_THROUGH_ALLIES;
+    assert(!PIT_MissileClears(&target,&missile));
+    target.player=zadmflags=0;
+    target.ObjectFlags=OF_EuthanizeMe;
+    assert(!PIT_MissileClears(&target,&missile));
+    target.ObjectFlags=0;
+    missile.Damage=1;
+    assert(!PIT_MissileClears(&target,&missile));
+    missile.target=nullptr;
+    target.flags=MF_SPECIAL;
+    missile.Damage=0;
+    assert(PIT_MissileClears(&target,&missile));
+    missile.flags |= MF_SOLID;
+    assert(!PIT_MissileClears(&target,&missile));
     std::mt19937 rng(1002);
     int fast=0, declined=0;
     for (int n=0; n<50000; ++n)
@@ -226,6 +345,6 @@ if __name__ == '__main__':
     out.mkdir(parents=True, exist_ok=True)
     (out / 'missile.cpp').write_text(source, encoding='latin1')
     flags = ['/fsanitize=address', '/Zi'] if args.asan else []
-    subprocess.run(['clang-cl', '/O2', '/std:c++latest', '/EHsc', '/nologo', *flags, 'missile.cpp'],
+    subprocess.run(['clang-cl', '/O2', '/std:c++latest', '/EHsc', '/nologo', '/I'+str(root / 'src'), *flags, 'missile.cpp'],
                    cwd=out, check=True)
     subprocess.run([out / 'missile.exe'], cwd=out, check=True)
