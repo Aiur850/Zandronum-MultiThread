@@ -24,6 +24,7 @@ source = r"""
 #include <random>
 #include <vector>
 #include "render_workers.h"
+constexpr bool mt_ordered_simulation = true;
 using fixed_t = int;
 using SDWORD = int;
 using SQWORD = long long;
@@ -187,7 +188,17 @@ void checkPredictions()
     a.Sector=&sec;
     assert(P_MoveNonInteractive(&a));
     assert(a.x==26 && a.y==23 && a.z==19 && validcount==105);
+    a.velx=0;
+    a.vely=0;
+    assert(P_MoveNonInteractive(&a) && stationary.size()==1);
+    assert(P_MoveNonInteractive(&a) && stationary.size()==1);
+    a.x=119;
+    assert(!P_MoveNonInteractive(&a));
+    a.x=26;
+    a.radius=400;
+    assert(!P_MoveNonInteractive(&a));
     P_ClearMoves();
+    assert(stationary.empty() && nextPoint==0);
     assert(preparedMoves.empty() && pendingMoves.empty());
     CollisionGrid::cells=nullptr;
     assert(!P_MoveNonInteractive(&a));

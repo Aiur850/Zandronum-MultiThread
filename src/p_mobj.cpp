@@ -46,6 +46,8 @@
 #include "doomstat.h"
 #include "v_video.h"
 #include "c_cvars.h"
+#include "visual_steps.h"
+#include "ordered_ticks.h"
 #include "c_dispatch.h"
 // [BB] Zandronum uses different bot code.
 //#include "b_bot.h"	//Added by MC:
@@ -162,6 +164,7 @@ CUSTOM_CVAR (Float, sv_gravity, 800.f, CVAR_SERVERINFO|CVAR_NOSAVE|CVAR_GAMEPLAY
 }
 
 
+EXTERN_CVAR(Bool, mt_ordered_simulation)
 CVAR (Bool, cl_missiledecals, true, CVAR_ARCHIVE)
 CVAR (Bool, addrocketexplosion, false, CVAR_ARCHIVE)
 CVAR (Int, cl_pufftype, 0, CVAR_ARCHIVE);
@@ -2911,6 +2914,71 @@ void P_MonsterFallingDamage (AActor *mo)
 	P_DamageMobj (mo, NULL, NULL, damage, NAME_Falling);
 }
 
+namespace
+{
+	using OrderedTicks::FlightPage;
+	OrderedTicks::Timeline<FlightPage> flights;
+
+	// This covers only the interior of a free flight. XY movement and
+	// all actor contacts have already run. Test the *current* planes,
+	// sector gravity and velocity, including edits from earlier thinkers.
+	bool OrderedFlight(AActor *a, fixed_t oldfloorz)
+	{
+		using namespace OrderedTicks;
+		if (a->player || !a->Sector || a->Sector->heightsec || a->waterlevel ||
+			(a->flags & MF_FLOAT) || (a->flags2 & MF2_FLOORCLIP) ||
+			(a->NetworkFlags & NETFL_BOUNCED_OFF_ACTOR) ||
+			(zacompatflags & ZACOMPATF_OLD_ZDOOM_ZMOVEMENT) ||
+			(!a->velz && oldfloorz > a->floorz && a->z == oldfloorz))
+			return false;
+
+		const unsigned hint = a->visualHint;
+		if ((hint & (Planned | Flight)) != (Planned | Flight)) return false;
+		a->visualHint = 0;
+		unsigned age;
+		const auto *page = flights.Lookup(hint, age);
+		const unsigned lane = hint % Width;
+		if (!page || page->gravity[lane] != a->GetGravity()) return false;
+
+		const Motion in = page->frames[age][lane];
+		const Motion out = page->frames[age+1][lane];
+		if (in.z != a->z || in.velocity != a->velz ||
+			!out.Airborne(a->floorz, a->ceilingz, a->height)) return false;
+
+		if (out.z != a->z) a->STFlags |= STFL_POSITIONCHANGED;
+		a->z = out.z;
+		a->velz = out.velocity;
+		if (age + 1 < page->steps[lane]) a->visualHint = hint;
+		return true;
+	}
+
+	// Capture the next input only after normal movement. An impact
+	// can destroy the missile or replace its state and sector.
+	void QueueFlight(AActor *a)
+	{
+		using namespace OrderedTicks;
+		if (a->visualHint || !a->Sector || a->player || a->waterlevel || a->z <= a->floorz ||
+			(a->ObjectFlags & OF_EuthanizeMe) || !(a->flags & MF_MISSILE) || !a->velz)
+			return;
+		if (auto *page = flights.Reserve(a->visualHint, Flight))
+		{
+			const unsigned lane = a->visualHint % Width;
+			page->frames[0][lane] = {a->z, a->velz};
+			page->gravity[lane] = a->GetGravity();
+		}
+	}
+}
+
+void P_ClearFlight()
+{
+	flights = {};
+}
+
+void P_PrepareFlight(bool enabled)
+{
+	flights.Prepare(enabled);
+}
+
 //
 // P_ZMovement
 //
@@ -4533,7 +4601,12 @@ void AActor::Tick ()
 			}
 			else
 			{
-				P_ZMovement (this, oldfloorz);
+				const bool flight = (flags & MF_MISSILE) && mt_ordered_simulation;
+				if (!flight || !visualHint || !OrderedFlight(this, oldfloorz))
+				{
+					P_ZMovement (this, oldfloorz);
+					if (flight) QueueFlight(this);
+				}
 			}
 
 			if (ObjectFlags & OF_EuthanizeMe)
@@ -4608,6 +4681,12 @@ void AActor::Tick ()
 		}
 	}
 	// cycle through states, calling action functions at transitions
+	if ((visualHint & (OrderedTicks::Planned | OrderedTicks::Flight)) == OrderedTicks::Planned &&
+		mt_ordered_simulation && P_TryOrderedState(this))
+	{
+		NETTRAFFIC_AddActorTraffic ( this, NETWORK_StopTrafficMeasurement ( ) );
+		return;
+	}
 	if (tics != -1)
 	{
 		// [RH] Use tics <= 0 instead of == 0 so that spawnstates

@@ -24,3 +24,8 @@ struct VisualStep
 
 void P_PrepareVisualSteps();
 void P_ClearVisualSteps();
+
+class AActor;
+bool P_TryOrderedState(AActor *actor);
+void P_PrepareFlight(bool enabled);
+void P_ClearFlight();

@@ -49,6 +49,8 @@
 #include "s_sound.h"
 #include "p_acs.h"
 #include "render_workers.h"
+#include <memory>
+#include "acs_prefix.h"
 #include "p_saveg.h"
 #include "p_lnspec.h"
 #include "p_enemy.h"
@@ -577,6 +579,24 @@ FACSStack::~FACSStack()
 //
 //----------------------------------------------------------------------------
 
+EXTERN_CVAR(Bool, mt_ordered_simulation)
+
+namespace
+{
+	// Module strings are immutable until unload. Keep their text and
+	// precomputed hashes outside the VM's tagged string pool. Never retain
+	// a pool index across a collection or bypass InsertString on a miss.
+	struct ACSLiteral
+	{
+		const char *address = nullptr;
+		FString text;
+		unsigned hash = 0;
+		int nameIndex = -1;
+	};
+	constexpr unsigned LiteralSlots = 2048;
+	std::unique_ptr<ACSLiteral[]> literals;
+}
+
 ACSStringPool GlobalACSStrings;
 
 // [BB] Extracted from PCD_SAVESTRING.
@@ -627,6 +647,24 @@ int ACSStringPool::AddString(const char *str)
 	}
 	FString fstr(str);
 	return InsertString(fstr, h, bucketnum);
+}
+
+int ACSStringPool::AddLiteral(const char *text, int *&nameIndex)
+{
+	if (!literals) literals.reset(new ACSLiteral[LiteralSlots]);
+	const size_t key = reinterpret_cast<size_t>(text);
+	auto &entry = literals[(key ^ (key >> 11)) & (LiteralSlots - 1)];
+	if (entry.address != text)
+	{
+		entry.text = text;
+		entry.hash = SuperFastHash(text, entry.text.Len());
+		entry.nameIndex = -1;
+		entry.address = text;
+	}
+	nameIndex = &entry.nameIndex;
+	const unsigned bucket = entry.hash % NUM_BUCKETS;
+	const int index = FindString(text, entry.text.Len(), entry.hash, bucket);
+	return index >= 0 ? index | STRPOOL_LIBRARYID_OR : InsertString(entry.text, entry.hash, bucket);
 }
 
 int ACSStringPool::AddString(FString &str)
@@ -2245,6 +2283,7 @@ bool FBehavior::StaticCheckAllGood ()
 
 void FBehavior::StaticUnloadModules ()
 {
+	literals.reset();
 	ScriptLocations.Clear();
 	EventModules.Clear();
 	KillModules.Clear();
@@ -2998,6 +3037,7 @@ FBehavior::FBehavior (int lumpnum, FileReader * fr, int len)
 
 FBehavior::~FBehavior ()
 {
+	literals.reset();
 	if (Scripts != NULL)
 	{
 		delete[] Scripts;
@@ -3821,11 +3861,72 @@ void DACSThinker::Tick ()
 	PlayProfile::Scope profileACS(PlayProfile::ACS);
 	DLevelScript *script = Scripts;
 
+	// Collect just the inputs of slices due this tic. Never follow a link
+	// from a worker or use the snapshot to decide who runs next.
+	struct Batch
+	{
+		enum { Capacity = 4096 };
+		ACSPrefix tasks[Capacity];
+		const DLevelScript *owners[Capacity];
+	};
+	static std::unique_ptr<Batch> storage;
+	static bool busy = false;
+	const bool prepare = mt_ordered_simulation && !busy;
+	struct Guard
+	{
+		bool active;
+		explicit Guard(bool value) : active(value) { if (active) busy = true; }
+		~Guard() { if (active) busy = false; }
+	} guard(prepare);
+
 	while (script)
 	{
-		DLevelScript *next = script->next;
-		script->RunScript ();
-		script = next;
+		unsigned span = 0, count = 0;
+		if (prepare)
+		{
+			for (auto *candidate = script; candidate && span < Batch::Capacity; candidate = candidate->next, ++span)
+			{
+				using S = DLevelScript;
+				if (candidate->state != S::SCRIPT_Running &&
+					(candidate->state != S::SCRIPT_Delayed || candidate->statedata != 1)) continue;
+				auto *module = candidate->activeBehavior;
+				if (!module || module->GetFormat() != ACS_LittleEnhanced || !module->Data ||
+					!candidate->pc || candidate->numlocalvars < 0) continue;
+				if (!storage) storage.reset(new Batch);
+				storage->owners[count] = candidate;
+				auto &task = storage->tasks[count++];
+				task.code = module->Data;
+				task.length = module->DataSize;
+				task.start = module->PC2Ofs(candidate->pc);
+				task.numLocals = std::min(candidate->numlocalvars, ACSPrefix::LocalLimit);
+				if (task.numLocals) std::copy_n(candidate->localvars, task.numLocals, task.before);
+				// Read through a copy. A speculative read must not clear an
+				// expired TObjPtr before its instruction is actually reached.
+				auto target = candidate->activator;
+				AActor *a = target;
+				task.health = a ? a->health : 0;
+			}
+		}
+		if (count >= 256)
+		{
+			auto *tasks = storage->tasks;
+			GetRenderWorkers().Run((count + 63) / 64, [=](size_t j)
+			{
+				const size_t end = std::min<size_t>(count, (j+1)*64);
+				for (size_t i = j*64; i < end; ++i) tasks[i].Evaluate();
+			}, RenderWorkers::Task::Movement);
+		}
+		else count = 0;
+
+		unsigned index = 0;
+		do
+		{
+			DLevelScript *next = script->next;
+			const ACSPrefix *prefix = index < count && storage->owners[index] == script
+				? &storage->tasks[index++] : nullptr;
+			script->RunScript(prefix);
+			script = next;
+		} while (script && (!prepare || --span));
 	}
 
 //	GlobalACSStrings.Clear();
@@ -9394,7 +9495,7 @@ static bool CharArrayParms(int &capacity, int &offset, int &a, FACSStackMemory& 
 	return true;
 }
 
-int DLevelScript::RunScript ()
+int DLevelScript::RunScript (const ACSPrefix *prepared)
 {
     PlayProfile::Scope profileScript(PlayProfile::ACSScript);
     if (profileScript)
@@ -9513,6 +9614,30 @@ int DLevelScript::RunScript ()
 	// [AK] Any action or line specials activated at this point are done from ACS so indicate that.
 	g_pCurrentScript = this;
 
+	// A preceding script can change a later one, kill its activator or
+	// start a nested script. Recheck the live program counter and read
+	// set before making a single write. A conflict resumes at instruction 0
+	// of this slice in the normal VM.
+	if (prepared && state == SCRIPT_Running && prepared->executed &&
+		activeBehavior->Data == prepared->code && activeBehavior->PC2Ofs(pc) == prepared->start)
+	{
+		auto target = activator;
+		AActor *a = prepared->usedHealth ? static_cast<AActor *>(target) : nullptr;
+		if (prepared->Matches(localvars, numlocalvars, a ? a->health : 0))
+		{
+			if (prepared->usedHealth) (void)static_cast<AActor *>(activator);
+			for (unsigned bits = prepared->writes; bits; bits &= bits - 1)
+			{
+				const int i = std::countr_zero(bits);
+				localvars[i] = prepared->after[i];
+			}
+			sp = prepared->depth;
+			std::copy_n(prepared->stack, sp, Stack.Pointer());
+			pc = activeBehavior->Ofs2PC(prepared->resume);
+			if (ptr && !(ptr->Flags & SCRIPTF_Busy)) runaway = prepared->executed;
+		}
+	}
+
 	while (state == SCRIPT_Running)
 	{
 		if ( ptr && !(ptr->Flags & SCRIPTF_Busy) && (++runaway > 2000000) )
@@ -9555,9 +9680,38 @@ int DLevelScript::RunScript ()
 			break;
 
 		case PCD_TAGSTRING:
-			//Stack[sp-1] |= activeBehavior->GetLibraryID();
-			Stack[sp-1] = GlobalACSStrings.AddString(activeBehavior->LookupString(Stack[sp-1]));
+		{
+			const char *text = activeBehavior->LookupString(Stack[sp-1]);
+			if (!text)
+			{
+				Stack[sp-1] = -1;
+				break;
+			}
+			if (!mt_ordered_simulation)
+			{
+				Stack[sp-1] = GlobalACSStrings.AddString(text);
+				break;
+			}
+			int *name;
+			Stack[sp-1] = GlobalACSStrings.AddLiteral(text, name);
+			// Fuse the common CheckActorClass(0, literal) pair only after
+			// tagging, at exactly the same GC and name-interning points.
+			const BYTE *op = reinterpret_cast<const BYTE *>(pc);
+			if (fmt == ACS_LittleEnhanced && sp >= 2 && STACK(2) == 0 && STACK(1) != -1 &&
+				activeBehavior->DataSize >= 5 && activeBehavior->PC2Ofs(pc) <= unsigned(activeBehavior->DataSize - 5) &&
+				op[0] == 240 + ((PCD_CALLFUNC - 240) >> 8) && op[1] == ((PCD_CALLFUNC - 240) & 255) &&
+				op[2] == 2 && op[3] == (ACSF_CheckActorClass & 255) && op[4] == (ACSF_CheckActorClass >> 8) &&
+				runaway < 2000000)
+			{
+				if (ptr && !(ptr->Flags & SCRIPTF_Busy)) ++runaway;
+				pc = reinterpret_cast<int *>(reinterpret_cast<BYTE *>(pc) + 5);
+				AActor *a = activator;
+				if (a && *name < 0) *name = FName(text).GetIndex();
+				STACK(2) = a && a->GetClass()->TypeName.GetIndex() == *name;
+				--sp;
+			}
 			break;
+		}
 
 		case PCD_PUSHNUMBER:
 			PushToStack (uallong(pc[0]));

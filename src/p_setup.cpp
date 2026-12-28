@@ -3847,6 +3847,7 @@ void P_FreeLevelData ()
 	UNLAGGED_ClearSectorHistory();
 	P_ClearMoves();
 	P_ClearVisualSteps();
+	P_ClearFlight();
 	P_ClearSightGrid();
 	CollisionGrid::Clear();
 	GamePointGrid = {};

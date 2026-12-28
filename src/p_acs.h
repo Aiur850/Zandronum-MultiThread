@@ -130,6 +130,8 @@ public:
 	void WriteStrings(FILE *file, DWORD id) const;
 
 private:
+	friend class DLevelScript;
+	int AddLiteral(const char *text, int *&nameIndex);
 	int FindString(const char *str, size_t len, unsigned int h, unsigned int bucketnum);
 	int InsertString(FString &str, unsigned int h, unsigned int bucketnum);
 	void FindFirstFreeEntry(unsigned int base);
@@ -532,6 +534,7 @@ private:
 	int NumTotalArrays;
 	DWORD StringTable;
 	friend class DLevelScript;
+	friend class DACSThinker;
 	// Invalidate the defining module, including writes through an import.
 	SDWORD &WriteMapVar(unsigned index)
 	{
@@ -569,6 +572,8 @@ private:
 	friend void ArrangeScriptProfiles(TArray<ProfileCollector> &profiles);
 	friend void ArrangeFunctionProfiles(TArray<ProfileCollector> &profiles);
 };
+
+struct ACSPrefix;
 
 class DLevelScript : public DObject
 {
@@ -1054,7 +1059,7 @@ public:
 	~DLevelScript ();
 
 	void Serialize (FArchive &arc);
-	int RunScript ();
+	int RunScript (const ACSPrefix *prepared = nullptr);
 
 	inline void SetState (EScriptState newstate) { state = newstate; }
 	inline EScriptState GetState () { return state; }

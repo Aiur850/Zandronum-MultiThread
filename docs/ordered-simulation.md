@@ -1,0 +1,43 @@
+# Ordered simulation experiment
+
+This branch adds a local switch, `mt_ordered_simulation`. The experimental executable starts with it enabled. Enter `mt_ordered_simulation 0` in that process's console to use the previous simulation paths, or `mt_ordered_simulation 1` to enable the new paths again. The setting is independent on each peer, is unavailable to ACS and is left out of the INI, packets and saved games. The dynamic-light initialization fix is unconditional.
+
+## How much work can move to workers?
+
+1. The owner copies the values needed for each job. A projectile needs its height above the map origin, velocity and gravity. An ACS job needs immutable module bytecode, its initial offset, a few locals and the activator's health. The workers never traverse live actor or script links.
+2. Workers prepare up to eight vertical steps of free flight. The ordinary thinker loop performs XY movement and actor contact tests first. Gravity, velocity, Z, current floor and ceiling, water, special movement and bounce conditions are checked at the actual movement boundary. An impact goes through ordinary Z movement.
+3. Only the game thread applies changes, in the original order, including newly spawned thinkers. Each result must match the live inputs it used. A changed input, unsupported operation, expired prediction or exhausted batch falls back to the ordinary path. Damage, RNG, state callbacks, spawning, deletion and packet writes stay ordered.
+4. The DECORATE compiler recognizes fixed-duration, non-final constant fades and a closed scale-plus-fade loop using the existing expression checks. The workers advance private frame sequences. The owner checks the state, authority, light and player restrictions and commits each result at the normal state boundary. An action that can delete an actor stays in the interpreter.
+5. In a batch with at least 256 eligible scheduled scripts, the ACS worker interpreter executes up to 48 compact instructions per script. It supports a bounded local stack, local arithmetic, comparisons, branches and a read of activator health. The game thread checks the module, program counter, local reads and health before resuming the regular VM. Shared writes, functions, event dispatch and nested scripts use the regular interpreter. A separate optimization reuses immutable literal text and hashes, and combines tagging and a common class check on the owner. It retains the normal string pool and collection points. Most of the observed server gain was already present in the ACS prototype.
+6. Independently simulated client-only effects without a network ID have a separate queue. Stationary noninteractive objects can reuse their horizontal BSP lookup while their position and radius match. The normal sector-list updates and vertical movement still run. No effects are thinned out.
+7. Motion and state values are organized into pages of 128 entries by field and time step. Each of the three queues accepts at most 16,384 new inputs per tic. Nine rotating batches bound memory use. Existing actor objects remain authoritative. No actor pointer or speculative row is serialized. The existing worker pool uses up to three background threads and the owner. Small batches stay local.
+
+A busy AI action can immediately change a later actor or invoke an arbitrary script. Those paths still run on the game thread. The experiment does not provide a general parallel replacement for arbitrary Tick, DECORATE or ACS calls.
+
+## NUTS MAP01 comparison
+
+Baseline c8c77e5, Windows x64 Release, Clang 23, Ryzen 9 7950X, RTX 4090. The test used the same [NUTS setup](nuts-map01-parallel.md) with copies of the play INI, Vulkan at 1920 x 1080, VSync and dynamic lights enabled, FMOD loaded and test processes muted. Adaptive particle reduction was disabled. Timings came from instrumented executables with detailed play profiling off. Separate validation builds recorded state and worker counts. The final release moves flight preparation and cleanup into the thinker and level owners to avoid a cross-file static destructor dependency.
+
+The 26-file Infinity Gods load order used NUTS in place of the Lexicon maps and omitted Multi Runes and Anti Lag. The offline harness used seed 12345, god mode, flight, an attack at tic 78 and repeated movement. At tic 144, all 10,524 living monsters with a chase state targeted the player. The remaining 2,739 monster-flagged objects had no chase state. Each offline run processed 32,409,290 thinker calls across tics 250 through 385. Wall time ran from the end of tic 249's thinker pass through the end of tic 385's pass.
+
+| Run | Mean thinker ms | Elapsed seconds | Updates/s | Frames | FPS | Longest frame ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before 1 | 77.908 | 12.681 | 10.725 | 8 | 0.631 | 1843 |
+| Before 2 | 77.338 | 12.527 | 10.857 | 8 | 0.639 | 1762 |
+| Before 3 | 78.339 | 12.856 | 10.579 | 9 | 0.700 | 1889 |
+| After 1 | 76.374 | 12.256 | 11.097 | 8 | 0.653 | 1538 |
+| After 2 | 77.738 | 12.789 | 10.634 | 9 | 0.704 | 1872 |
+| After 3 | 76.630 | 12.326 | 11.034 | 8 | 0.649 | 1617 |
+
+Median thinker time decreased 1.6% and update throughput increased 2.9%. Median FPS rose 2.2%, based on only eight or nine frames in each window. The ranges overlap and the map is still below one FPS. At 35 updates per second, one update has a budget of 28.57 ms. The thinker pass alone still costs about 77 ms. More aggressive movement shortcuts and extra prefetching did not justify their overhead and were discarded.
+
+In two private loopback runs per build, the time spent dispatching kill scripts, including execution, fell from 49.45 to 26.56 microseconds per kill (46.3% less). This compares total time divided by calls in updates with at least 1,000 ACS string collections, covering 13,245 and 13,269 kills. Time per collection fell from 6.62 to 6.03 microseconds. Event counts varied and every live stress run reached the pre-existing 65,535-actor network ID ceiling. This comparison covers the bursts before disconnect. It cannot establish an overall server speedup or sustained multiplayer FPS.
+
+The 28-file recorded client fight covers tics 111 through 124, including 3,964,898 thinker calls. The three baseline runs averaged 131.902, 132.160 and 132.136 ms per pass. The three experimental runs averaged 141.149, 135.069 and 131.822 ms. Median cost increased 2.2%. A separate alternating comparison in the same experimental executable (off/on, on/off, off/on) measured 135.191, 136.089, 132.672 ms off and 134.915, 130.827, 131.166 ms on. The median was 3.0% lower with the switch on. Given the small sample and the disagreement between comparisons, there is no established general client gain.
+
+## Verification
+
+* During one instrumented offline fight window the owner accepted 5,930,629 vertical steps, 1,216,707 local visual steps, 3,164,535 other state steps and 939,236 ACS instructions. The trace recorded 1,068,000 motion rows, 406,233 state rows and 74,364 script slices evaluated away from the owner. A row can provide multiple steps. The local switch at zero produced zero new jobs.
+* With fixed draw boundaries, the recorded replay matched every in-map checkpoint for counted actors, positions, velocities, states, health, flags and gameplay RNG. The empty pre-map random seed varied. Offline validation found a previously uninitialized angle on dynamic lights. Initializing the default to zero made the motion checks agree. Player opacity varied during the existing randomized respawn shield flicker, including between controls. A pair of runs matched all 277,821 sampled monster records byte for byte. Repeats showed one monster's target coordinates varying briefly even between controls. Other sampled fields and the gameplay RNG agreed. These checks do not prove identical behavior for every mod.
+* Stock 3.3-alpha-r260925-2352 and experimental builds joined each other's private Doom II servers. Saves with ACS locals loaded in both directions with the previous build. Software, OpenGL, Vulkan, profile output and replay through the recorded disconnect were exercised. The server ID limit and packet formats are unchanged.
+* Run `python tools/test-ordered-simulation.py --asan` in a Visual Studio x64 shell with clang-cl to exercise the production worker kernels, stale input checks, capacity, arithmetic and interpreter exit boundaries. Run `test-open-missile.py`, `test-acs-string-roots.py`, `test-position-candidates.py`, `test-local-effects.py` and `test-empty-block-relink.py` from tools with the same option. Additional checks used `test-visual-updates.py`, `test-sight-lines.py`, the generated event dispatch fixture and `test-acs-script-index.py` with the installed executable and a local IWAD.

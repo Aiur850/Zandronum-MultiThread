@@ -57,6 +57,9 @@
 #include <algorithm>
 #include <vector>
 
+// A local execution policy, never sent to other peers or writable from ACS.
+CVAR(Bool, mt_ordered_simulation, true, CVAR_NOSETBYACS)
+
 // Explicit opt-in benchmark only. Never changes an ordinary game session.
 CVAR(Int, mt_bench_tics, 0, CVAR_NOSETBYACS)
 CVAR(Int, mt_bench_warmup, 0, CVAR_NOSETBYACS)
@@ -709,6 +712,7 @@ void DThinker::RunThinkers ()
 	ThinkCycles.Clock();
 	P_PrepareMoves();
 	P_PrepareVisualSteps();
+	P_PrepareFlight(mt_ordered_simulation);
 
 	FreshCheckType = nullptr;
 	EffectActors.Clear();

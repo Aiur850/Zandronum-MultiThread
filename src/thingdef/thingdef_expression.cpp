@@ -53,6 +53,9 @@
 // [BB] New #includes
 #include "network.h"
 #include "visual_steps.h"
+#include "ordered_ticks.h"
+
+EXTERN_CVAR(Bool, mt_ordered_simulation)
 
 int testglobalvar = 1337;	// just for having one global variable to test with
 DEFINE_GLOBAL_VARIABLE(testglobalvar)
@@ -2833,6 +2836,24 @@ namespace
 	};
 	Fade fades[256]{};
 	std::vector<VisualStep> queuedSteps, preparedSteps;
+	using namespace OrderedTicks;
+	Timeline<StatePage> localEffects, ordinaryStates;
+
+	bool LocalEffect(const AActor *a)
+	{
+		return (a->flags5 & MF5_NOINTERACTION) && (a->NetworkFlags & NETFL_CLIENTSIDEONLY) && !a->NetID;
+	}
+
+	void QueueState(AActor *a, Program program)
+	{
+		const bool local = LocalEffect(a);
+		auto *page = (local ? localEffects : ordinaryStates).Reserve(a->visualHint, local ? Local : 0);
+		if (!page) return;
+		const unsigned lane = a->visualHint % Width;
+		page->states[lane] = a->state;
+		page->programs[lane] = program;
+		page->frames[0][lane] = {a->scaleX, a->alpha, a->tics};
+	}
 
 	fixed_t ConstantFade(const FState *state)
 	{
@@ -2855,14 +2876,63 @@ namespace
 	}
 }
 
+// Called at the normal state boundary, after movement, damage and NoDelay.
+// The last (possibly destructive) fade always runs through the full action.
+bool P_TryOrderedState(AActor *a)
+{
+	using namespace OrderedTicks;
+	const unsigned hint = a->visualHint;
+	a->visualHint = 0;
+	unsigned age;
+	const bool local = (hint & Local) != 0;
+	const auto *page = (local ? localEffects : ordinaryStates).Lookup(hint, age);
+	const unsigned lane = hint % Width;
+	if (!page || page->states[lane] != a->state || local != LocalEffect(a) ||
+		a->player || a->lightassociations || a->dynamiclights.Size() || (a->ObjectFlags & OF_EuthanizeMe))
+		return false;
+
+	const Frame in = page->frames[age][lane];
+	const Program program = page->programs[lane];
+	if ((program.resize && !local) || !program.Matches(in, a->tics, a->alpha, a->scaleX))
+		return false;
+	const Frame out = page->frames[age+1][lane];
+	if (in.tics > 1)
+		a->tics = out.tics;
+	else
+	{
+		if (program.resize)
+		{
+			a->scaleX = a->scaleY = out.scale;
+			a->renderflags = (a->renderflags & ~RF_FULLBRIGHT) | a->state->GetFullbright();
+			a->tics = out.tics;
+		}
+		else
+		{
+			if ((NETWORK_InClientMode() || NETWORK_GetState() == NETSTATE_SERVER) &&
+				!NETWORK_IsActorClientHandled(a)) return false;
+			a->tics = 0;
+			a->SetState(a->state, true);
+		}
+		a->RenderStyle.Flags &= ~STYLEF_Alpha1;
+		a->alpha = out.alpha;
+	}
+	if (age + 1 < page->steps[lane]) a->visualHint = hint;
+	else if (age + 1 == Horizon && out.alpha > program.fade) QueueState(a, program);
+	return true;
+}
+
 void P_ClearVisualSteps()
 {
+	localEffects = {};
+	ordinaryStates = {};
 	queuedSteps.clear();
 	preparedSteps.clear();
 }
 
 void P_PrepareVisualSteps()
 {
+	localEffects.Prepare(mt_ordered_simulation);
+	ordinaryStates.Prepare(mt_ordered_simulation);
 	preparedSteps.swap(queuedSteps);
 	queuedSteps.clear();
 	const size_t n = preparedSteps.size();
@@ -2901,6 +2971,8 @@ bool P_AdvanceVisualLoop(AActor *a)
 		a->SetState(next, true);
 		a->RenderStyle.Flags &= ~STYLEF_Alpha1;
 		a->alpha -= fade;
+		if (mt_ordered_simulation && next == f && a->state == f && a->alpha > fade)
+			QueueState(a, {0, fade, f->Tics, false});
 		return true;
 	}
 	if (f->ActionFunc != AFP_A_FadeOut || !(a->flags5 & MF5_NOINTERACTION) ||
@@ -2932,7 +3004,7 @@ bool P_AdvanceVisualLoop(AActor *a)
 		a->scaleX = a->scaleY = local.nextScale;
 		a->alpha -= loop.fade;
 	}
-	if (a->alpha > loop.fade && queuedSteps.size() < 262144)
+	if (!mt_ordered_simulation && a->alpha > loop.fade && queuedSteps.size() < 262144)
 	{
 		a->visualHint = unsigned(queuedSteps.size());
 		queuedSteps.push_back({loop.delta, a->scaleX, a->alpha, loop.fade});
@@ -2940,6 +3012,8 @@ bool P_AdvanceVisualLoop(AActor *a)
 	a->renderflags = (a->renderflags & ~RF_FULLBRIGHT) | f->GetFullbright();
 	a->RenderStyle.Flags &= ~STYLEF_Alpha1;
 	a->tics = 1;
+	if (mt_ordered_simulation && a->alpha > loop.fade)
+		QueueState(a, {loop.delta, loop.fade, 1, true});
 	return true;
 }
 

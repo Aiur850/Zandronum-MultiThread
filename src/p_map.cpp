@@ -2228,6 +2228,8 @@ bool P_MoveOpenMissile(AActor *a, fixed_t dx, fixed_t dy, int steps)
 	return true;
 }
 
+EXTERN_CVAR(Bool, mt_ordered_simulation)
+
 // Predict the next endpoints while the current movement data is hot.
 // Never keep a reference to an actor: it can die or change class before
 // the next tic. A stale slot is just a miss, even after a save/load.
@@ -2247,6 +2249,16 @@ namespace
 		}
 	};
 	std::vector<Endpoint> pendingMoves, preparedMoves;
+	// Stationary effects reuse a validated static BSP query. These entries
+	// never contain actors and expire with the map. Sector links still move
+	// on every tic, in the original thinker order.
+	struct StationaryPoint
+	{
+		fixed_t x, y, radius;
+		subsector_t *game, *render;
+	};
+	std::vector<StationaryPoint> stationary;
+	unsigned nextPoint = 0;
 
 	inline subsector_t *RenderLeaf(fixed_t x, fixed_t y, subsector_t *sub)
 	{
@@ -2272,6 +2284,25 @@ namespace
 	inline subsector_t *OpenDestination(AActor *a, fixed_t x, fixed_t y, fixed_t *z = nullptr)
 	{
 		const unsigned index = a->moveHint;
+		if (z && !(a->velx | a->vely) && mt_ordered_simulation)
+		{
+			*z = fixed_t(unsigned(a->z) + unsigned(a->velz));
+			if (index < stationary.size())
+			{
+				const auto &point = stationary[index];
+				if (point.x == x && point.y == y && point.radius == a->radius && point.game->sector == a->Sector)
+					return point.render;
+			}
+			Endpoint q{x, y, a->radius, nullptr, nullptr};
+			ResolveMove(q);
+			if (!q.game || q.game->sector != a->Sector) return nullptr;
+			const StationaryPoint result{x, y, q.radius, q.game, q.render};
+			if (nextPoint == stationary.size()) stationary.push_back(result);
+			else stationary[nextPoint] = result;
+			a->moveHint = nextPoint;
+			nextPoint = (nextPoint + 1) % 131072;
+			return q.render;
+		}
 		const auto *cached = index < preparedMoves.size() ? &preparedMoves[index] : nullptr;
 		if (z)
 			*z = cached && cached->z == a->z && cached->vz == a->velz ? cached->nextZ :
@@ -2293,6 +2324,8 @@ namespace
 
 void P_ClearMoves()
 {
+	stationary.clear();
+	nextPoint = 0;
 	pendingMoves.clear();
 	preparedMoves.clear();
 }
